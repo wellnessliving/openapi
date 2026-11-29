@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261129184935
+  version: 1.1.20261129201001
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -94377,7 +94377,8 @@ paths:
         Accepts a list of location keys and, optionally, a program, and gives for each location and program the settings
         that the business made and, as classes, days of the week and start times, the sets of schedules that it chose. A
         schedule of the location, of a chosen class, on a chosen day, at a chosen time is open to the program. Without a
-        program both are given.
+        program both are given. The saved settings are given only for the locations whose Explorer Listing is on; any other
+        location gets the defaults of a program.
       tags:
         - Locations
       parameters:
@@ -137211,7 +137212,7 @@ paths:
                               type: string
                           a_staff:
                             type: array
-                            description: 'Staff members.'
+                            description: 'Staff members, by their staff keys. Deprecated, use `a_uid_staff` instead.'
                             items:
                               type: string
                           a_type:
@@ -137220,11 +137221,16 @@ paths:
                             items:
                               type: integer
                               format: int32
+                          a_uid_staff:
+                            type: array
+                            description: 'Staff members, by their user keys. Only the staff members of the business are listed.'
+                            items:
+                              type: string
                           is_staff_all:
                             type: boolean
                             description: |-
                               `true` to show all staff members.
-                              `false` to show only staff members from `a_staff` field.
+                              `false` to show only staff members from `a_uid_staff` field.
                           is_staff_available:
                             type: boolean
                             description: '`true` to show only available staff members; `false` to show any staff member.'
@@ -137236,6 +137242,7 @@ paths:
                           - a_service
                           - a_staff
                           - a_type
+                          - a_uid_staff
                           - is_staff_all
                           - is_staff_available
                       can_edit:
@@ -137276,6 +137283,9 @@ paths:
          filters restricted to locations the user cannot access. Filter configurations are stored in
          "mirror" format (deselected elements); this method converts them into the actual list of
          selected classes, events, locations, assets, services, and staff members expected by the client.
+
+        The selected staff members are returned in `a_uid_staff` by their user keys, and only those who
+         are staff members of the business. The deprecated `a_staff` repeats them by their staff keys.
       tags:
         - 'Schedule List'
       parameters:
@@ -139294,6 +139304,10 @@ paths:
          selections against the full lists available to the user in this business, builds the
          corresponding schedule config data, and saves it inside a transaction. Also updates the
          filter's default flag for the user and logs the change.
+
+        The selected staff members are taken from `a_uid_staff` of the filter configuration, or from its
+         deprecated `a_staff`, and are saved by their user keys. A request that sends both lists, or a
+         staff member of `a_uid_staff` who does not belong to the business of the filter, is refused.
       tags:
         - Schedule
       parameters:
@@ -139360,7 +139374,9 @@ paths:
                         type: string
                     a_staff:
                       type: array
-                      description: 'List of staff members which must be selected in filter.'
+                      description: |-
+                        List of staff members which must be selected in filter, by their staff keys.
+                        Deprecated, use `a_uid_staff` instead. Only one of the two lists may be sent.
                       items:
                         type: string
                     a_type:
@@ -139371,11 +139387,21 @@ paths:
                       items:
                         type: integer
                         format: int32
+                    a_uid_staff:
+                      type: array
+                      description: |-
+                        List of staff members which must be selected in filter, by their user keys.
+                        Only one of the two lists, this one or the deprecated `a_staff`, may be sent.
+                        Each of them must be a staff member of the business of the filter.
+                        A key that is repeated in the list is taken once.
+                      items:
+                        type: string
                     is_staff_all:
                       type: boolean
                       description: |-
                         `true` to show all staff members.
-                        `false` to show only staff members from `a_staff` field.
+                        `false` to show only the selected staff members: the ones of `a_uid_staff` field,
+                        or of the deprecated `a_staff` field.
                     is_staff_available:
                       type: boolean
                       description: '`true` to show only available staff members; `false` otherwise.'
