@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261130154513
+  version: 1.1.20261130180847
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -45342,6 +45342,9 @@ paths:
                   description: |-
                     A copy of the [EditApi::$a_change](/Wl/Profile/Edit/Edit.json).
                     This is used for POST requests when creating a new user.
+
+                    The system field Date of birth is accepted and saved whatever its level for the entry point, also when the
+                    business does not ask for it there. The other fields hidden for the entry point are not accepted.
                 a_phone_inherit:
                   type: object
                   description: |-
@@ -45526,6 +45529,9 @@ paths:
                     A list of fields to change. Values are the new field values. Specific values depend on an individual field type.
                     Some fields may be strings while others are arrays. If a composite field is changed, all fields should be specified
                     (for example, if you change your address, you'll need to specify the city). Keys are the `k_field` values.
+
+                    The system field Date of birth is accepted and saved whatever its level for the entry point, also when the
+                    business does not ask for it there. The other fields hidden for the entry point are not accepted.
                 a_intents:
                   type: array
                   description: |-
@@ -46199,6 +46205,9 @@ paths:
                   description: |-
                     A copy of the [EditApi::$a_change](/Wl/Profile/Edit/Edit.json).
                     This is used for POST requests when creating a new user.
+
+                    The system field Date of birth is accepted and saved whatever its level for the entry point, also when the
+                    business does not ask for it there. The other fields hidden for the entry point are not accepted.
                 a_phone_inherit:
                   type: object
                   description: |-
@@ -46383,6 +46392,9 @@ paths:
                     A list of fields to change. Values are the new field values. Specific values depend on an individual field type.
                     Some fields may be strings while others are arrays. If a composite field is changed, all fields should be specified
                     (for example, if you change your address, you'll need to specify the city). Keys are the `k_field` values.
+
+                    The system field Date of birth is accepted and saved whatever its level for the entry point, also when the
+                    business does not ask for it there. The other fields hidden for the entry point are not accepted.
                 a_intents:
                   type: array
                   description: |-
@@ -84024,24 +84036,6 @@ paths:
                       Whether the gym visit of the day is checked in.
 
                       `false` also when the client has no gym visit on the day.
-                  is_balance_owing:
-                    type: boolean
-                    description: 'Whether the balance of the account of the client (or of the payer of the client) is negative.'
-                  is_card_expired:
-                    type: boolean
-                    description: 'Whether the client has only expired credit cards.'
-                  is_card_expiring:
-                    type: boolean
-                    description: 'Whether a credit card of the client expires in less than a month.'
-                  is_contract:
-                    type: boolean
-                    description: 'Whether the client has a purchase whose contract is not signed.'
-                  is_flag:
-                    type: boolean
-                    description: 'Whether the client is flagged for booking at the location.'
-                  is_form_mandatory:
-                    type: boolean
-                    description: 'Whether the client has a required form that is not completed.'
                   is_pass_last_visit:
                     type: boolean
                     description: |-
@@ -84054,12 +84048,6 @@ paths:
                   is_promotion_hold:
                     type: boolean
                     description: 'Whether a pass of the client is on hold.'
-                  is_unpaid_visit:
-                    type: boolean
-                    description: 'Whether the client has unpaid visits.'
-                  is_waiver:
-                    type: boolean
-                    description: 'Whether the business requires a waiver that the client has not signed.'
                   k_location_visit:
                     type:
                       - string
@@ -84076,31 +84064,15 @@ paths:
                       Gym visit of the client on the local day of the location.
 
                       `null` if the client has no gym visit on the day.
-                  m_balance:
-                    type:
-                      - string
-                      - 'null'
-                    description: |-
-                      Balance of the account of the client (or of the payer of the client), for example `-25.00`.
-
-                      `null` if the staff member may not see the balances of the clients.
                 required:
                   - a_deny_reason
                   - a_login_promotion
                   - id_deny_reason
                   - id_unpaid_reason
                   - is_attend
-                  - is_balance_owing
-                  - is_card_expired
-                  - is_card_expiring
-                  - is_contract
-                  - is_flag
-                  - is_form_mandatory
                   - is_pass_last_visit
                   - is_promotion_expired
                   - is_promotion_hold
-                  - is_unpaid_visit
-                  - is_waiver
         '400':
           $ref: '#/components/responses/400'
         '401':
@@ -84117,8 +84089,7 @@ paths:
       description: |-
         Finds the gym visit of the client on the local day of the location (at any location of the business), every
         reason why the check-in would be refused, in the order of the check-in, and the reason why the pass of the
-        client would not pay for the visit. Fills the state of the profile: the balance, the unpaid visits, the waiver,
-        the contract, the required forms, the credit cards, the flag, the passes on hold and expired, and the passes that
+        client would not pay for the visit. Tells whether a pass is on hold or expired, and gives the passes that
         may pay for the visit. Every reason is given in `a_deny_reason`, and the first one in `id_deny_reason`. Nothing
         is written: no visit and no failed attempt.
       tags:
@@ -86228,6 +86199,10 @@ paths:
                     description: |-
                       Whether the task repeats. The other properties of the repeat are read only if it is `true`.
                       On a save, `null` leaves the repeat of the task as it is, and `false` turns it off.
+
+                      After a save it is the repeat of the saved task as `get()` would show it: `true` if the task or
+                      its series has a rule, `false` otherwise. For a post that adds the task for several staff members, it is the
+                      repeat of the first task, the one of [EditApi::$k_task](/Wl/Task/Edit/Edit.json).
                   k_location:
                     type:
                       - string
@@ -86330,6 +86305,17 @@ paths:
                       first of them is also returned in [EditApi::$k_task](/Wl/Task/Edit/Edit.json). When a task is edited, the edited task alone.
                     items:
                       type: string
+                  is_repeat:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the task repeats. The other properties of the repeat are read only if it is `true`.
+                      On a save, `null` leaves the repeat of the task as it is, and `false` turns it off.
+
+                      After a save it is the repeat of the saved task as `get()` would show it: `true` if the task or
+                      its series has a rule, `false` otherwise. For a post that adds the task for several staff members, it is the
+                      repeat of the first task, the one of [EditApi::$k_task](/Wl/Task/Edit/Edit.json).
                   k_task:
                     type:
                       - string
@@ -86338,6 +86324,18 @@ paths:
                       Task key.
 
                       `null` means not set.
+                  k_task_next:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Key of the next task of the repeat, made because this request completed a task that repeats "when this one is
+                      completed". 
+
+                      `null` if the request completed no task, the task does not repeat that way, or no next task was made (the series
+                      has ended, or the occurrence was skipped). Set by `post()` and `put()`; for a post
+                      that adds the task for several staff members, it is the next task of the first of them, the one of
+                      [EditApi::$k_task](/Wl/Task/Edit/Edit.json).
                 required:
                   - a_k_task
         '400':
@@ -86362,6 +86360,10 @@ paths:
          all the tasks are created, or none. When a task is edited, exactly one staff member is given. Inactive staff
          members, and staff members the current user may not assign a task to, are refused; a staff member who is
          already assigned to the edited task may stay there. The keys of the saved tasks are returned in `a_k_task`.
+
+        A save that sets the task to Completed, where the task repeats "when this one is completed", makes the next task
+         of the repeat, and its key is returned in `k_task_next`. The repeat of the saved task as `get()` would show it
+         is returned in `is_repeat`.
       tags:
         - Tasks
       parameters:
@@ -86505,6 +86507,10 @@ paths:
                   description: |-
                     Whether the task repeats. The other properties of the repeat are read only if it is `true`.
                     On a save, `null` leaves the repeat of the task as it is, and `false` turns it off.
+
+                    After a save it is the repeat of the saved task as `get()` would show it: `true` if the task or
+                    its series has a rule, `false` otherwise. For a post that adds the task for several staff members, it is the
+                    repeat of the first task, the one of [EditApi::$k_task](/Wl/Task/Edit/Edit.json).
                 is_repeat_open:
                   type:
                     - boolean
@@ -86558,6 +86564,23 @@ paths:
       responses:
         '200':
           description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  k_task_next:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Key of the next task of the repeat, made because this request completed a task that repeats "when this one is
+                      completed". 
+
+                      `null` if the request completed no task, the task does not repeat that way, or no next task was made (the series
+                      has ended, or the occurrence was skipped). Set by `post()` and `put()`; for a post
+                      that adds the task for several staff members, it is the next task of the first of them, the one of
+                      [EditApi::$k_task](/Wl/Task/Edit/Edit.json).
         '400':
           $ref: '#/components/responses/400'
         '401':
@@ -86579,8 +86602,8 @@ paths:
         no reminder, and does not touch the reminder or the due date of the task:  The staff member must be allowed to edit the task to change the client.
 
         If the task is set to Completed and repeats "when this one is completed", the next task of the repeat is made,
-        and its staff are notified as of any new task. A status other than Completed, and a task that was Completed
-        already, make nothing. 
+        and its staff are notified as of any new task; its key is returned in `k_task_next`. A status other than
+        Completed, and a task that was Completed already, make nothing. 
 
         Access: staff with the privilege to see all tasks and the staff member the task is assigned to; others get `access`.
       tags:
@@ -134734,9 +134757,10 @@ paths:
                       A card is here when the bank is known to decline its payment unless the payer confirms it: the bank has
                       declined a payment with this card and asked for the confirmation, or the card was not saved by a payment of the
                       payer that has passed 3-D Secure. For such a card the payment form asks the payer authentication of the
-                      processor for a challenge. For NMI it is `challengeIndicator` = `04` of `createUI()`.
+                      processor for a challenge. 
 
                       Each element is `k_pay_bank` of an element of [WidgetSelectApi::$a_pay_card](/Thoth/WlPay/Bank/Card/Widget/WidgetSelect.json).
+
 
                       Empty array if no card needs a challenge.
                     items:
