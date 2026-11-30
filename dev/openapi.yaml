@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261130114935
+  version: 1.1.20261130154513
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -8165,6 +8165,27 @@ paths:
                         - k_pay_installment
                         - k_purchase
                         - m_amount
+                    -
+                      type: object
+                      title: 'login-rank-ready-staff (id_mail 235)'
+                      properties:
+                        k_business:
+                          type: string
+                          description: 'Business key.'
+                        k_rank:
+                          type: string
+                          description: 'Key of the next belt of the client, the one the client is ready for. It must belong to the business.'
+                        uid:
+                          type: string
+                          description: 'Key of the staff member who gets the mail.'
+                        uid_client:
+                          type: string
+                          description: 'Key of the client who is ready for the belt. The client must be a member of the business.'
+                      required:
+                        - k_business
+                        - k_rank
+                        - uid
+                        - uid_client
                     -
                       type: object
                       title: 'login-retention (id_mail 50)'
@@ -26316,7 +26337,12 @@ paths:
         '500':
           $ref: '#/components/responses/500'
       summary: 'Gets skin data.'
-      description: 'Returns the skin settings and the main widget page URL for the given skin key.'
+      description: |-
+        Returns the skin settings and the main widget page URL for the given skin key.
+
+        The skin of a schedule widget gives the list of its staff members twice: `filter-show.a_uid_staff` holds the
+        user keys, and the deprecated `filter-show.a_staff` holds the staff keys of the same staff members, for the
+        clients that still read it.
       tags:
         - Skin
       parameters:
@@ -32183,6 +32209,9 @@ paths:
                     Checkout Session, and not for a payment that is not under the rule of the surcharge (the business has no surcharge
                     of the card, the country is not one of the rule, or the switch of the feature is off): the call is refused with
                     `payment-method-rule`.
+
+                    The length is at most `PAYMENT_METHOD_LENGTH_MAX` characters, a longer value is refused with
+                    `payment-method-invalid`.
               required:
                 - a_line_item
                 - id_currency
@@ -34002,8 +34031,8 @@ paths:
 
                       It is set only for a business that has the card surcharge on and is under the rule of the surcharge of Stripe (the
                       country of the business and the switch of the feature decide). An empty string for any other business and any other
-                      processor: nothing is shown for them. The wording comes from WL-95032, which is not built, so for now it is
-                      `TEXT_SURCHARGE_DISCLOSURE_PLACEHOLDER`. It is a plain text, the widget escapes it.
+                      processor: nothing is shown for them. The wording comes from WL-95032, which is not built, so for now it is a
+                      placeholder text. It is a plain text, the widget escapes it.
                 required:
                   - a_card_system
                   - a_method_staff
@@ -34583,8 +34612,8 @@ paths:
 
                       It is set only for a business that has the card surcharge on and is under the rule of the surcharge of Stripe (the
                       country of the business and the switch of the feature decide). An empty string for any other business and any other
-                      processor: nothing is shown for them. The wording comes from WL-95032, which is not built, so for now it is
-                      `TEXT_SURCHARGE_DISCLOSURE_PLACEHOLDER`. It is a plain text, the widget escapes it.
+                      processor: nothing is shown for them. The wording comes from WL-95032, which is not built, so for now it is a
+                      placeholder text. It is a plain text, the widget escapes it.
                 required:
                   - a_card_system
                   - a_method_staff
@@ -64028,10 +64057,14 @@ paths:
                   html_note:
                     type: string
                     minLength: 0
+                    maxLength: 16383
                     description: |-
                       HTML of the note the session shows.
 
                       On POST it is the note to save, as the editor produced it. On return it is the clean saved note.
+
+                      A longer HTML is refused before the sanitizer reads it, because the limit of the text, 600 characters, is checked
+                      only after the cleaning. 16383 characters of 4 bytes of UTF-8 each fill the `blob` column of the note.
                   id_layer:
                     $ref: '#/components/schemas/Wl.Classes.StaffNote.StaffNoteLayerEnum'
                     description: 'Where the shown note comes from. One of [StaffNoteLayerEnum](#/components/schemas/Wl.Classes.StaffNote.StaffNoteLayerEnum) values.'
@@ -64111,10 +64144,14 @@ paths:
                   html_note:
                     type: string
                     minLength: 0
+                    maxLength: 16383
                     description: |-
                       HTML of the note the session shows.
 
                       On POST it is the note to save, as the editor produced it. On return it is the clean saved note.
+
+                      A longer HTML is refused before the sanitizer reads it, because the limit of the text, 600 characters, is checked
+                      only after the cleaning. 16383 characters of 4 bytes of UTF-8 each fill the `blob` column of the note.
                   id_layer:
                     $ref: '#/components/schemas/Wl.Classes.StaffNote.StaffNoteLayerEnum'
                     description: 'Where the shown note comes from. One of [StaffNoteLayerEnum](#/components/schemas/Wl.Classes.StaffNote.StaffNoteLayerEnum) values.'
@@ -64192,10 +64229,14 @@ paths:
                   html_note:
                     type: string
                     minLength: 0
+                    maxLength: 16383
                     description: |-
                       HTML of the note the session shows.
 
                       On POST it is the note to save, as the editor produced it. On return it is the clean saved note.
+
+                      A longer HTML is refused before the sanitizer reads it, because the limit of the text, 600 characters, is checked
+                      only after the cleaning. 16383 characters of 4 bytes of UTF-8 each fill the `blob` column of the note.
                   id_layer:
                     $ref: '#/components/schemas/Wl.Classes.StaffNote.StaffNoteLayerEnum'
                     description: 'Where the shown note comes from. One of [StaffNoteLayerEnum](#/components/schemas/Wl.Classes.StaffNote.StaffNoteLayerEnum) values.'
@@ -64262,10 +64303,14 @@ paths:
                 html_note:
                   type: string
                   minLength: 0
+                  maxLength: 16383
                   description: |-
                     HTML of the note the session shows.
 
                     On POST it is the note to save, as the editor produced it. On return it is the clean saved note.
+
+                    A longer HTML is refused before the sanitizer reads it, because the limit of the text, 600 characters, is checked
+                    only after the cleaning. 16383 characters of 4 bytes of UTF-8 each fill the `blob` column of the note.
               required:
                 - html_note
       x-instance-get-key: 'dtu_date,k_business,k_class_period'
@@ -94638,8 +94683,8 @@ paths:
       description: |-
         Accepts a list of location keys and, optionally, a program, and gives for each location and program the settings
         that the business made and, as classes, days of the week and start times, the sets of schedules that it chose. A
-        schedule of the location, of a chosen class, on a chosen day, at a chosen time is open to the program. Without a
-        program both are given. The saved settings are given only for the locations whose Explorer Listing is on; any other
+        schedule of the location, of a chosen class, on a chosen day, at a chosen time is open to the program. The sets of
+        the classes that are events are not given: a program offers classes only. Without a program both are given. The saved settings are given only for the locations whose Explorer Listing is on; any other
         location gets the defaults of a program.
       tags:
         - Locations
@@ -112098,14 +112143,38 @@ paths:
                       The types of the Purchase Options that the toolbar can create, in the order of the old page: the session pass, the
                       membership, the package and the guest pass.
 
-                      It does not depend on the filters of the request. Until the dialog of the creation exists, each type is a link to
-                      its editor.
+                      It does not depend on the filters of the request. The dialog of the creation (WL-97153) chooses the type and then the
+                      service category, so every type has its categories; a type that has none is a link to its editor.
                     items:
                       type: object
                       properties:
+                        a_category:
+                          type: object
+                          description: |-
+                            The service categories that the dialog offers for the type, in the order of the design. The categories that the
+                            business turned off are not in it. Empty for the type that has no service category (the package).
+                          properties:
+                            id_program:
+                              $ref: '#/components/schemas/RsProgramSid'
+                              description: 'The program of the new option of the category. One of the [RsProgramSid](#/components/schemas/RsProgramSid) constants.'
+                            id_program_category:
+                              $ref: '#/components/schemas/RsProgramCategorySid'
+                              description: 'The service category. One of the [RsProgramCategorySid](#/components/schemas/RsProgramCategorySid) constants.'
+                            url:
+                              type: string
+                              description: 'The link to the editor of a new option of the category.'
+                          required:
+                            - id_program
+                            - id_program_category
+                            - url
                         id_program:
                           $ref: '#/components/schemas/RsProgramSid'
-                          description: 'The program of the new option. One of the [RsProgramSid](#/components/schemas/RsProgramSid) constants.'
+                          description: |-
+                            The program of the new option when the type has no service category chosen. One of the [RsProgramSid](#/components/schemas/RsProgramSid)
+                            constants.
+                        id_type:
+                          $ref: '#/components/schemas/Wl.Promotion.Editor.List.ListCreateTypeEnum'
+                          description: 'The type of the Purchase Option. One of the [ListCreateTypeEnum](#/components/schemas/Wl.Promotion.Editor.List.ListCreateTypeEnum) cases.'
                         text_title:
                           type: string
                           description: 'The title of the type.'
@@ -112113,7 +112182,9 @@ paths:
                           type: string
                           description: 'The link to the editor of a new option of the type.'
                       required:
+                        - a_category
                         - id_program
+                        - id_type
                         - text_title
                         - url
                   a_filter_location:
@@ -120583,6 +120654,16 @@ paths:
             `true` - return all active services for a certain location ignoring user age and other restrictions.
             `false` - return only services that are allowed for the user.
         -
+          name: is_flag_ignore
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            Whether a client flagged for booking at the location is allowed to retrieve the list of services.
+            `true` - allowed, the list is returned as for a client without the flag.
+            `false` - not allowed, the request fails with the `criteria-failure` error.
+        -
           name: is_tab_all
           in: query
           required: true
@@ -121273,6 +121354,16 @@ paths:
           description: |-
             `true` - return all active services for a certain location ignoring user age and other restrictions.
             `false` - return only services that are allowed for the user.
+        -
+          name: is_flag_ignore
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            Whether a client flagged for booking at the location is allowed to retrieve the list of services.
+            `true` - allowed, the list is returned as for a client without the flag.
+            `false` - not allowed, the request fails with the `criteria-failure` error.
         -
           name: is_tab_all
           in: query
@@ -146094,7 +146185,7 @@ components:
 
         Pay attention that all `\MailPrioritySid` must start with backslash.
 
-        Last used ID: 234.
+        Last used ID: 235.
 
         Values:
         - 220 (`ABANDONED_CHECKOUT`): Sent when a client abandons a checkout (used in automations).
@@ -146383,6 +146474,7 @@ components:
 
           Sent if the client does not show up to an enrollment that they have reserved.
         - 159 (`LOGIN_PURCHASE_ACCOUNT`): Billed to Account. Sent to the client when any purchase was billed to their account balance.
+        - 235 (`LOGIN_RANK_READY_STAFF`): Sent to a staff member when a client has met the criteria for promotion to the next belt.
         - 50 (`LOGIN_RETENTION`): Sent to a client when they haven't visited in a set number of days,
           but still have an active pass or membership.
           Client Retention send only for active members [SystemSid::ACTIVE](#/components/schemas/Wl.Login.Type.SystemSid) and custom client types.
@@ -146715,6 +146807,7 @@ components:
         - 15
         - 67
         - 159
+        - 235
         - 50
         - 213
         - 9
@@ -146924,6 +147017,7 @@ components:
         - LOGIN_PENALTY_CLASS
         - LOGIN_PENALTY_ENROLLMENT
         - LOGIN_PURCHASE_ACCOUNT
+        - LOGIN_RANK_READY_STAFF
         - LOGIN_RETENTION
         - LOGIN_STATEMENT_NEW
         - LOGIN_WELCOME
@@ -147343,6 +147437,7 @@ components:
 
           Sent if the client does not show up to an enrollment that they have reserved.
         - 'Billed to Account. Sent to the client when any purchase was billed to their account balance.'
+        - 'Sent to a staff member when a client has met the criteria for promotion to the next belt.'
         - |-
           Sent to a client when they haven't visited in a set number of days,
           but still have an active pass or membership.
@@ -153096,7 +153191,7 @@ components:
       description: |-
         Wellnessliving-wide privileges.
 
-        Last Used ID: 259.
+        Last Used ID: 260.
 
         Values:
         - 225 (`AI_AGENT_KNOWLEDGE_BASE`): Allows user to view, create or edit knowledge base entries, or conversational flows used by the AI Agent.
@@ -153262,6 +153357,7 @@ components:
         - 90 (`NOTIFICATION_PRIZE_REDEMPTION`): Staff with this role will receive emails about reward prizes.
         - 77 (`NOTIFICATION_PRODUCT_INVENTORY`): Staff with this role will receive the inventory mails.
         - 162 (`NOTIFICATION_QUIZ`): Receive new quiz notification form staff.
+        - 260 (`NOTIFICATION_RANK_READY`): Staff with this role will receive belt promotion notifications.
         - 66 (`NOTIFICATION_REVIEW`): Staff with this role will receive customer review notifications.
         - 136 (`NOTIFICATION_SALE_STAFF`): Staff with this role will receive the sale receipts mails.
         - 216 (`NOTIFICATION_STAFF_CALLBACK_REQUEST`): Receive Staff Callback Request notification.
@@ -153511,6 +153607,7 @@ components:
         - 90
         - 77
         - 162
+        - 260
         - 66
         - 136
         - 216
@@ -153754,6 +153851,7 @@ components:
         - NOTIFICATION_PRIZE_REDEMPTION
         - NOTIFICATION_PRODUCT_INVENTORY
         - NOTIFICATION_QUIZ
+        - NOTIFICATION_RANK_READY
         - NOTIFICATION_REVIEW
         - NOTIFICATION_SALE_STAFF
         - NOTIFICATION_STAFF_CALLBACK_REQUEST
@@ -154028,6 +154126,7 @@ components:
         - 'Staff with this role will receive emails about reward prizes.'
         - 'Staff with this role will receive the inventory mails.'
         - 'Receive new quiz notification form staff.'
+        - 'Staff with this role will receive belt promotion notifications.'
         - 'Staff with this role will receive customer review notifications.'
         - 'Staff with this role will receive the sale receipts mails.'
         - 'Receive Staff Callback Request notification.'
@@ -157184,6 +157283,37 @@ components:
         - 'Edit instructor in class schedule'
         - 'Asset working hours'
         - 'Staff working hours'
+    Wl.Promotion.Editor.List.ListCreateTypeEnum:
+      type: integer
+      format: int32
+      description: |-
+        The types of Purchase Options that the dialog "Create a Purchase Option" of the list offers (WL-97153).
+
+        The type is what staff choose in the first step of the dialog. It is not a program: the program of a new Purchase Option
+        is decided by the type and the service category together ([ListApi::$a_create](/Wl/Promotion/Editor/List/List.json)).
+
+        Last used ID: 4.
+
+        Values:
+        - 4 (`GUEST_PASS`): A guest pass: lets members bring a guest.
+        - 1 (`MEMBERSHIP`): A membership: recurring access, billed on a schedule.
+        - 2 (`PACKAGE`): A package: Purchase Options and products sold together. It has no service category.
+        - 3 (`SESSION_PASS`): A session pass: a set number of visits or sessions.
+      enum:
+        - 4
+        - 1
+        - 2
+        - 3
+      x-enum-varnames:
+        - GUEST_PASS
+        - MEMBERSHIP
+        - PACKAGE
+        - SESSION_PASS
+      x-enum-descriptions:
+        - 'A guest pass: lets members bring a guest.'
+        - 'A membership: recurring access, billed on a schedule.'
+        - 'A package: Purchase Options and products sold together. It has no service category.'
+        - 'A session pass: a set number of visits or sessions.'
     Wl.Promotion.Editor.List.ListColumnEnum:
       type: integer
       format: int32
