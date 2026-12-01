@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261201060148
+  version: 1.1.20261201061451
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -41460,6 +41460,66 @@ paths:
             type: string
           description: 'Business key.'
       x-instance-get-key: 'k_appointment,k_business'
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Appointment/View/LinkJoinInfo.json:
+    get:
+      operationId: Wl.Appointment.View.LinkJoinInfo.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url_join:
+                    type: string
+                    description: |-
+                      Join link entered for the appointment, for example `https://example.com/join/123`.
+
+                      An empty string when no link was entered, when the appointment is not for a service, or when the virtual
+                      provider of the service is not non-integrated.
+                required:
+                  - url_join
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Returns the join link of a non-integrated virtual appointment.'
+      description: |-
+        Works for the staff who may edit the appointment. The link is the one entered for the appointment by hand; an
+        empty string is returned when no link was entered, when the appointment is not for a service, or when the
+        virtual provider of the service is not non-integrated.
+      tags:
+        - Appointments
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_appointment
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the appointment.'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business to which the appointment belongs.'
       x-rate-limit:
         -
           limit: 200000
