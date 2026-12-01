@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261201121908
+  version: 1.1.20261201153844
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -11699,6 +11699,73 @@ paths:
               schema:
                 type: object
                 properties:
+                  a_service_remove:
+                    type: array
+                    description: |-
+                      The appointment types that this call removed from the staff member in the business, because
+                      [StaffElementApi::$is_appointment](/Wl/Staff/StaffElement.json) was `false`.
+
+                      Empty if [StaffElementApi::$is_appointment](/Wl/Staff/StaffElement.json) was not `false`, or if the staff member had no appointment
+                      types in the business. Every element is one removed appointment type:
+                    items:
+                      type: object
+                      properties:
+                        a_staff_period:
+                          type: object
+                          description: |-
+                            The periods of the working hours of the staff member from which the appointment type was removed. Empty if
+                            no period of the working hours named the appointment type. Every element is one period, as it is stored:
+                          properties:
+                            dl_end:
+                              type:
+                                - string
+                                - 'null'
+                              description: 'The last date of the period, for example `2026-12-31`. `null` if the period has no end date.'
+                            dl_start:
+                              type:
+                                - string
+                                - 'null'
+                              description: 'The first date of the period, for example `2026-01-01`. `null` if the period has no start date.'
+                            dt_end_time:
+                              type: string
+                              description: 'The end time of the period on its day, for example `18:00:00`.'
+                            dt_start_time:
+                              type: string
+                              description: 'The start time of the period on its day, for example `09:00:00`.'
+                            i_day:
+                              type: integer
+                              format: int32
+                              description: 'The day of the week of the period: `1` is Monday, `7` is Sunday.'
+                            k_location:
+                              type:
+                                - string
+                                - 'null'
+                              description: 'The key of the location of the period. `null` if the period has no location.'
+                            k_staff_period:
+                              type: string
+                              description: 'The key of the period of the working hours.'
+                          required:
+                            - dl_end
+                            - dl_start
+                            - dt_end_time
+                            - dt_start_time
+                            - i_day
+                            - k_location
+                            - k_staff_period
+                        k_service:
+                          type: string
+                          description: 'The key of the appointment type.'
+                        k_staff_pay:
+                          type:
+                            - string
+                            - 'null'
+                          description: |-
+                            The key of the pay rate that the staff member had for the appointment type. `null` if the staff member had
+                            no pay rate for it.
+                      required:
+                        - a_staff_period
+                        - k_service
+                        - k_staff_pay
                   k_staff:
                     type:
                       - string
@@ -11724,6 +11791,8 @@ paths:
 
                       The value of the request is normalized into [StaffElementApi::$k_staff](/Wl/Staff/StaffElement.json) in
                       `post()`.
+                required:
+                  - a_service_remove
         '400':
           $ref: '#/components/responses/400'
         '401':
@@ -11809,6 +11878,30 @@ paths:
                     ID of the default system role. One of [RsPrivilegeRoleSid](#/components/schemas/RsPrivilegeRoleSid).
 
                     `null` means to not change the current value of the field.
+                is_appointment:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the staff member conducts appointments.
+
+                    `false` also removes the appointment types of the staff member in the business: their pay rates for these
+                    appointment types, and these appointment types in the working hours of the staff member. The removed
+                    appointment types are returned in [StaffElementApi::$a_service_remove](/Wl/Staff/StaffElement.json).
+
+                    If `null`, the current value of the field shouldn't be changed. A new staff member does not conduct
+                    appointments then.
+                is_class:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the staff member conducts classes.
+
+                    `false` is refused while the staff member has upcoming classes in the business.
+
+                    If `null`, the current value of the field shouldn't be changed. A new staff member does not conduct classes
+                    then.
                 is_employ:
                   type:
                     - boolean
@@ -11817,6 +11910,17 @@ paths:
                     Whether the staff is currently employed.
 
                     `null` means to not change the current value of the field.
+                is_event:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the staff member conducts events.
+
+                    `false` is refused while the staff member has upcoming events in the business.
+
+                    If `null`, the current value of the field shouldn't be changed. A new staff member does not conduct events
+                    then.
                 is_microsite:
                   type:
                     - boolean
@@ -31894,6 +31998,16 @@ paths:
                   id_status:
                     $ref: '#/components/schemas/Thoth.PayProcessor.StripeCom.PaymentIntentStatusSid'
                     description: 'Status of this Payment Intent.'
+                  is_surcharge_raised:
+                    type: boolean
+                    description: |-
+                      `true` if the server did not confirm the payment of a saved card, because the surcharge that it decided is above the
+                      surcharge that the form posted (SAL-1411).
+
+                      Nothing is charged then, and no payment can be continued: the payment is canceled. The amount and the surcharge of the
+                      answer (`m_amount` and `m_surcharge`) are the total and the surcharge that the server decided. The form shows them to
+                      the payer, and the payer presses the button again, which posts the surcharge that the server decided: the server
+                      confirms the payment then. The payer is never charged a surcharge above the one that the form showed.
                   k_pay_transaction:
                     type:
                       - string
@@ -31926,8 +32040,8 @@ paths:
                     description: |-
                       ID of the Checkout Session when the client card form runs on a Checkout Session.
 
-                      `null` if the form runs on a Payment Intent. In that case [StripeComPayInitApi::$s_client_secret](/Thoth/PayProcessor/StripeCom/StripeComPayInit.json) is the
-                      client secret of the session, and [StripeComPayInitApi::$s_payment_intent](/Thoth/PayProcessor/StripeCom/StripeComPayInit.json) is empty: Stripe creates the
+                      `null` if the form runs on a Payment Intent. In that case `$s_client_secret` is the
+                      client secret of the session, and `$s_payment_intent` is empty: Stripe creates the
                       Payment Intent when the client confirms the session.
                   s_client_secret:
                     type: string
@@ -31956,6 +32070,7 @@ paths:
                       `null` in case response has not received yet or request is not failed.
                 required:
                   - id_status
+                  - is_surcharge_raised
                   - s_client_secret
                   - s_payment_intent
         '400':
@@ -32082,7 +32197,7 @@ paths:
                   description: |-
                     Items of the sale for the Checkout Session. Every element: 
 
-                    The total of the items must equal [StripeComPayInitApi::$m_amount](/Thoth/PayProcessor/StripeCom/StripeComPayInit.json).
+                    The total of the items must equal the payment amount, `m_amount`.
                     Empty to send one item for the whole amount. Used only if the payment runs on a Checkout Session.
                   items:
                     type: object
@@ -32142,7 +32257,7 @@ paths:
                     the client secret of a Payment Intent only. A session is created only if this flag is set, the Stripe Payment
                     Element is used ([StripeComPayInitApi::$is_stripe_elements](/Thoth/PayProcessor/StripeCom/StripeComPayInit.json)) and the environment allows it. The answer
                     tells which one was created:
-                    [StripeComPayInitApi::$s_checkout_session](/Thoth/PayProcessor/StripeCom/StripeComPayInit.json).
+                    `$s_checkout_session`.
                 is_pos:
                   type: boolean
                   description: '`true` if card swiper is used, `false` otherwise.'
@@ -48619,6 +48734,18 @@ paths:
                     type: string
                     format: date
                     description: 'The local date of the purchase in MySQL format.'
+                  dl_renew_next:
+                    type:
+                      - string
+                      - 'null'
+                    format: date
+                    description: |-
+                      The local date in MySQL format when the promotion will be renewed automatically next time.
+                      It is the day after [PurchaseListElementApi::$dl_end](/Wl/Profile/PurchaseList/PurchaseListElement.json), the same date as "Next Auto-Renewal" of the
+                      staff back office.
+                      Only available if the item is a promotion that renews automatically.
+
+                      `null` if the item is not a promotion, does not renew automatically or has no end date.
                   dl_send:
                     type: string
                     format: date
@@ -92940,7 +93067,7 @@ paths:
                   description: |-
                     Translations of the title of the entry.
 
-                    The key is the sid of a language of [LocaleLanguageSid](#/components/schemas/Core.Locale.Language.LocaleLanguageSid), the value is the title in that
+                    The key is the sid of a language of [LocaleLanguageSid](#/components/schemas/Core.Locale.Language.LocaleLanguageSid), for example `ru`, the value is the title in that
                     language. A reader sees the title in the language of their account where it is given, and in English otherwise.
                   additionalProperties:
                     type: string
@@ -94104,13 +94231,25 @@ paths:
                 type: object
                 properties:
                   a_login_type:
-                    type: array
-                    description: 'A list of client and member types who can access videos from the category.'
+                    type:
+                      - array
+                      - 'null'
+                    description: |-
+                      A list of client and member types who can access videos from the category.
+
+                      `null` if a request to save the category does not send this list: an update then keeps the stored list of the
+                      category, and a new category gets no types.
                     items:
                       type: string
                   a_member_group:
-                    type: array
-                    description: 'A list of member groups who can access videos from the category.'
+                    type:
+                      - array
+                      - 'null'
+                    description: |-
+                      A list of member groups who can access videos from the category.
+
+                      `null` if a request to save the category does not send this list: an update then keeps the stored list of the
+                      category, and a new category gets no member groups.
                     items:
                       type: string
                   i_order:
@@ -94121,15 +94260,25 @@ paths:
                     type: boolean
                     description: 'This will be `true` if the video category is for cloud session recordings. Otherwise, this will be `false`.'
                   is_login_type:
-                    type: boolean
+                    type:
+                      - boolean
+                      - 'null'
                     description: |-
                       This will be `true` if some client or member types can grant access to the video category. Otherwise, this will be
                       `false`.
+
+                      `null` if a request to save the category does not send this flag: an update then keeps the stored flag of the
+                      category, and a new category is saved with `false`.
                   is_member_group:
-                    type: boolean
+                    type:
+                      - boolean
+                      - 'null'
                     description: |-
                       This will be `true` if some member groups can grant access to the video category.
                       Otherwise, this will be `false` if no member groups can grant access to the video category.
+
+                      `null` if a request to save the category does not send this flag: an update then keeps the stored flag of the
+                      category, and a new category is saved with `false`.
                   k_video_category:
                     type: string
                     description: 'The category key.'
@@ -94137,12 +94286,8 @@ paths:
                     type: string
                     description: 'The category name.'
                 required:
-                  - a_login_type
-                  - a_member_group
                   - i_order
                   - is_cloud_recording
-                  - is_login_type
-                  - is_member_group
                   - k_video_category
                   - text_title
         '400':
@@ -94215,6 +94360,7 @@ paths:
       description: |-
         Saves the category title and access restriction settings. When no category key is supplied,
         a new category is created; when an existing key is supplied, that category is updated.
+        On an update, each access restriction flag and list that the request does not send keeps its stored value.
         A category key that is not a category of the business is refused, and nothing is saved.
         Requires backend access with the video library management privilege.
       tags:
@@ -94244,37 +94390,55 @@ paths:
               type: object
               properties:
                 a_login_type:
-                  type: array
-                  description: 'A list of client and member types who can access videos from the category.'
+                  type:
+                    - array
+                    - 'null'
+                  description: |-
+                    A list of client and member types who can access videos from the category.
+
+                    `null` if a request to save the category does not send this list: an update then keeps the stored list of the
+                    category, and a new category gets no types.
                   items:
                     type: string
                 a_member_group:
-                  type: array
-                  description: 'A list of member groups who can access videos from the category.'
+                  type:
+                    - array
+                    - 'null'
+                  description: |-
+                    A list of member groups who can access videos from the category.
+
+                    `null` if a request to save the category does not send this list: an update then keeps the stored list of the
+                    category, and a new category gets no member groups.
                   items:
                     type: string
                 is_cloud_recording:
                   type: boolean
                   description: 'This will be `true` if the video category is for cloud session recordings. Otherwise, this will be `false`.'
                 is_login_type:
-                  type: boolean
+                  type:
+                    - boolean
+                    - 'null'
                   description: |-
                     This will be `true` if some client or member types can grant access to the video category. Otherwise, this will be
                     `false`.
+
+                    `null` if a request to save the category does not send this flag: an update then keeps the stored flag of the
+                    category, and a new category is saved with `false`.
                 is_member_group:
-                  type: boolean
+                  type:
+                    - boolean
+                    - 'null'
                   description: |-
                     This will be `true` if some member groups can grant access to the video category.
                     Otherwise, this will be `false` if no member groups can grant access to the video category.
+
+                    `null` if a request to save the category does not send this flag: an update then keeps the stored flag of the
+                    category, and a new category is saved with `false`.
                 text_title:
                   type: string
                   description: 'The category name.'
               required:
-                - a_login_type
-                - a_member_group
                 - is_cloud_recording
-                - is_login_type
-                - is_member_group
                 - text_title
       x-rate-limit:
         -
@@ -101244,7 +101408,12 @@ paths:
         '500':
           $ref: '#/components/responses/500'
       summary: 'Saves [CustomTermsApi::$a_term_option](/Wl/Business/Custom/Terms/CustomTerms.json) as the custom terms of [CustomTermsApi::$k_business](/Wl/Business/Custom/Terms/CustomTerms.json).'
-      description: 'Validates every posted term slot and its selected option, then writes.'
+      description: |-
+        Validates every posted term slot and its selected option, then writes. A save may post only some of the slots:
+        the slots that are not posted keep their current words. Each posted slot is checked against the other posted
+        slots and against the current terms of the business (the saved words, and the platform words of the slots
+        that were never saved): two terms may not share a word, except [CustomTermSid::APPOINTMENT](#/components/schemas/Wl.Business.Custom.Terms.CustomTermSid) and
+        [CustomTermSid::CLASS_TERM](#/components/schemas/Wl.Business.Custom.Terms.CustomTermSid).
       tags:
         - 'Custom Terms'
       parameters:
@@ -116760,6 +116929,22 @@ paths:
             default: true
           description: 'If calendar should be displayed in month view mode.'
         -
+          name: is_same_time
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` if the services of [DayTimeApi::$s_appointment](/Wl/Appointment/Book/Schedule/DayTime.json) are booked at one time, as the services of a
+            service bundle of [BundleScheduleEnum::SAME_TIME](#/components/schemas/Wl.Service.Bundle.BundleScheduleEnum) are: a time is offered only when
+            every service of the list is free at it.
+
+            `false` if they are booked one after another: every next service starts when the previous one ends, plus its
+            padding and the gap `i_gap` of [DayTimeApi::$s_appointment](/Wl/Appointment/Book/Schedule/DayTime.json).
+
+            Set together with [DayTimeApi::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime.json), which says that the list is booked as one request at
+            all.
+        -
           name: is_staff
           in: query
           required: true
@@ -116768,6 +116953,20 @@ paths:
           description: |-
             `true` if the request is made by staff member; in this case booking policy restrictions are ignored.
             `false` if the request is made by client; booking policy restrictions are applied.
+        -
+          name: is_staff_same
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` if one staff member provides every service of [DayTimeApi::$s_appointment](/Wl/Appointment/Book/Schedule/DayTime.json), as the setting
+            [BundleStaffEnum::ONE_STAFF](#/components/schemas/Wl.Service.Bundle.BundleStaffEnum) of a service bundle asks: a time is offered only when one
+            staff member who provides every service of the bundle is free for all of them. `false` if every service takes a
+            staff member of its own.
+
+            Set together with [DayTimeApi::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime.json), which says that the list is booked as one request at
+            all.
         -
           name: is_tab_all
           in: query
@@ -116833,6 +117032,22 @@ paths:
           description: |-
             The service key used for showing the available appointment booking schedule.
             In case of back-to-back booking - service key of first appointment.
+        -
+          name: k_service_bundle
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            The service bundle whose services are booked by this request. Primary key in the
+            BundleSql table. An empty string for a booking that is not a bundle.
+
+            It marks the request as a booking of a bundle, which the booking window follows: the window of a bundle is one
+            for every service of it, the strictest of the windows of its services, and not the window of each service
+            measured from its own start.
+
+            Set together with [DayTimeApi::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime.json), which says that the services are booked as one request
+            at all.
         -
           name: k_timezone
           in: query
@@ -117092,6 +117307,22 @@ paths:
             type: boolean
           description: 'Determines whether multiple appointments are booked in back-to-back mode.'
         -
+          name: is_same_time
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` if the services of [DayTimeApi::$s_appointment](/Wl/Appointment/Book/Schedule/DayTime.json) are booked at one time, as the services of a
+            service bundle of [BundleScheduleEnum::SAME_TIME](#/components/schemas/Wl.Service.Bundle.BundleScheduleEnum) are: a time is offered only when
+            every service of the list is free at it.
+
+            `false` if they are booked one after another: every next service starts when the previous one ends, plus its
+            padding and the gap `i_gap` of [DayTimeApi::$s_appointment](/Wl/Appointment/Book/Schedule/DayTime.json).
+
+            Set together with [DayTimeApi::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime.json), which says that the list is booked as one request at
+            all.
+        -
           name: is_staff
           in: query
           required: true
@@ -117100,6 +117331,20 @@ paths:
           description: |-
             `true` if the request is made by staff member; in this case booking policy restrictions are ignored.
             `false` if the request is made by client; booking policy restrictions are applied.
+        -
+          name: is_staff_same
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` if one staff member provides every service of [DayTimeApi::$s_appointment](/Wl/Appointment/Book/Schedule/DayTime.json), as the setting
+            [BundleStaffEnum::ONE_STAFF](#/components/schemas/Wl.Service.Bundle.BundleStaffEnum) of a service bundle asks: a time is offered only when one
+            staff member who provides every service of the bundle is free for all of them. `false` if every service takes a
+            staff member of its own.
+
+            Set together with [DayTimeApi::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime.json), which says that the list is booked as one request at
+            all.
         -
           name: is_tab_all
           in: query
@@ -117165,6 +117410,22 @@ paths:
           description: |-
             The service key used for showing the available appointment booking schedule.
             In case of back-to-back booking - service key of first appointment.
+        -
+          name: k_service_bundle
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            The service bundle whose services are booked by this request. Primary key in the
+            BundleSql table. An empty string for a booking that is not a bundle.
+
+            It marks the request as a booking of a bundle, which the booking window follows: the window of a bundle is one
+            for every service of it, the strictest of the windows of its services, and not the window of each service
+            measured from its own start.
+
+            Set together with [DayTimeApi::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime.json), which says that the services are booked as one request
+            at all.
         -
           name: k_timezone
           in: query
@@ -117424,6 +117685,22 @@ paths:
             type: boolean
           description: 'Determines whether multiple appointments are booked in back-to-back mode.'
         -
+          name: is_same_time
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` if the services of [DayTimeApi::$s_appointment](/Wl/Appointment/Book/Schedule/DayTime.json) are booked at one time, as the services of a
+            service bundle of [BundleScheduleEnum::SAME_TIME](#/components/schemas/Wl.Service.Bundle.BundleScheduleEnum) are: a time is offered only when
+            every service of the list is free at it.
+
+            `false` if they are booked one after another: every next service starts when the previous one ends, plus its
+            padding and the gap `i_gap` of [DayTimeApi::$s_appointment](/Wl/Appointment/Book/Schedule/DayTime.json).
+
+            Set together with [DayTimeApi::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime.json), which says that the list is booked as one request at
+            all.
+        -
           name: is_staff
           in: query
           required: true
@@ -117432,6 +117709,20 @@ paths:
           description: |-
             `true` if the request is made by staff member; in this case booking policy restrictions are ignored.
             `false` if the request is made by client; booking policy restrictions are applied.
+        -
+          name: is_staff_same
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` if one staff member provides every service of [DayTimeApi::$s_appointment](/Wl/Appointment/Book/Schedule/DayTime.json), as the setting
+            [BundleStaffEnum::ONE_STAFF](#/components/schemas/Wl.Service.Bundle.BundleStaffEnum) of a service bundle asks: a time is offered only when one
+            staff member who provides every service of the bundle is free for all of them. `false` if every service takes a
+            staff member of its own.
+
+            Set together with [DayTimeApi::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime.json), which says that the list is booked as one request at
+            all.
         -
           name: is_tab_all
           in: query
@@ -117497,6 +117788,22 @@ paths:
           description: |-
             The service key used for showing the available appointment booking schedule.
             In case of back-to-back booking - service key of first appointment.
+        -
+          name: k_service_bundle
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            The service bundle whose services are booked by this request. Primary key in the
+            BundleSql table. An empty string for a booking that is not a bundle.
+
+            It marks the request as a booking of a bundle, which the booking window follows: the window of a bundle is one
+            for every service of it, the strictest of the windows of its services, and not the window of each service
+            measured from its own start.
+
+            Set together with [DayTimeApi::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime.json), which says that the services are booked as one request
+            at all.
         -
           name: k_staff
           in: query
@@ -117568,7 +117875,7 @@ paths:
             `0` means any available staff.
       deprecated: true
       x-deprecated: 'Use {@link \Wl\Appointment\Book\Schedule\DayTime73Api}'
-      x-instance-get-key: 'id_gender_staff,k_staff,dt_date,k_location,k_service,k_resource,i_index,i_duration,uid,is_unavailable,s_product,s_appointment,is_staff,is_back_to_back,k_timezone,k_class_tab,is_tab_all,uid_staff'
+      x-instance-get-key: 'id_gender_staff,k_staff,dt_date,k_location,k_service,k_resource,i_index,i_duration,uid,is_unavailable,s_product,s_appointment,is_staff,is_back_to_back,is_same_time,is_staff_same,k_service_bundle,k_timezone,k_class_tab,is_tab_all,uid_staff'
       x-rate-limit:
         -
           limit: 200000
@@ -118002,6 +118309,22 @@ paths:
             default: true
           description: 'If calendar should be displayed in month view mode.'
         -
+          name: is_same_time
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` if the services of [DayTimeApi::$s_appointment](/Wl/Appointment/Book/Schedule/DayTime.json) are booked at one time, as the services of a
+            service bundle of [BundleScheduleEnum::SAME_TIME](#/components/schemas/Wl.Service.Bundle.BundleScheduleEnum) are: a time is offered only when
+            every service of the list is free at it.
+
+            `false` if they are booked one after another: every next service starts when the previous one ends, plus its
+            padding and the gap `i_gap` of [DayTimeApi::$s_appointment](/Wl/Appointment/Book/Schedule/DayTime.json).
+
+            Set together with [DayTimeApi::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime.json), which says that the list is booked as one request at
+            all.
+        -
           name: is_staff
           in: query
           required: true
@@ -118010,6 +118333,20 @@ paths:
           description: |-
             `true` if the request is made by staff member; in this case booking policy restrictions are ignored.
             `false` if the request is made by client; booking policy restrictions are applied.
+        -
+          name: is_staff_same
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` if one staff member provides every service of [DayTimeApi::$s_appointment](/Wl/Appointment/Book/Schedule/DayTime.json), as the setting
+            [BundleStaffEnum::ONE_STAFF](#/components/schemas/Wl.Service.Bundle.BundleStaffEnum) of a service bundle asks: a time is offered only when one
+            staff member who provides every service of the bundle is free for all of them. `false` if every service takes a
+            staff member of its own.
+
+            Set together with [DayTimeApi::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime.json), which says that the list is booked as one request at
+            all.
         -
           name: is_tab_all
           in: query
@@ -118075,6 +118412,22 @@ paths:
           description: |-
             The service key used for showing the available appointment booking schedule.
             In case of back-to-back booking - service key of first appointment.
+        -
+          name: k_service_bundle
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            The service bundle whose services are booked by this request. Primary key in the
+            BundleSql table. An empty string for a booking that is not a bundle.
+
+            It marks the request as a booking of a bundle, which the booking window follows: the window of a bundle is one
+            for every service of it, the strictest of the windows of its services, and not the window of each service
+            measured from its own start.
+
+            Set together with [DayTimeApi::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime.json), which says that the services are booked as one request
+            at all.
         -
           name: k_staff
           in: query
@@ -118296,6 +118649,22 @@ paths:
             type: boolean
           description: 'Determines whether multiple appointments are booked in back-to-back mode.'
         -
+          name: is_same_time
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` if the services of [DayTimeApi::$s_appointment](/Wl/Appointment/Book/Schedule/DayTime.json) are booked at one time, as the services of a
+            service bundle of [BundleScheduleEnum::SAME_TIME](#/components/schemas/Wl.Service.Bundle.BundleScheduleEnum) are: a time is offered only when
+            every service of the list is free at it.
+
+            `false` if they are booked one after another: every next service starts when the previous one ends, plus its
+            padding and the gap `i_gap` of [DayTimeApi::$s_appointment](/Wl/Appointment/Book/Schedule/DayTime.json).
+
+            Set together with [DayTimeApi::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime.json), which says that the list is booked as one request at
+            all.
+        -
           name: is_staff
           in: query
           required: true
@@ -118304,6 +118673,20 @@ paths:
           description: |-
             `true` if the request is made by staff member; in this case booking policy restrictions are ignored.
             `false` if the request is made by client; booking policy restrictions are applied.
+        -
+          name: is_staff_same
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` if one staff member provides every service of [DayTimeApi::$s_appointment](/Wl/Appointment/Book/Schedule/DayTime.json), as the setting
+            [BundleStaffEnum::ONE_STAFF](#/components/schemas/Wl.Service.Bundle.BundleStaffEnum) of a service bundle asks: a time is offered only when one
+            staff member who provides every service of the bundle is free for all of them. `false` if every service takes a
+            staff member of its own.
+
+            Set together with [DayTimeApi::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime.json), which says that the list is booked as one request at
+            all.
         -
           name: is_tab_all
           in: query
@@ -118360,6 +118743,22 @@ paths:
           description: |-
             The service key used for showing the available appointment booking schedule.
             In case of back-to-back booking - service key of first appointment.
+        -
+          name: k_service_bundle
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            The service bundle whose services are booked by this request. Primary key in the
+            BundleSql table. An empty string for a booking that is not a bundle.
+
+            It marks the request as a booking of a bundle, which the booking window follows: the window of a bundle is one
+            for every service of it, the strictest of the windows of its services, and not the window of each service
+            measured from its own start.
+
+            Set together with [DayTimeApi::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime.json), which says that the services are booked as one request
+            at all.
         -
           name: k_timezone
           in: query
@@ -118751,6 +119150,22 @@ paths:
             default: true
           description: 'If calendar should be displayed in month view mode.'
         -
+          name: is_same_time
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` if the services of [DayTimeApi::$s_appointment](/Wl/Appointment/Book/Schedule/DayTime.json) are booked at one time, as the services of a
+            service bundle of [BundleScheduleEnum::SAME_TIME](#/components/schemas/Wl.Service.Bundle.BundleScheduleEnum) are: a time is offered only when
+            every service of the list is free at it.
+
+            `false` if they are booked one after another: every next service starts when the previous one ends, plus its
+            padding and the gap `i_gap` of [DayTimeApi::$s_appointment](/Wl/Appointment/Book/Schedule/DayTime.json).
+
+            Set together with [DayTimeApi::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime.json), which says that the list is booked as one request at
+            all.
+        -
           name: is_staff
           in: query
           required: true
@@ -118759,6 +119174,20 @@ paths:
           description: |-
             `true` if the request is made by staff member; in this case booking policy restrictions are ignored.
             `false` if the request is made by client; booking policy restrictions are applied.
+        -
+          name: is_staff_same
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` if one staff member provides every service of [DayTimeApi::$s_appointment](/Wl/Appointment/Book/Schedule/DayTime.json), as the setting
+            [BundleStaffEnum::ONE_STAFF](#/components/schemas/Wl.Service.Bundle.BundleStaffEnum) of a service bundle asks: a time is offered only when one
+            staff member who provides every service of the bundle is free for all of them. `false` if every service takes a
+            staff member of its own.
+
+            Set together with [DayTimeApi::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime.json), which says that the list is booked as one request at
+            all.
         -
           name: is_tab_all
           in: query
@@ -118838,6 +119267,22 @@ paths:
           description: |-
             The service key used for showing the available appointment booking schedule.
             In case of back-to-back booking - service key of first appointment.
+        -
+          name: k_service_bundle
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            The service bundle whose services are booked by this request. Primary key in the
+            BundleSql table. An empty string for a booking that is not a bundle.
+
+            It marks the request as a booking of a bundle, which the booking window follows: the window of a bundle is one
+            for every service of it, the strictest of the windows of its services, and not the window of each service
+            measured from its own start.
+
+            Set together with [DayTimeApi::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime.json), which says that the services are booked as one request
+            at all.
         -
           name: k_timezone
           in: query
@@ -119097,6 +119542,22 @@ paths:
             type: boolean
           description: 'Determines whether multiple appointments are booked in back-to-back mode.'
         -
+          name: is_same_time
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` if the services of [DayTimeApi::$s_appointment](/Wl/Appointment/Book/Schedule/DayTime.json) are booked at one time, as the services of a
+            service bundle of [BundleScheduleEnum::SAME_TIME](#/components/schemas/Wl.Service.Bundle.BundleScheduleEnum) are: a time is offered only when
+            every service of the list is free at it.
+
+            `false` if they are booked one after another: every next service starts when the previous one ends, plus its
+            padding and the gap `i_gap` of [DayTimeApi::$s_appointment](/Wl/Appointment/Book/Schedule/DayTime.json).
+
+            Set together with [DayTimeApi::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime.json), which says that the list is booked as one request at
+            all.
+        -
           name: is_staff
           in: query
           required: true
@@ -119105,6 +119566,20 @@ paths:
           description: |-
             `true` if the request is made by staff member; in this case booking policy restrictions are ignored.
             `false` if the request is made by client; booking policy restrictions are applied.
+        -
+          name: is_staff_same
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` if one staff member provides every service of [DayTimeApi::$s_appointment](/Wl/Appointment/Book/Schedule/DayTime.json), as the setting
+            [BundleStaffEnum::ONE_STAFF](#/components/schemas/Wl.Service.Bundle.BundleStaffEnum) of a service bundle asks: a time is offered only when one
+            staff member who provides every service of the bundle is free for all of them. `false` if every service takes a
+            staff member of its own.
+
+            Set together with [DayTimeApi::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime.json), which says that the list is booked as one request at
+            all.
         -
           name: is_tab_all
           in: query
@@ -119184,6 +119659,22 @@ paths:
           description: |-
             The service key used for showing the available appointment booking schedule.
             In case of back-to-back booking - service key of first appointment.
+        -
+          name: k_service_bundle
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            The service bundle whose services are booked by this request. Primary key in the
+            BundleSql table. An empty string for a booking that is not a bundle.
+
+            It marks the request as a booking of a bundle, which the booking window follows: the window of a bundle is one
+            for every service of it, the strictest of the windows of its services, and not the window of each service
+            measured from its own start.
+
+            Set together with [DayTimeApi::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime.json), which says that the services are booked as one request
+            at all.
         -
           name: k_timezone
           in: query
@@ -119390,6 +119881,22 @@ paths:
             type: boolean
           description: 'Determines whether multiple appointments are booked in back-to-back mode.'
         -
+          name: is_same_time
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` if the services of [DayTimeApi::$s_appointment](/Wl/Appointment/Book/Schedule/DayTime.json) are booked at one time, as the services of a
+            service bundle of [BundleScheduleEnum::SAME_TIME](#/components/schemas/Wl.Service.Bundle.BundleScheduleEnum) are: a time is offered only when
+            every service of the list is free at it.
+
+            `false` if they are booked one after another: every next service starts when the previous one ends, plus its
+            padding and the gap `i_gap` of [DayTimeApi::$s_appointment](/Wl/Appointment/Book/Schedule/DayTime.json).
+
+            Set together with [DayTimeApi::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime.json), which says that the list is booked as one request at
+            all.
+        -
           name: is_staff
           in: query
           required: true
@@ -119398,6 +119905,20 @@ paths:
           description: |-
             `true` if the request is made by staff member; in this case booking policy restrictions are ignored.
             `false` if the request is made by client; booking policy restrictions are applied.
+        -
+          name: is_staff_same
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` if one staff member provides every service of [DayTimeApi::$s_appointment](/Wl/Appointment/Book/Schedule/DayTime.json), as the setting
+            [BundleStaffEnum::ONE_STAFF](#/components/schemas/Wl.Service.Bundle.BundleStaffEnum) of a service bundle asks: a time is offered only when one
+            staff member who provides every service of the bundle is free for all of them. `false` if every service takes a
+            staff member of its own.
+
+            Set together with [DayTimeApi::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime.json), which says that the list is booked as one request at
+            all.
         -
           name: is_tab_all
           in: query
@@ -119468,6 +119989,22 @@ paths:
           description: |-
             The service key used for showing the available appointment booking schedule.
             In case of back-to-back booking - service key of first appointment.
+        -
+          name: k_service_bundle
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            The service bundle whose services are booked by this request. Primary key in the
+            BundleSql table. An empty string for a booking that is not a bundle.
+
+            It marks the request as a booking of a bundle, which the booking window follows: the window of a bundle is one
+            for every service of it, the strictest of the windows of its services, and not the window of each service
+            measured from its own start.
+
+            Set together with [DayTimeApi::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime.json), which says that the services are booked as one request
+            at all.
         -
           name: k_timezone
           in: query
@@ -132212,6 +132749,123 @@ paths:
         -
           limit: 200000
           period: 3600
+  /Wl/Member/Progress/Field/FieldList.json:
+    get:
+      operationId: Wl.Member.Progress.Field.FieldList.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_field:
+                    type: array
+                    description: |-
+                      Every Progress Log measurement of the business, active and inactive, public and not, sorted by the default order
+                      of the measurements.
+
+                      Each element has the following structure:
+                    items:
+                      type: object
+                      properties:
+                        a_measurement:
+                          type: array
+                          description: |-
+                            The units allowed for the measurement. Each one of [MeasurementSid](#/components/schemas/Wl.Member.Progress.Field.MeasurementSid) constants.
+                            Empty if the measurement has no units.
+                          items:
+                            type: integer
+                            format: int32
+                        a_type:
+                          type: array
+                          description: 'The types of the value allowed for the measurement. Each one of [TypeSid](#/components/schemas/Wl.Member.Progress.Field.TypeSid) constants.'
+                          items:
+                            type: integer
+                            format: int32
+                        id_field:
+                          $ref: '#/components/schemas/Wl.Member.Progress.Field.ProgressFieldSid'
+                          description: 'ID of the measurement. One of [ProgressFieldSid](#/components/schemas/Wl.Member.Progress.Field.ProgressFieldSid) constants.'
+                        id_measurement_unit:
+                          $ref: '#/components/schemas/Wl.Member.Progress.Field.MeasurementSid'
+                          description: |-
+                            The current unit of the measurement. One of [MeasurementSid](#/components/schemas/Wl.Member.Progress.Field.MeasurementSid) constants.
+                            `null` if no unit is set for the measurement.
+                        id_type:
+                          $ref: '#/components/schemas/Wl.Member.Progress.Field.TypeSid'
+                          description: 'The current type of the value of the measurement. One of [TypeSid](#/components/schemas/Wl.Member.Progress.Field.TypeSid) constants.'
+                        is_active:
+                          type: boolean
+                          description: '`true` if the measurement is active and is shown in the Progress Log, `false` otherwise.'
+                        is_public:
+                          type: boolean
+                          description: '`true` if the measurement is visible to clients, `false` otherwise.'
+                        is_require:
+                          type: boolean
+                          description: '`true` if a value of the measurement is required from clients, `false` otherwise.'
+                        is_require_staff:
+                          type: boolean
+                          description: '`true` if a value of the measurement is required from staff members, `false` otherwise.'
+                        k_field:
+                          type: string
+                          description: |-
+                            The key of the measurement. Pass it as `k_field` to [StateApi](/Wl/Member/Progress/Field/State.json) and
+                            [FieldApi](/Wl/Member/Progress/Field/Edit/Field.json).
+                        text_title:
+                          type: string
+                          description: |-
+                            The title of the measurement: the title set by the business for a custom measurement (the goals), the
+                            default title otherwise.
+                      required:
+                        - a_measurement
+                        - a_type
+                        - id_field
+                        - id_measurement_unit
+                        - id_type
+                        - is_active
+                        - is_public
+                        - is_require
+                        - is_require_staff
+                        - k_field
+                        - text_title
+                required:
+                  - a_field
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Returns the Progress Log measurements of the business.'
+      description: |-
+        Returns every measurement of the business with its key, title, current and allowed units, current and allowed
+        types, and its flags, active and inactive alike, sorted by the default order of the measurements. A measurement
+        that the business has no row for yet gets its row created by this call, inactive and with the default unit
+        and type, as the page of the measurements in the back office does. The user must be a staff member of the
+        business with the privilege to manage the Progress Log.
+      tags:
+        - Members
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'The key of the business to list the measurements of.'
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
   /Wl/Member/Progress/Log/Verify.json:
     put:
       operationId: Wl.Member.Progress.Log.Verify.put
@@ -134022,6 +134676,9 @@ paths:
                     description: |-
                       `true` if clients are allowed to sign in before session is started.,
                       `false` otherwise.
+                  s_color:
+                    type: string
+                    description: 'Code of the background color of the attendance web app: a hex code without `#`, for example `b3d2e3`.'
                   show_business_name:
                     type: boolean
                     description: '`true` - show business name on attendance web app; `false` - do not show.'
@@ -134046,6 +134703,7 @@ paths:
                   - is_book_open
                   - is_book_optional
                   - is_book_quick_app
+                  - s_color
                   - show_business_name
                   - show_confirm_screen
                   - text_business_name
@@ -134077,6 +134735,364 @@ paths:
           schema:
             type: string
           description: 'Key of the business.'
+      x-instance-get-key: k_business
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Reception/Roster/Design/ReceptionRosterDesignEdit.json:
+    post:
+      operationId: Wl.Reception.Roster.Design.ReceptionRosterDesignEdit.post
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_image:
+                    type: object
+                    description: 'Image that is displayed in the Attendance Web App, the same as [ReceptionRosterDesignApi::$a_image](/Wl/Reception/Roster/Design/ReceptionRosterDesign.json).'
+                    properties:
+                      i_height:
+                        type: integer
+                        format: int32
+                        description: 'Requested image height.'
+                      i_height_src:
+                        type: integer
+                        format: int32
+                        description: 'Original image height.'
+                      i_width:
+                        type: integer
+                        format: int32
+                        description: 'Requested image width.'
+                      i_width_src:
+                        type: integer
+                        format: int32
+                        description: 'Original image width.'
+                      id_type_src:
+                        $ref: '#/components/schemas/Core.Drive.DriveTypeSid'
+                        description: |-
+                          Image type ID. One of [DriveTypeSid](#/components/schemas/Core.Drive.DriveTypeSid) constants.
+                           Will be present only for \Core\Drive\Drive images.
+                      is-resize:
+                        type: boolean
+                        description: |-
+                          Whether image was resized to satisfy specified
+                           `i_width` and `i_height`.
+                      url-thumbnail:
+                        type: string
+                        description: 'Url to requested image.'
+                      url-view:
+                        type: string
+                        description: 'Url to original image.'
+                    required:
+                      - i_height
+                      - i_height_src
+                      - i_width
+                      - i_width_src
+                      - id_type_src
+                      - is-resize
+                      - url-thumbnail
+                      - url-view
+                  hide_profile_images:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether to hide the profile images of the clients.
+                      `true` if the profile images of the clients are hidden, `false` otherwise.
+
+                      `null` keeps the stored value. In the result: the saved value.
+                  i_attendance_direct_delay:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      Number of seconds of inactivity before the automatic redirect. A positive number.
+
+                      `null` keeps the stored value. In the result: the saved value.
+                  i_book_open:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      Number of minutes for the client check-in window after a session has started.
+                      `0` turns off the check-in to the sessions in progress: [ReceptionRosterDesignEditApi::$is_book_open](/Wl/Reception/Roster/Design/ReceptionRosterDesignEdit.json)
+                      becomes `false`.
+
+                      `null` keeps the stored value. In the result: the saved value.
+                  i_book_quick_app:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      Size of the look ahead window of the Attendance Web App, in the units of
+                      [ReceptionRosterDesignEditApi::$id_book_quick_app](/Wl/Reception/Roster/Design/ReceptionRosterDesignEdit.json). The window may not be longer than a day.
+                      `0` turns the window off: [ReceptionRosterDesignEditApi::$is_book_quick_app](/Wl/Reception/Roster/Design/ReceptionRosterDesignEdit.json) becomes `false`, and
+                      [ReceptionRosterDesignEditApi::$id_book_quick_app](/Wl/Reception/Roster/Design/ReceptionRosterDesignEdit.json) is reset to minutes.
+
+                      `null` keeps the stored value. In the result: the saved value.
+                  i_confirm_delay:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      Delay in seconds on the confirmation screen of the Attendance Web App before the redirect to the login screen.
+                      A positive number.
+
+                      Ignored while the confirmation screen is off ([ReceptionRosterDesignEditApi::$show_confirm_screen](/Wl/Reception/Roster/Design/ReceptionRosterDesignEdit.json) is
+                      `false`): the stored value is kept then.
+
+                      `null` keeps the stored value. In the result: the saved value.
+                  id_attendance_direct:
+                    $ref: '#/components/schemas/Wl.Reception.Roster.DirectSid'
+                    description: |-
+                      ID of the action to take on the automatic redirect. One of [DirectSid](#/components/schemas/Wl.Reception.Roster.DirectSid) constants.
+
+                      `null` keeps the stored value. In the result: the saved value.
+                  id_book_quick_app:
+                    $ref: '#/components/schemas/ADurationSid'
+                    description: |-
+                      Unit of time of the look ahead window of the Attendance Web App: minutes or hours.
+
+                      `null` keeps the stored value. In the result: the saved value.
+                  is_attend_free:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the clients are allowed to check in unpaid.
+                      `true` if the clients are allowed to check in unpaid, `false` otherwise.
+
+                      The same setting is used by the business policies and by the Self Check-In.
+
+                      `null` keeps the stored value. In the result: the saved value.
+                  is_book_open:
+                    type: boolean
+                    description: |-
+                      Whether the clients are allowed to check in to the sessions in progress.
+                      `true` if [ReceptionRosterDesignEditApi::$i_book_open](/Wl/Reception/Roster/Design/ReceptionRosterDesignEdit.json) is a positive number, `false` otherwise.
+                  is_book_optional:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the clients are allowed to check in without a prior booking.
+                      `true` if the clients are allowed to check in without a prior booking, `false` otherwise.
+
+                      The same setting is used by the business policies and by the Self Check-In.
+
+                      `null` keeps the stored value. In the result: the saved value.
+                  is_book_quick_app:
+                    type: boolean
+                    description: |-
+                      Whether the clients are allowed to check in before a session has started, in the look ahead window.
+                      `true` if [ReceptionRosterDesignEditApi::$i_book_quick_app](/Wl/Reception/Roster/Design/ReceptionRosterDesignEdit.json) is a positive number, `false` otherwise.
+                  s_color:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Code of the background color of the Attendance Web App: a hex code without `#`, for example `b3d2e3`.
+
+                      `null` keeps the stored value. In the result: the saved value.
+                  show_business_name:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether to show the name of the business in the Attendance Web App.
+                      `true` to show the name of the business, `false` not to show.
+
+                      `null` keeps the stored value. In the result: the saved value.
+                  show_confirm_screen:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether to show the confirmation screen in the Attendance Web App.
+                      `true` to show the confirmation screen, `false` not to show.
+
+                      `null` keeps the stored value. In the result: the saved value.
+                  text_business_name:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Name of the business to display in the Attendance Web App, 64 characters at most.
+                      Saved in the language of the request.
+
+                      `null` keeps the stored value. In the result: the saved value.
+                required:
+                  - a_image
+                  - is_book_open
+                  - is_book_quick_app
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Saves the settings of the Attendance Web App.'
+      description: |-
+        The caller must be a staff member with the access to the skin of the business. A setting that is not sent keeps
+        its stored value; the other settings of the business are not changed. The settings are checked as on the page
+        of the Attendance Web App in the back office, and the first refused value stops the request. The result holds
+        the settings as they are saved.
+      tags:
+        - Reception
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business.'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                hide_profile_images:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether to hide the profile images of the clients.
+                    `true` if the profile images of the clients are hidden, `false` otherwise.
+
+                    `null` keeps the stored value. In the result: the saved value.
+                i_attendance_direct_delay:
+                  type:
+                    - integer
+                    - 'null'
+                  format: int32
+                  description: |-
+                    Number of seconds of inactivity before the automatic redirect. A positive number.
+
+                    `null` keeps the stored value. In the result: the saved value.
+                i_book_open:
+                  type:
+                    - integer
+                    - 'null'
+                  format: int32
+                  description: |-
+                    Number of minutes for the client check-in window after a session has started.
+                    `0` turns off the check-in to the sessions in progress: [ReceptionRosterDesignEditApi::$is_book_open](/Wl/Reception/Roster/Design/ReceptionRosterDesignEdit.json)
+                    becomes `false`.
+
+                    `null` keeps the stored value. In the result: the saved value.
+                i_book_quick_app:
+                  type:
+                    - integer
+                    - 'null'
+                  format: int32
+                  description: |-
+                    Size of the look ahead window of the Attendance Web App, in the units of
+                    [ReceptionRosterDesignEditApi::$id_book_quick_app](/Wl/Reception/Roster/Design/ReceptionRosterDesignEdit.json). The window may not be longer than a day.
+                    `0` turns the window off: [ReceptionRosterDesignEditApi::$is_book_quick_app](/Wl/Reception/Roster/Design/ReceptionRosterDesignEdit.json) becomes `false`, and
+                    [ReceptionRosterDesignEditApi::$id_book_quick_app](/Wl/Reception/Roster/Design/ReceptionRosterDesignEdit.json) is reset to minutes.
+
+                    `null` keeps the stored value. In the result: the saved value.
+                i_confirm_delay:
+                  type:
+                    - integer
+                    - 'null'
+                  format: int32
+                  description: |-
+                    Delay in seconds on the confirmation screen of the Attendance Web App before the redirect to the login screen.
+                    A positive number.
+
+                    Ignored while the confirmation screen is off ([ReceptionRosterDesignEditApi::$show_confirm_screen](/Wl/Reception/Roster/Design/ReceptionRosterDesignEdit.json) is
+                    `false`): the stored value is kept then.
+
+                    `null` keeps the stored value. In the result: the saved value.
+                id_attendance_direct:
+                  $ref: '#/components/schemas/Wl.Reception.Roster.DirectSid'
+                  description: |-
+                    ID of the action to take on the automatic redirect. One of [DirectSid](#/components/schemas/Wl.Reception.Roster.DirectSid) constants.
+
+                    `null` keeps the stored value. In the result: the saved value.
+                id_book_quick_app:
+                  $ref: '#/components/schemas/ADurationSid'
+                  description: |-
+                    Unit of time of the look ahead window of the Attendance Web App: minutes or hours.
+
+                    `null` keeps the stored value. In the result: the saved value.
+                is_attend_free:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the clients are allowed to check in unpaid.
+                    `true` if the clients are allowed to check in unpaid, `false` otherwise.
+
+                    The same setting is used by the business policies and by the Self Check-In.
+
+                    `null` keeps the stored value. In the result: the saved value.
+                is_book_optional:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the clients are allowed to check in without a prior booking.
+                    `true` if the clients are allowed to check in without a prior booking, `false` otherwise.
+
+                    The same setting is used by the business policies and by the Self Check-In.
+
+                    `null` keeps the stored value. In the result: the saved value.
+                s_color:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Code of the background color of the Attendance Web App: a hex code without `#`, for example `b3d2e3`.
+
+                    `null` keeps the stored value. In the result: the saved value.
+                show_business_name:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether to show the name of the business in the Attendance Web App.
+                    `true` to show the name of the business, `false` not to show.
+
+                    `null` keeps the stored value. In the result: the saved value.
+                show_confirm_screen:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether to show the confirmation screen in the Attendance Web App.
+                    `true` to show the confirmation screen, `false` not to show.
+
+                    `null` keeps the stored value. In the result: the saved value.
+                text_business_name:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Name of the business to display in the Attendance Web App, 64 characters at most.
+                    Saved in the language of the request.
+
+                    `null` keeps the stored value. In the result: the saved value.
       x-instance-get-key: k_business
       x-rate-limit:
         -
@@ -157893,41 +158909,44 @@ components:
       description: |-
         Types of the values that a microservice writes to Edit Log.
 
-        A type decides how the value of a field of [LogServiceAbstract](#/components/schemas/Wl.Log.Service.LogServiceAbstract) is checked and which class of
-        `\Wl\Log\Data` shows it. A microservice that needs anything else sends it as [LogServiceTypeEnum::TEXT](#/components/schemas/Wl.Log.Service.LogServiceTypeEnum).
+        A type decides how the value of a field of [LogServiceAbstract](#/components/schemas/Wl.Log.Service.LogServiceAbstract) is checked and which class shows it. A
+        microservice that needs anything else sends it as [LogServiceTypeEnum::TEXT](#/components/schemas/Wl.Log.Service.LogServiceTypeEnum).
 
         Values:
-        - 3 (`AMOUNT`): An amount of money, always in the currency of the business. The value is a decimal string.
+        - 3 (`AMOUNT`): An amount of money, always in the currency of the business. The value is a decimal string, for example `10.00`.
         - 4 (`BOOL`): A boolean value.
-        - 5 (`DATE`): A date without a time, always local. The value is a date in the MySQL format.
-        - 6 (`DATETIME`): A date and a time, always in UTC. The value is a date and a time in the MySQL format.
-        - 7 (`TEXT_LIST`): A list of plain strings.
-        - 2 (`NUMBER`): A number. The value is a numeric string.
+        - 5 (`DATE`): A date without a time, always local. The value is a date in the MySQL format, for example `2026-12-01`.
+        - 6 (`DATETIME`): A date and a time, always in UTC. The value is a date and a time in the MySQL format, for example
+          `2026-12-01 10:00:00`.
+        - 2 (`NUMBER`): A number. The value is a numeric string, for example `5`.
         - 1 (`TEXT`): A text. Any other value is sent as a text.
+        - 7 (`TEXT_LIST`): A list of plain strings.
       enum:
         - 3
         - 4
         - 5
         - 6
-        - 7
         - 2
         - 1
+        - 7
       x-enum-varnames:
         - AMOUNT
         - BOOL
         - DATE
         - DATETIME
-        - TEXT_LIST
         - NUMBER
         - TEXT
+        - TEXT_LIST
       x-enum-descriptions:
-        - 'An amount of money, always in the currency of the business. The value is a decimal string.'
+        - 'An amount of money, always in the currency of the business. The value is a decimal string, for example `10.00`.'
         - 'A boolean value.'
-        - 'A date without a time, always local. The value is a date in the MySQL format.'
-        - 'A date and a time, always in UTC. The value is a date and a time in the MySQL format.'
-        - 'A list of plain strings.'
-        - 'A number. The value is a numeric string.'
+        - 'A date without a time, always local. The value is a date in the MySQL format, for example `2026-12-01`.'
+        - |-
+          A date and a time, always in UTC. The value is a date and a time in the MySQL format, for example
+          `2026-12-01 10:00:00`.
+        - 'A number. The value is a numeric string, for example `5`.'
         - 'A text. Any other value is sent as a text.'
+        - 'A list of plain strings.'
     Wl.Log.Service.LogServiceAbstract:
       type: integer
       format: int32
@@ -159014,9 +160033,10 @@ components:
       description: |-
         Discount types.
 
-        Last used ID: 6.
+        Last used ID: 7.
 
         Values:
+        - 7 (`BUNDLE`): Discount of the service bundle a service is booked as a part of.
         - 5 (`CART`): Discount for catalog cart.
         - 4 (`CODE`): Discount by discount code.
         - 6 (`CUSTOM`): Group of custom discounts applied individually to a purchase item.
@@ -159024,6 +160044,7 @@ components:
         - 3 (`MANUAL`): Manual discount for element of purchase.
         - 2 (`PRIZE`): Discount by reward prize.
       enum:
+        - 7
         - 5
         - 4
         - 6
@@ -159031,6 +160052,7 @@ components:
         - 3
         - 2
       x-enum-varnames:
+        - BUNDLE
         - CART
         - CODE
         - CUSTOM
@@ -159038,6 +160060,7 @@ components:
         - MANUAL
         - PRIZE
       x-enum-descriptions:
+        - 'Discount of the service bundle a service is booked as a part of.'
         - 'Discount for catalog cart.'
         - 'Discount by discount code.'
         - 'Group of custom discounts applied individually to a purchase item.'
