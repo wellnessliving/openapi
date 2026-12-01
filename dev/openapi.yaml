@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261201160654
+  version: 1.1.20261201210828
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -119,6 +119,9 @@ tags:
   -
     name: Email
     description: 'Email sending endpoints.'
+  -
+    name: 'Email Domain'
+    description: 'Verification of the email domain of a business.'
   -
     name: Events
     description: 'Event listing and management endpoints.'
@@ -26692,6 +26695,10 @@ paths:
       description: |-
         Applies the given field values to the skin data and logs the change when any field value has
          actually changed.
+
+        The skin of a schedule widget keeps the list of its staff members in the option `a_uid_staff` of the field
+         `filter-show`, by their user keys. The deprecated option `a_staff`, by their staff keys, is still taken: it is
+         saved as `a_uid_staff`.
       tags:
         - Skin
       parameters:
@@ -26718,6 +26725,9 @@ paths:
                     Key is full name of the skin field, it is separated string containing field name and element name.
 
                     Value is new field value.
+
+                    The deprecated option `a_staff` of the field `filter-show` of the skin of a schedule widget, by staff keys, is
+                    still taken: it is saved as the option `a_uid_staff`, by user keys.
               required:
                 - a_field
       x-instance-get-key: k_skin
@@ -52086,6 +52096,210 @@ paths:
             type: string
           description: 'Business key.'
       x-instance-get-key: k_business
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Mail/Domain/MailDomainStatus.json:
+    get:
+      operationId: Wl.Mail.Domain.MailDomainStatus.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_dns_record:
+                    type: array
+                    description: |-
+                      DNS records that the person adds at the DNS host of the email domain of the business, so that the domain is
+                      verified, each with its current verification status. The type, the name and the value of each record are
+                      entered as they are given here.
+
+                      Empty if the business has no email domain, or if the current user may not edit the email settings of the
+                      business ([MailDomainStatusApi::$is_domain_settings_access](/Wl/Mail/Domain/MailDomainStatus.json) is `false`).
+                    items:
+                      type: object
+                      properties:
+                        id_status:
+                          $ref: '#/components/schemas/Wl.Mail.Domain.DomainVerifyStatusSid'
+                          description: 'Verification status of the record. One of [DomainVerifyStatusSid](#/components/schemas/Wl.Mail.Domain.DomainVerifyStatusSid) constants.'
+                        id_token:
+                          $ref: '#/components/schemas/Wl.Mail.Domain.DomainTokenTypeSid'
+                          description: |-
+                            Kind of the record. One of [DomainTokenTypeSid](#/components/schemas/Wl.Mail.Domain.DomainTokenTypeSid) constants: the verification of the domain for the
+                            `TXT` record, a DKIM key for a `CNAME` record.
+                        text_host:
+                          type: string
+                          description: |-
+                            Name (host) of the record. For example `_amazonses.example.com` for the `TXT` record and
+                            `abc123._domainkey.example.com` for a `CNAME` record.
+                        text_type:
+                          type: string
+                          description: 'Type of the DNS record: `TXT` or `CNAME`.'
+                        text_value:
+                          type: string
+                          description: |-
+                            Value of the record. For example `pmBGN/7MjnfhTKUZ06Enqq1PeGUaOkw8lGhcfwefcHU=` for the `TXT` record and
+                            `abc123.dkim.amazonses.com` for a `CNAME` record.
+                      required:
+                        - id_status
+                        - id_token
+                        - text_host
+                        - text_type
+                        - text_value
+                  is_domain_settings_access:
+                    type: boolean
+                    description: |-
+                      Indicates if the current user has access to Setup > Business > Email Settings.
+                      `true` if the user may follow the domain verification link.
+                      `false` if the user should be directed to ask an administrator instead.
+                  is_domain_verified:
+                    type: boolean
+                    description: |-
+                      Indicates if the business email domain is verified.
+                      `true` if the domain is configured and its status is [DomainVerifyStatusSid::SUCCESS](#/components/schemas/Wl.Mail.Domain.DomainVerifyStatusSid).
+                  text_mail_reply:
+                    type: string
+                    description: |-
+                      Reply-to email address emails of this business are answered to.
+
+                      The address built from the verified email domain when the business has one, because a verified
+                      domain takes over the reply-to address: Setup > Business > Email Settings then shows the domain
+                      address instead of the business reply-to field. The business reply-to setting otherwise.
+
+                      Empty if the business has neither on file.
+                required:
+                  - a_dns_record
+                  - is_domain_settings_access
+                  - is_domain_verified
+                  - text_mail_reply
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Returns the domain verification status for the business.'
+      description: |-
+        The current user must have access to the backend of the business. The DNS records of the domain are returned
+        only to a user who may edit the email settings of the business; the other users get the status and the
+        reply-to address alone.
+      tags:
+        - 'Email Domain'
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Business key.'
+      x-instance-get-key: k_business
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Mail/Domain/DomainVerify.json:
+    post:
+      operationId: Wl.Mail.Domain.DomainVerify.post
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_dns_record:
+                    type: array
+                    description: |-
+                      DNS records that the person adds at the DNS host of the saved domain, so that the domain is verified. The type,
+                      the name and the value of each record are entered as they are given here.
+
+                      Empty if nothing was saved: the domain was to be copied from another business of the same franchise, and that
+                      business removed it while the request ran.
+                    items:
+                      type: object
+                      properties:
+                        id_status:
+                          $ref: '#/components/schemas/Wl.Mail.Domain.DomainVerifyStatusSid'
+                          description: 'Verification status of the record. One of [DomainVerifyStatusSid](#/components/schemas/Wl.Mail.Domain.DomainVerifyStatusSid) constants.'
+                        id_token:
+                          $ref: '#/components/schemas/Wl.Mail.Domain.DomainTokenTypeSid'
+                          description: |-
+                            Kind of the record. One of [DomainTokenTypeSid](#/components/schemas/Wl.Mail.Domain.DomainTokenTypeSid) constants: the verification of the domain for the
+                            `TXT` record, a DKIM key for a `CNAME` record.
+                        text_host:
+                          type: string
+                          description: |-
+                            Name (host) of the record. For example `_amazonses.example.com` for the `TXT` record and
+                            `abc123._domainkey.example.com` for a `CNAME` record.
+                        text_type:
+                          type: string
+                          description: 'Type of the DNS record: `TXT` or `CNAME`.'
+                        text_value:
+                          type: string
+                          description: |-
+                            Value of the record. For example `pmBGN/7MjnfhTKUZ06Enqq1PeGUaOkw8lGhcfwefcHU=` for the `TXT` record and
+                            `abc123.dkim.amazonses.com` for a `CNAME` record.
+                      required:
+                        - id_status
+                        - id_token
+                        - text_host
+                        - text_type
+                        - text_value
+                required:
+                  - a_dns_record
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Saves the email domain of the business and returns the DNS records that verify it.'
+      description: |-
+        The domain replaces the earlier domain of the business, if there is one. Where another business of the same
+        franchise already has this domain and its verification has not failed, its DNS records and its status are
+        copied; otherwise new records are requested from Amazon SES, and the domain waits for the verification, which is
+        checked in the background. A domain that a business outside the franchise has is refused.
+      tags:
+        - 'Email Domain'
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                k_business:
+                  type: string
+                  description: 'Business key.'
+                text_domain:
+                  type: string
+                  description: 'Domain name, for example `example.com`.'
+              required:
+                - k_business
+                - text_domain
       x-rate-limit:
         -
           limit: 200000
@@ -90875,6 +91089,181 @@ paths:
         -
           limit: 200000
           period: 3600
+  /Wl/Service/Editor/AppointmentDelete.json:
+    delete:
+      operationId: Wl.Service.Editor.AppointmentDelete.delete
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_bundle:
+                    type: array
+                    description: |-
+                      The service bundles that held the deleted appointment type, an empty list if none held it. Each element has the
+                      following structure:
+                    items:
+                      type: object
+                      properties:
+                        is_off:
+                          type: boolean
+                          description: |-
+                            `true` if the bundle was left with fewer than two appointment types and is turned off now, `false` if it
+                            keeps enough appointment types and stays as it was.
+                        k_service_bundle:
+                          type: string
+                          description: 'The key of the service bundle.'
+                      required:
+                        - is_off
+                        - k_service_bundle
+                required:
+                  - a_bundle
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Deletes an appointment type.'
+      description: |-
+        The delete is permanent and cannot be undone. It is refused while the appointment type has reservations that
+        are not cancelled, or purchase items. The appointment type goes out of the service bundles that hold it, and a
+        bundle left with fewer than two appointment types is turned off. Returns the service bundles that held the
+        appointment type.
+      tags:
+        - Appointments
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'The key of the business of the appointment type.'
+        -
+          name: k_service
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'The key of the appointment type to delete.'
+      x-instance-get-key: k_business
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Service/Editor/AppointmentMove.json:
+    post:
+      operationId: Wl.Service.Editor.AppointmentMove.post
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_service:
+                    type: array
+                    description: |-
+                      The keys of all the appointment types of the category [AppointmentMoveApi::$k_service_category_result](/Wl/Service/Editor/AppointmentMove.json),
+                      in their order after the call.
+                    items:
+                      type: string
+                  k_service_category_result:
+                    type: string
+                    description: 'The key of the category of the appointment type after the call.'
+                required:
+                  - a_service
+                  - k_service_category_result
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Moves an appointment type to another category, and sets the order of the appointment types of a category.'
+      description: |-
+        Moves the appointment type to the category [AppointmentMoveApi::$k_service_category](/Wl/Service/Editor/AppointmentMove.json) when it is given, and
+        sets the order [AppointmentMoveApi::$a_sort](/Wl/Service/Editor/AppointmentMove.json) when it is given; at least one of them is required. A change
+        of the category or of the order turns the sorting of the appointment types of the business to the custom order,
+        and keeps the direction of the sorting that the business has. Returns the category of the appointment type after
+        the call and all the appointment types of that category in their order.
+      tags:
+        - Appointments
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'The key of the business of the appointment type.'
+        -
+          name: k_service
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'The key of the appointment type to move, or whose category is sorted.'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                a_sort:
+                  type:
+                    - array
+                    - 'null'
+                  description: |-
+                    The keys of the appointment types in their new order. 
+
+                    Every key is of an appointment type of the current category of the moved appointment type, or of the category
+                    [AppointmentMoveApi::$k_service_category](/Wl/Service/Editor/AppointmentMove.json), and no key is repeated. The given appointment types take the
+                    positions that they hold now, in the order of this list, and the other appointment types keep theirs. A list of
+                    one key changes nothing.
+
+                    `null` keeps the order.
+                  items:
+                    type: string
+                k_service_category:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    The key of the category of the business to move the appointment type to.
+
+
+                    An active appointment type cannot be moved into an inactive category. An inactive one can be moved into any
+                    category of the business.
+
+                    `null` keeps the category of the appointment type.
+      x-instance-get-key: k_business
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
   /Wl/Reception/Application/ReceptionSchedule.json:
     get:
       operationId: Wl.Reception.Application.ReceptionSchedule.get
@@ -93748,7 +94137,7 @@ paths:
           description: |-
             Whether customization billing is confirmed.
 
-            `true` to finish delete process even if customization fee will be billed.
+            `true` to finish the reset or the save even if customization fee will be billed.
             `false` if customization fee should be required for confirmation.
         -
           name: k_business
@@ -93774,7 +94163,10 @@ paths:
                 properties:
                   a_skin:
                     type: array
-                    description: 'Skin information.'
+                    description: |-
+                      Skin information.
+
+                      For a save, the skin of the business just saved.
                   has_pay:
                     type: boolean
                     description: 'Determines current business account contains amount for the application customisation.'
@@ -93814,6 +94206,105 @@ paths:
           schema:
             type: string
           description: 'The business key.'
+      x-instance-get-key: k_business
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+    post:
+      operationId: Wl.Skin.Application.Skin.post
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_skin:
+                    type: array
+                    description: |-
+                      Skin information.
+
+                      For a save, the skin of the business just saved.
+                  has_pay:
+                    type: boolean
+                    description: 'Determines current business account contains amount for the application customisation.'
+                  s_link:
+                    type: string
+                    description: 'Name of the link to default application skin.'
+                required:
+                  - a_skin
+                  - has_pay
+                  - s_link
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Saves the given values of the client application skin of the business.'
+      description: |-
+        Changes the given elements of the White Label Achieve app customization of the business and keeps the other
+        elements as they are. The answer is the answer of `get()`, except that [SkinApi::$a_skin](/Wl/Skin/Application/Skin.json)
+        is the skin of the business just saved.
+
+        The values of the sign-in screen and the URLs of the application in the stores may be changed by a
+        `WellnessLiving` administrator only. Images are not saved here: they are uploaded by their own APIs.
+
+        Where the business has a White Label plan and the URLs of its application in both stores are set, a change of
+        the name, the icon or the splash screen of the application bills the customization fee. Such a change is refused
+        unless [SkinApi::$is_billing_confirm](/Wl/Skin/Application/Skin.json) is `true`; the error names the fee.
+      tags:
+        - Skin
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: is_billing_confirm
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            Whether customization billing is confirmed.
+
+            `true` to finish the reset or the save even if customization fee will be billed.
+            `false` if customization fee should be required for confirmation.
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'The business key.'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                a_field:
+                  type: array
+                  description: |-
+                    Values of the skin elements to save.
+
+                    A key is the name of a skin value and the name of its element, separated by `/`:
+                    `general-header-background/color`. A value is the new value of that element, a string. The elements that are
+                    not given keep their values. 
+
+                    Images are not accepted here: they are uploaded by their own APIs. The values of the sign-in screen (`login-*`)
+                    and the URLs of the application in the stores (`published-achieve-*`) may be changed by a `WellnessLiving`
+                    administrator only.
+              required:
+                - a_field
       x-instance-get-key: k_business
       x-rate-limit:
         -
@@ -114319,6 +114810,9 @@ paths:
 
             `null` for `post()` creates a new supplier. `delete()` requires
             the key.
+
+            `post()` returns the key of the saved supplier in this field: the key of the new supplier
+            when a supplier is created.
       x-instance-get-key: k_business
       x-rate-limit:
         -
@@ -114334,11 +114828,18 @@ paths:
               schema:
                 type: object
                 properties:
-                  k_shop_supplier_save:
-                    type: string
-                    description: 'The key of the saved supplier: the key of the new supplier when a supplier is created.'
-                required:
-                  - k_shop_supplier_save
+                  k_shop_supplier:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      The key of the supplier to edit or to remove.
+
+                      `null` for `post()` creates a new supplier. `delete()` requires
+                      the key.
+
+                      `post()` returns the key of the saved supplier in this field: the key of the new supplier
+                      when a supplier is created.
         '400':
           $ref: '#/components/responses/400'
         '401':
@@ -114355,7 +114856,7 @@ paths:
       description: |-
         Creates a new supplier of the business when no supplier key is sent, and edits the supplier otherwise. An edit
         changes only the fields that are sent and keeps the stored values of the others. The name and the note are saved
-        in the language of the request. Returns the key of the saved supplier.
+        in the language of the request. Returns the key of the saved supplier in the field `k_shop_supplier`.
       tags:
         - Shop
       parameters:
@@ -114381,6 +114882,9 @@ paths:
 
             `null` for `post()` creates a new supplier. `delete()` requires
             the key.
+
+            `post()` returns the key of the saved supplier in this field: the key of the new supplier
+            when a supplier is created.
       requestBody:
         required: true
         content:
@@ -114403,16 +114907,16 @@ paths:
                     properties:
                       s_fax:
                         type: string
-                        description: 'The fax number. An empty string when it is not sent.'
+                        description: 'The fax number, a valid phone number of at most 1024 bytes. An empty string when it is not sent.'
                       s_mail:
                         type: string
-                        description: 'The email address. An empty string when it is not sent.'
+                        description: 'The email address, a valid one. An empty string when it is not sent.'
                       s_name:
                         type: string
-                        description: 'The name of the contact person. An empty string when it is not sent.'
+                        description: 'The name of the contact person, at most 1024 bytes. An empty string when it is not sent.'
                       s_phone:
                         type: string
-                        description: 'The phone number. An empty string when it is not sent.'
+                        description: 'The phone number, a valid one. An empty string when it is not sent.'
                 is_active:
                   type:
                     - boolean
@@ -114436,7 +114940,7 @@ paths:
                     - string
                     - 'null'
                   description: |-
-                    The address of the supplier.
+                    The address of the supplier, at most 512 characters.
 
                     `null` keeps the stored address of an edited supplier, and gives a new supplier an empty one.
                 text_note:
@@ -114444,7 +114948,7 @@ paths:
                     - string
                     - 'null'
                   description: |-
-                    The note about the supplier, in the language of the request.
+                    The note about the supplier, in the language of the request, at most 10240 characters.
 
                     `null` keeps the stored note of an edited supplier, and gives a new supplier an empty one.
                 text_postal:
@@ -114452,7 +114956,7 @@ paths:
                     - string
                     - 'null'
                   description: |-
-                    The postal code of the supplier.
+                    The postal code of the supplier, at most 128 characters.
 
                     `null` keeps the stored postal code of an edited supplier, and gives a new supplier an empty one.
                 text_title:
@@ -114460,7 +114964,8 @@ paths:
                     - string
                     - 'null'
                   description: |-
-                    The name of the supplier, in the language of the request. The spaces at its start and at its end are removed.
+                    The name of the supplier, in the language of the request. The spaces at its start and at its end are removed,
+                    and the rest is at most 1024 characters.
 
                     Required for a new supplier. `null` keeps the stored name of an edited supplier.
                 url_site:
@@ -114468,7 +114973,7 @@ paths:
                     - string
                     - 'null'
                   description: |-
-                    The URL of the website of the supplier, for example `https://example.com/`.
+                    The URL of the website of the supplier, at most 1024 characters, for example `https://example.com/`.
 
                     `null` keeps the stored URL of an edited supplier, and gives a new supplier an empty one.
       x-instance-get-key: k_business
@@ -132122,28 +132627,63 @@ paths:
                     $ref: '#/components/schemas/Wl.Lead.Conversion.LeadConversionTypeSid'
                     description: |-
                       Lead conversion type.
-                      `null` if this group is not used for to track lead conversion.
+
+                      In a request, `0` turns the conversion tracking off. `null` (not sent) keeps the stored type of an edited
+                      group, and a new group then does not track lead conversion.
+                      In the result, `null` if this group is not used to track lead conversion.
                   id_member_group_shape:
                     $ref: '#/components/schemas/Wl.Member.Group.ShapeSid'
-                    description: 'Shape of icon. One of [ShapeSid](#/components/schemas/Wl.Member.Group.ShapeSid) constants.'
+                    description: |-
+                      Shape of icon. One of [ShapeSid](#/components/schemas/Wl.Member.Group.ShapeSid) constants.
+
+                      `null` in a request if the value is not sent: an edited group keeps the stored shape, and a new group gets `0`.
                   is_brivo_active:
-                    type: boolean
-                    description: 'Whether Facility Access enabled for group.'
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether Facility Access enabled for group.
+
+                      `null` in a request if the value is not sent: an edited group keeps the stored value, and a new group gets
+                      `false`.
                   is_brivo_checkin_active:
-                    type: boolean
+                    type:
+                      - boolean
+                      - 'null'
                     description: |-
                       Whether automatic check-in on Brivo access granted is enabled for the group.
                       When enabled, a successful Brivo door access reported for a client of this group triggers an automatic
                        check-in attempt in WellnessLiving. When disabled, Brivo access events for these clients are ignored.
+
+                      `null` in a request if the value is not sent: an edited group keeps the stored value, and a new group gets
+                      `false`.
                   is_brivo_invitation_active:
-                    type: boolean
-                    description: 'Whether Brivo invitation feature enabled for the group.'
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether Brivo invitation feature enabled for the group.
+
+                      `null` in a request if the value is not sent: an edited group keeps the stored value, and a new group gets
+                      `false`.
                   is_icon:
-                    type: boolean
-                    description: '`true` to enable group icon. `false` to disable.'
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      `true` to enable group icon. `false` to disable.
+
+                      `null` in a request if the value is not sent: an edited group keeps the stored icon, and a new group gets no
+                      icon.
                   is_update:
-                    type: boolean
-                    description: 'Whether auto-update enabled for group.'
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether auto-update enabled for group.
+
+                      `null` in a request if the value is not sent: an edited group keeps the stored value, and a new group gets
+                      `false`.
                   k_search_template:
                     type: string
                     description: |-
@@ -132151,28 +132691,37 @@ paths:
 
                       Can be empty if template needs to be created.
                   s_color_background:
-                    type: string
-                    description: 'Hexadecimal color of icon background.'
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Hexadecimal color of icon background.
+
+                      `null` in a request if the value is not sent: an edited group keeps the stored color, and a new group gets an
+                      empty string.
                   s_color_foreground:
-                    type: string
-                    description: 'Hexadecimal color of icon foreground.'
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Hexadecimal color of icon foreground.
+
+                      `null` in a request if the value is not sent: an edited group keeps the stored color, and a new group gets an
+                      empty string.
                   s_icon:
-                    type: string
-                    description: 'Characters on icon.'
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Characters on icon.
+
+                      `null` in a request if the value is not sent: an edited group keeps the stored characters, and a new group gets
+                      an empty string.
                   text_title:
                     type: string
                     description: 'Title for a client group.'
                 required:
-                  - id_member_group_shape
-                  - is_brivo_active
-                  - is_brivo_checkin_active
-                  - is_brivo_invitation_active
-                  - is_icon
-                  - is_update
                   - k_search_template
-                  - s_color_background
-                  - s_color_foreground
-                  - s_icon
                   - text_title
         '400':
           $ref: '#/components/responses/400'
@@ -132394,33 +132943,68 @@ paths:
                   $ref: '#/components/schemas/Wl.Lead.Conversion.LeadConversionTypeSid'
                   description: |-
                     Lead conversion type.
-                    `null` if this group is not used for to track lead conversion.
+
+                    In a request, `0` turns the conversion tracking off. `null` (not sent) keeps the stored type of an edited
+                    group, and a new group then does not track lead conversion.
+                    In the result, `null` if this group is not used to track lead conversion.
                 id_member_group_shape:
                   $ref: '#/components/schemas/Wl.Member.Group.ShapeSid'
-                  description: 'Shape of icon. One of [ShapeSid](#/components/schemas/Wl.Member.Group.ShapeSid) constants.'
+                  description: |-
+                    Shape of icon. One of [ShapeSid](#/components/schemas/Wl.Member.Group.ShapeSid) constants.
+
+                    `null` in a request if the value is not sent: an edited group keeps the stored shape, and a new group gets `0`.
                 id_share:
                   $ref: '#/components/schemas/Wl.Share.ShareSid'
                   description: |-
                     Type of share option.
                     One of [ShareSid](#/components/schemas/Wl.Share.ShareSid) constants.
                 is_brivo_active:
-                  type: boolean
-                  description: 'Whether Facility Access enabled for group.'
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether Facility Access enabled for group.
+
+                    `null` in a request if the value is not sent: an edited group keeps the stored value, and a new group gets
+                    `false`.
                 is_brivo_checkin_active:
-                  type: boolean
+                  type:
+                    - boolean
+                    - 'null'
                   description: |-
                     Whether automatic check-in on Brivo access granted is enabled for the group.
                     When enabled, a successful Brivo door access reported for a client of this group triggers an automatic
                      check-in attempt in WellnessLiving. When disabled, Brivo access events for these clients are ignored.
+
+                    `null` in a request if the value is not sent: an edited group keeps the stored value, and a new group gets
+                    `false`.
                 is_brivo_invitation_active:
-                  type: boolean
-                  description: 'Whether Brivo invitation feature enabled for the group.'
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether Brivo invitation feature enabled for the group.
+
+                    `null` in a request if the value is not sent: an edited group keeps the stored value, and a new group gets
+                    `false`.
                 is_icon:
-                  type: boolean
-                  description: '`true` to enable group icon. `false` to disable.'
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    `true` to enable group icon. `false` to disable.
+
+                    `null` in a request if the value is not sent: an edited group keeps the stored icon, and a new group gets no
+                    icon.
                 is_update:
-                  type: boolean
-                  description: 'Whether auto-update enabled for group.'
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether auto-update enabled for group.
+
+                    `null` in a request if the value is not sent: an edited group keeps the stored value, and a new group gets
+                    `false`.
                 json_criteria:
                   type: string
                   description: |-
@@ -132428,14 +133012,32 @@ paths:
                     Alternative of `a_criteria` to transfer data via HTTP as one variable.
                   default: '[]'
                 s_color_background:
-                  type: string
-                  description: 'Hexadecimal color of icon background.'
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Hexadecimal color of icon background.
+
+                    `null` in a request if the value is not sent: an edited group keeps the stored color, and a new group gets an
+                    empty string.
                 s_color_foreground:
-                  type: string
-                  description: 'Hexadecimal color of icon foreground.'
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Hexadecimal color of icon foreground.
+
+                    `null` in a request if the value is not sent: an edited group keeps the stored color, and a new group gets an
+                    empty string.
                 s_icon:
-                  type: string
-                  description: 'Characters on icon.'
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Characters on icon.
+
+                    `null` in a request if the value is not sent: an edited group keeps the stored characters, and a new group gets
+                    an empty string.
                 text_title:
                   type: string
                   description: 'Title for a client group.'
@@ -132443,17 +133045,8 @@ paths:
                 - a_criteria
                 - a_search_entity
                 - a_staff_role_selected
-                - id_member_group_shape
                 - id_share
-                - is_brivo_active
-                - is_brivo_checkin_active
-                - is_brivo_invitation_active
-                - is_icon
-                - is_update
                 - json_criteria
-                - s_color_background
-                - s_color_foreground
-                - s_icon
                 - text_title
       x-rate-limit:
         -
@@ -132604,15 +133197,24 @@ paths:
                       - k_business_role
                 id_member_group_shape:
                   $ref: '#/components/schemas/Wl.Member.Group.ShapeSid'
-                  description: 'Shape of icon. One of [ShapeSid](#/components/schemas/Wl.Member.Group.ShapeSid) constants.'
+                  description: |-
+                    Shape of icon. One of [ShapeSid](#/components/schemas/Wl.Member.Group.ShapeSid) constants.
+
+                    `null` in a request if the value is not sent: an edited group keeps the stored shape, and a new group gets `0`.
                 id_share:
                   $ref: '#/components/schemas/Wl.Share.ShareSid'
                   description: |-
                     Type of share option.
                     One of [ShareSid](#/components/schemas/Wl.Share.ShareSid) constants.
                 is_icon:
-                  type: boolean
-                  description: '`true` to enable group icon. `false` to disable.'
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    `true` to enable group icon. `false` to disable.
+
+                    `null` in a request if the value is not sent: an edited group keeps the stored icon, and a new group gets no
+                    icon.
                 json_criteria:
                   type: string
                   description: |-
@@ -132620,25 +133222,38 @@ paths:
                     Alternative of `a_criteria` to transfer data via HTTP as one variable.
                   default: '[]'
                 s_color_background:
-                  type: string
-                  description: 'Hexadecimal color of icon background.'
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Hexadecimal color of icon background.
+
+                    `null` in a request if the value is not sent: an edited group keeps the stored color, and a new group gets an
+                    empty string.
                 s_color_foreground:
-                  type: string
-                  description: 'Hexadecimal color of icon foreground.'
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Hexadecimal color of icon foreground.
+
+                    `null` in a request if the value is not sent: an edited group keeps the stored color, and a new group gets an
+                    empty string.
                 s_icon:
-                  type: string
-                  description: 'Characters on icon.'
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Characters on icon.
+
+                    `null` in a request if the value is not sent: an edited group keeps the stored characters, and a new group gets
+                    an empty string.
               required:
                 - a_criteria
                 - a_search_entity
                 - a_staff_role_selected
-                - id_member_group_shape
                 - id_share
-                - is_icon
                 - json_criteria
-                - s_color_background
-                - s_color_foreground
-                - s_icon
       x-rate-limit:
         -
           limit: 200000
@@ -132862,6 +133477,356 @@ paths:
           schema:
             type: string
           description: 'The key of the business to list the measurements of.'
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Member/Progress/Config/Config.json:
+    get:
+      operationId: Wl.Member.Progress.Config.Config.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  i_day_month:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      Day of the month on which a period starts, from `1` to `31`.
+
+                      It is used only when [ConfigApi::$id_duration](/Wl/Member/Progress/Config/Config.json) is [ADurationSid::MONTH](#/components/schemas/ADurationSid) and
+                      [ConfigApi::$id_date_month](/Wl/Member/Progress/Config/Config.json) is [MonthDateSid::SPECIFIC](#/components/schemas/Wl.Member.Progress.Config.MonthDateSid). In the result it is `null` in the other
+                      cases.
+
+                      `null` on `post()` means that the stored value is kept.
+                  i_day_prior:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      Number of days before the due date of a required update in which an update of a client already counts.
+
+                      `0` means that an update counts only from the due date. It is used only when [ConfigApi::$is_require](/Wl/Member/Progress/Config/Config.json)
+                      is `true`, and the result is `0` when it is `false`.
+
+                      `null` on `post()` means that the stored value is kept. Not `null` in the result.
+                  i_duration:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      Number of periods of [ConfigApi::$id_duration](/Wl/Member/Progress/Config/Config.json) between two required updates, from `1` to `31`.
+
+                      `null` on `post()` means that the stored value is kept. Not `null` in the result.
+                  id_date_month:
+                    $ref: '#/components/schemas/Wl.Member.Progress.Config.MonthDateSid'
+                    description: |-
+                      Day of the month on which a period starts.
+
+                      It is used only when [ConfigApi::$id_duration](/Wl/Member/Progress/Config/Config.json) is [ADurationSid::MONTH](#/components/schemas/ADurationSid). In the result it is `null`
+                      in the other cases, and when it is not set.
+
+                      `null` on `post()` means that the stored value is kept.
+                  id_date_week:
+                    $ref: '#/components/schemas/ADateWeekSid'
+                    description: |-
+                      Day of the week on which a period starts.
+
+                      It is used only when [ConfigApi::$id_duration](/Wl/Member/Progress/Config/Config.json) is [ADurationSid::WEEK](#/components/schemas/ADurationSid). In the result it is `null`
+                      in the other cases, and when it is not set.
+
+                      `null` on `post()` means that the stored value is kept.
+                  id_duration:
+                    $ref: '#/components/schemas/ADurationSid'
+                    description: |-
+                      Period between two required updates: a day, a week or a month.
+
+                      `null` on `post()` means that the stored value is kept. Not `null` in the result.
+                  is_client:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      `true` if clients can add their own measurements, `false` otherwise.
+
+                      `null` on `post()` means that the stored value is kept. Not `null` in the result.
+                  is_require:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      `true` if clients must add updates, `false` otherwise.
+
+                      `null` on `post()` means that the stored value is kept. Not `null` in the result.
+                  is_staff:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      `true` if staff must verify the measurements that clients add, `false` otherwise.
+
+                      It works only when [ConfigApi::$is_client](/Wl/Member/Progress/Config/Config.json) is `true`: the result is `false` when clients cannot add
+                      measurements, also when `true` was sent.
+
+                      `null` on `post()` means that the stored value is kept. Not `null` in the result.
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Returns the Progress Log settings of a business.'
+      description: |-
+        The caller must be a staff member of the business with the privilege to manage the Progress Log settings.
+        A business that has never saved its settings gets the defaults: an update every day, nothing required.
+      tags:
+        - Members
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business whose settings are read or saved.'
+      x-instance-get-key: k_business
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+    post:
+      operationId: Wl.Member.Progress.Config.Config.post
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  i_day_month:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      Day of the month on which a period starts, from `1` to `31`.
+
+                      It is used only when [ConfigApi::$id_duration](/Wl/Member/Progress/Config/Config.json) is [ADurationSid::MONTH](#/components/schemas/ADurationSid) and
+                      [ConfigApi::$id_date_month](/Wl/Member/Progress/Config/Config.json) is [MonthDateSid::SPECIFIC](#/components/schemas/Wl.Member.Progress.Config.MonthDateSid). In the result it is `null` in the other
+                      cases.
+
+                      `null` on `post()` means that the stored value is kept.
+                  i_day_prior:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      Number of days before the due date of a required update in which an update of a client already counts.
+
+                      `0` means that an update counts only from the due date. It is used only when [ConfigApi::$is_require](/Wl/Member/Progress/Config/Config.json)
+                      is `true`, and the result is `0` when it is `false`.
+
+                      `null` on `post()` means that the stored value is kept. Not `null` in the result.
+                  i_duration:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      Number of periods of [ConfigApi::$id_duration](/Wl/Member/Progress/Config/Config.json) between two required updates, from `1` to `31`.
+
+                      `null` on `post()` means that the stored value is kept. Not `null` in the result.
+                  id_date_month:
+                    $ref: '#/components/schemas/Wl.Member.Progress.Config.MonthDateSid'
+                    description: |-
+                      Day of the month on which a period starts.
+
+                      It is used only when [ConfigApi::$id_duration](/Wl/Member/Progress/Config/Config.json) is [ADurationSid::MONTH](#/components/schemas/ADurationSid). In the result it is `null`
+                      in the other cases, and when it is not set.
+
+                      `null` on `post()` means that the stored value is kept.
+                  id_date_week:
+                    $ref: '#/components/schemas/ADateWeekSid'
+                    description: |-
+                      Day of the week on which a period starts.
+
+                      It is used only when [ConfigApi::$id_duration](/Wl/Member/Progress/Config/Config.json) is [ADurationSid::WEEK](#/components/schemas/ADurationSid). In the result it is `null`
+                      in the other cases, and when it is not set.
+
+                      `null` on `post()` means that the stored value is kept.
+                  id_duration:
+                    $ref: '#/components/schemas/ADurationSid'
+                    description: |-
+                      Period between two required updates: a day, a week or a month.
+
+                      `null` on `post()` means that the stored value is kept. Not `null` in the result.
+                  is_client:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      `true` if clients can add their own measurements, `false` otherwise.
+
+                      `null` on `post()` means that the stored value is kept. Not `null` in the result.
+                  is_require:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      `true` if clients must add updates, `false` otherwise.
+
+                      `null` on `post()` means that the stored value is kept. Not `null` in the result.
+                  is_staff:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      `true` if staff must verify the measurements that clients add, `false` otherwise.
+
+                      It works only when [ConfigApi::$is_client](/Wl/Member/Progress/Config/Config.json) is `true`: the result is `false` when clients cannot add
+                      measurements, also when `true` was sent.
+
+                      `null` on `post()` means that the stored value is kept. Not `null` in the result.
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Saves the Progress Log settings of a business.'
+      description: |-
+        Only the settings that are sent are changed, the others keep their stored values. The settings are checked
+        together after the change, and nothing is saved when any of them is wrong. The result holds all the settings
+        as they are saved.
+      tags:
+        - Members
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business whose settings are read or saved.'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                i_day_month:
+                  type:
+                    - integer
+                    - 'null'
+                  format: int32
+                  description: |-
+                    Day of the month on which a period starts, from `1` to `31`.
+
+                    It is used only when [ConfigApi::$id_duration](/Wl/Member/Progress/Config/Config.json) is [ADurationSid::MONTH](#/components/schemas/ADurationSid) and
+                    [ConfigApi::$id_date_month](/Wl/Member/Progress/Config/Config.json) is [MonthDateSid::SPECIFIC](#/components/schemas/Wl.Member.Progress.Config.MonthDateSid). In the result it is `null` in the other
+                    cases.
+
+                    `null` on `post()` means that the stored value is kept.
+                i_day_prior:
+                  type:
+                    - integer
+                    - 'null'
+                  format: int32
+                  description: |-
+                    Number of days before the due date of a required update in which an update of a client already counts.
+
+                    `0` means that an update counts only from the due date. It is used only when [ConfigApi::$is_require](/Wl/Member/Progress/Config/Config.json)
+                    is `true`, and the result is `0` when it is `false`.
+
+                    `null` on `post()` means that the stored value is kept. Not `null` in the result.
+                i_duration:
+                  type:
+                    - integer
+                    - 'null'
+                  format: int32
+                  description: |-
+                    Number of periods of [ConfigApi::$id_duration](/Wl/Member/Progress/Config/Config.json) between two required updates, from `1` to `31`.
+
+                    `null` on `post()` means that the stored value is kept. Not `null` in the result.
+                id_date_month:
+                  $ref: '#/components/schemas/Wl.Member.Progress.Config.MonthDateSid'
+                  description: |-
+                    Day of the month on which a period starts.
+
+                    It is used only when [ConfigApi::$id_duration](/Wl/Member/Progress/Config/Config.json) is [ADurationSid::MONTH](#/components/schemas/ADurationSid). In the result it is `null`
+                    in the other cases, and when it is not set.
+
+                    `null` on `post()` means that the stored value is kept.
+                id_date_week:
+                  $ref: '#/components/schemas/ADateWeekSid'
+                  description: |-
+                    Day of the week on which a period starts.
+
+                    It is used only when [ConfigApi::$id_duration](/Wl/Member/Progress/Config/Config.json) is [ADurationSid::WEEK](#/components/schemas/ADurationSid). In the result it is `null`
+                    in the other cases, and when it is not set.
+
+                    `null` on `post()` means that the stored value is kept.
+                id_duration:
+                  $ref: '#/components/schemas/ADurationSid'
+                  description: |-
+                    Period between two required updates: a day, a week or a month.
+
+                    `null` on `post()` means that the stored value is kept. Not `null` in the result.
+                is_client:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    `true` if clients can add their own measurements, `false` otherwise.
+
+                    `null` on `post()` means that the stored value is kept. Not `null` in the result.
+                is_require:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    `true` if clients must add updates, `false` otherwise.
+
+                    `null` on `post()` means that the stored value is kept. Not `null` in the result.
+                is_staff:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    `true` if staff must verify the measurements that clients add, `false` otherwise.
+
+                    It works only when [ConfigApi::$is_client](/Wl/Member/Progress/Config/Config.json) is `true`: the result is `false` when clients cannot add
+                    measurements, also when `true` was sent.
+
+                    `null` on `post()` means that the stored value is kept. Not `null` in the result.
+      x-instance-get-key: k_business
       x-rate-limit:
         -
           limit: 200000
@@ -135090,6 +136055,417 @@ paths:
                     - 'null'
                   description: |-
                     Name of the business to display in the Attendance Web App, 64 characters at most.
+                    Saved in the language of the request.
+
+                    `null` keeps the stored value. In the result: the saved value.
+      x-instance-get-key: k_business
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Reception/Design/Editor/ReceptionDesignEditor.json:
+    post:
+      operationId: Wl.Reception.Design.Editor.ReceptionDesignEditor.post
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  hide_profile_images:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether to hide the profile images of the clients after a client signs in on the kiosk.
+                      `true` if the profile images of the clients are hidden, `false` otherwise.
+
+                      `null` keeps the stored value. In the result: the saved value.
+                  i_book_open:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      Number of minutes for the client check-in window after a session has started, 255 at most.
+                      `0` turns off the check-in to the sessions in progress: [ReceptionDesignEditorApi::$is_book_open](/Wl/Reception/Design/Editor/ReceptionDesignEditor.json) becomes
+                      `false`.
+
+                      `null` keeps the stored value. In the result: the saved value.
+                  i_book_quick:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      Size of the look ahead window, in the units of [ReceptionDesignEditorApi::$id_book_quick](/Wl/Reception/Design/Editor/ReceptionDesignEditor.json).
+                      `0` turns the window off, and [ReceptionDesignEditorApi::$id_book_quick](/Wl/Reception/Design/Editor/ReceptionDesignEditor.json) is reset to minutes then.
+
+                      `null` keeps the stored value. In the result: the saved value.
+                  i_confirm_delay:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      Delay in seconds on the check-in confirmation screen before the redirect to the login screen, from 1 to 255.
+
+                      Ignored while the confirmation screen is off ([ReceptionDesignEditorApi::$show_confirm_screen](/Wl/Reception/Design/Editor/ReceptionDesignEditor.json) is
+                      `false`): the stored value is kept then.
+
+                      `null` keeps the stored value. In the result: the saved value.
+                  i_schedule_delay:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      Delay in seconds on the schedule screen before the redirect to the login screen, from 1 to 255.
+
+                      `null` keeps the stored value. In the result: the saved value.
+                  id_book_quick:
+                    $ref: '#/components/schemas/ADurationSid'
+                    description: |-
+                      Unit of time of the look ahead window: minutes or hours.
+
+                      `null` keeps the stored value. In the result: the saved value.
+                  id_failed_sound:
+                    $ref: '#/components/schemas/Wl.Reception.Design.CheckInSoundSid'
+                    description: |-
+                      ID of the sound for a failed check-in. One of [CheckInSoundSid](#/components/schemas/Wl.Reception.Design.CheckInSoundSid) constants.
+
+                      `null` keeps the stored value. In the result: the saved value.
+                  id_success_sound:
+                    $ref: '#/components/schemas/Wl.Reception.Design.CheckInSoundSid'
+                    description: |-
+                      ID of the sound for a successful check-in. One of [CheckInSoundSid](#/components/schemas/Wl.Reception.Design.CheckInSoundSid) constants.
+
+                      `null` keeps the stored value. In the result: the saved value.
+                  is_attend_free:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the clients are allowed to check in unpaid.
+                      `true` if the clients are allowed to check in unpaid, `false` otherwise.
+
+                      The same setting is used by the business policies and by the Attendance Web App.
+
+                      `null` keeps the stored value. In the result: the saved value.
+                  is_book_open:
+                    type: boolean
+                    description: |-
+                      Whether the clients are allowed to check in to the sessions in progress.
+                      `true` if [ReceptionDesignEditorApi::$i_book_open](/Wl/Reception/Design/Editor/ReceptionDesignEditor.json) is a positive number, `false` otherwise.
+                  is_book_optional:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the clients are allowed to check in without a prior booking.
+                      `true` if the clients are allowed to check in without a prior booking, `false` otherwise.
+
+                      The same setting is used by the business policies and by the Attendance Web App.
+
+                      `null` keeps the stored value. In the result: the saved value.
+                  is_client_id:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the clients may check in by their client ID.
+                      `true` if the clients may check in by their client ID, `false` otherwise.
+
+                      At least one of [ReceptionDesignEditorApi::$is_client_id](/Wl/Reception/Design/Editor/ReceptionDesignEditor.json), [ReceptionDesignEditorApi::$is_mail](/Wl/Reception/Design/Editor/ReceptionDesignEditor.json)
+                      and [ReceptionDesignEditorApi::$is_phone](/Wl/Reception/Design/Editor/ReceptionDesignEditor.json) must be `true` after the save.
+
+                      `null` keeps the stored value. In the result: the saved value.
+                  is_mail:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the clients may check in by their email.
+                      `true` if the clients may check in by their email, `false` otherwise.
+
+                      At least one of [ReceptionDesignEditorApi::$is_client_id](/Wl/Reception/Design/Editor/ReceptionDesignEditor.json), [ReceptionDesignEditorApi::$is_mail](/Wl/Reception/Design/Editor/ReceptionDesignEditor.json)
+                      and [ReceptionDesignEditorApi::$is_phone](/Wl/Reception/Design/Editor/ReceptionDesignEditor.json) must be `true` after the save.
+
+                      `null` keeps the stored value. In the result: the saved value.
+                  is_password:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the clients must enter their password to check in.
+                      `true` if the password is required, `false` otherwise.
+
+                      `null` keeps the stored value. In the result: the saved value.
+                  is_phone:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the clients may check in by their phone number.
+                      `true` if the clients may check in by their phone number, `false` otherwise.
+
+                      At least one of [ReceptionDesignEditorApi::$is_client_id](/Wl/Reception/Design/Editor/ReceptionDesignEditor.json), [ReceptionDesignEditorApi::$is_mail](/Wl/Reception/Design/Editor/ReceptionDesignEditor.json)
+                      and [ReceptionDesignEditorApi::$is_phone](/Wl/Reception/Design/Editor/ReceptionDesignEditor.json) must be `true` after the save.
+
+                      `null` keeps the stored value. In the result: the saved value.
+                  is_reconcile_auto:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the unpaid visits are reconciled automatically upon the check-in.
+                      `true` if the unpaid visits are reconciled automatically, `false` otherwise.
+
+                      Always saved as `false` while the clients are not allowed to check in unpaid
+                      ([ReceptionDesignEditorApi::$is_attend_free](/Wl/Reception/Design/Editor/ReceptionDesignEditor.json) is `false`).
+
+                      `null` keeps the stored value. In the result: the saved value.
+                  show_business_name:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether to show the name of the business on the kiosk.
+                      `true` to show the name of the business, `false` not to show.
+
+                      `null` keeps the stored value. In the result: the saved value.
+                  show_confirm_screen:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether to show the confirmation screen after a client checks in on the kiosk.
+                      `true` to show the confirmation screen, `false` not to show.
+
+                      `null` keeps the stored value. In the result: the saved value.
+                  text_business_name:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Name of the business to display on the kiosk, not empty and 64 characters at most.
+                      Saved in the language of the request.
+
+                      `null` keeps the stored value. In the result: the saved value.
+                required:
+                  - is_book_open
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Saves the settings of the Self Check-In kiosk.'
+      description: |-
+        The caller must be a staff member with the access to the skin of the business. A setting that is not sent keeps
+        its stored value; the other settings of the business are not changed. The sent settings are put over the stored
+        ones, and the result is checked as on the page of the Self Check-In kiosk in the back office. Every refused value
+        is reported on its own field in one error, and nothing is saved then. The result holds the settings as they are
+        saved.
+      tags:
+        - Reception
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business.'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                hide_profile_images:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether to hide the profile images of the clients after a client signs in on the kiosk.
+                    `true` if the profile images of the clients are hidden, `false` otherwise.
+
+                    `null` keeps the stored value. In the result: the saved value.
+                i_book_open:
+                  type:
+                    - integer
+                    - 'null'
+                  format: int32
+                  description: |-
+                    Number of minutes for the client check-in window after a session has started, 255 at most.
+                    `0` turns off the check-in to the sessions in progress: [ReceptionDesignEditorApi::$is_book_open](/Wl/Reception/Design/Editor/ReceptionDesignEditor.json) becomes
+                    `false`.
+
+                    `null` keeps the stored value. In the result: the saved value.
+                i_book_quick:
+                  type:
+                    - integer
+                    - 'null'
+                  format: int32
+                  description: |-
+                    Size of the look ahead window, in the units of [ReceptionDesignEditorApi::$id_book_quick](/Wl/Reception/Design/Editor/ReceptionDesignEditor.json).
+                    `0` turns the window off, and [ReceptionDesignEditorApi::$id_book_quick](/Wl/Reception/Design/Editor/ReceptionDesignEditor.json) is reset to minutes then.
+
+                    `null` keeps the stored value. In the result: the saved value.
+                i_confirm_delay:
+                  type:
+                    - integer
+                    - 'null'
+                  format: int32
+                  description: |-
+                    Delay in seconds on the check-in confirmation screen before the redirect to the login screen, from 1 to 255.
+
+                    Ignored while the confirmation screen is off ([ReceptionDesignEditorApi::$show_confirm_screen](/Wl/Reception/Design/Editor/ReceptionDesignEditor.json) is
+                    `false`): the stored value is kept then.
+
+                    `null` keeps the stored value. In the result: the saved value.
+                i_schedule_delay:
+                  type:
+                    - integer
+                    - 'null'
+                  format: int32
+                  description: |-
+                    Delay in seconds on the schedule screen before the redirect to the login screen, from 1 to 255.
+
+                    `null` keeps the stored value. In the result: the saved value.
+                id_book_quick:
+                  $ref: '#/components/schemas/ADurationSid'
+                  description: |-
+                    Unit of time of the look ahead window: minutes or hours.
+
+                    `null` keeps the stored value. In the result: the saved value.
+                id_failed_sound:
+                  $ref: '#/components/schemas/Wl.Reception.Design.CheckInSoundSid'
+                  description: |-
+                    ID of the sound for a failed check-in. One of [CheckInSoundSid](#/components/schemas/Wl.Reception.Design.CheckInSoundSid) constants.
+
+                    `null` keeps the stored value. In the result: the saved value.
+                id_success_sound:
+                  $ref: '#/components/schemas/Wl.Reception.Design.CheckInSoundSid'
+                  description: |-
+                    ID of the sound for a successful check-in. One of [CheckInSoundSid](#/components/schemas/Wl.Reception.Design.CheckInSoundSid) constants.
+
+                    `null` keeps the stored value. In the result: the saved value.
+                is_attend_free:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the clients are allowed to check in unpaid.
+                    `true` if the clients are allowed to check in unpaid, `false` otherwise.
+
+                    The same setting is used by the business policies and by the Attendance Web App.
+
+                    `null` keeps the stored value. In the result: the saved value.
+                is_book_optional:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the clients are allowed to check in without a prior booking.
+                    `true` if the clients are allowed to check in without a prior booking, `false` otherwise.
+
+                    The same setting is used by the business policies and by the Attendance Web App.
+
+                    `null` keeps the stored value. In the result: the saved value.
+                is_client_id:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the clients may check in by their client ID.
+                    `true` if the clients may check in by their client ID, `false` otherwise.
+
+                    At least one of [ReceptionDesignEditorApi::$is_client_id](/Wl/Reception/Design/Editor/ReceptionDesignEditor.json), [ReceptionDesignEditorApi::$is_mail](/Wl/Reception/Design/Editor/ReceptionDesignEditor.json)
+                    and [ReceptionDesignEditorApi::$is_phone](/Wl/Reception/Design/Editor/ReceptionDesignEditor.json) must be `true` after the save.
+
+                    `null` keeps the stored value. In the result: the saved value.
+                is_mail:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the clients may check in by their email.
+                    `true` if the clients may check in by their email, `false` otherwise.
+
+                    At least one of [ReceptionDesignEditorApi::$is_client_id](/Wl/Reception/Design/Editor/ReceptionDesignEditor.json), [ReceptionDesignEditorApi::$is_mail](/Wl/Reception/Design/Editor/ReceptionDesignEditor.json)
+                    and [ReceptionDesignEditorApi::$is_phone](/Wl/Reception/Design/Editor/ReceptionDesignEditor.json) must be `true` after the save.
+
+                    `null` keeps the stored value. In the result: the saved value.
+                is_password:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the clients must enter their password to check in.
+                    `true` if the password is required, `false` otherwise.
+
+                    `null` keeps the stored value. In the result: the saved value.
+                is_phone:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the clients may check in by their phone number.
+                    `true` if the clients may check in by their phone number, `false` otherwise.
+
+                    At least one of [ReceptionDesignEditorApi::$is_client_id](/Wl/Reception/Design/Editor/ReceptionDesignEditor.json), [ReceptionDesignEditorApi::$is_mail](/Wl/Reception/Design/Editor/ReceptionDesignEditor.json)
+                    and [ReceptionDesignEditorApi::$is_phone](/Wl/Reception/Design/Editor/ReceptionDesignEditor.json) must be `true` after the save.
+
+                    `null` keeps the stored value. In the result: the saved value.
+                is_reconcile_auto:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the unpaid visits are reconciled automatically upon the check-in.
+                    `true` if the unpaid visits are reconciled automatically, `false` otherwise.
+
+                    Always saved as `false` while the clients are not allowed to check in unpaid
+                    ([ReceptionDesignEditorApi::$is_attend_free](/Wl/Reception/Design/Editor/ReceptionDesignEditor.json) is `false`).
+
+                    `null` keeps the stored value. In the result: the saved value.
+                show_business_name:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether to show the name of the business on the kiosk.
+                    `true` to show the name of the business, `false` not to show.
+
+                    `null` keeps the stored value. In the result: the saved value.
+                show_confirm_screen:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether to show the confirmation screen after a client checks in on the kiosk.
+                    `true` to show the confirmation screen, `false` not to show.
+
+                    `null` keeps the stored value. In the result: the saved value.
+                text_business_name:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Name of the business to display on the kiosk, not empty and 64 characters at most.
                     Saved in the language of the request.
 
                     `null` keeps the stored value. In the result: the saved value.
@@ -154831,6 +156207,26 @@ components:
           The Enterprise Headquarters manages the lead stages. A location that received a push can view its stages, but
           its staff can not add, rename, reorder or delete them.
       default: 1
+    Wl.Mail.Domain.DomainTokenTypeSid:
+      type: integer
+      format: int32
+      description: |-
+        Types of domain tokens.
+
+        Last used ID: 2.
+
+        Values:
+        - 1 (`CNAME`): Dkim token.
+        - 2 (`TXT`): Verification token.
+      enum:
+        - 1
+        - 2
+      x-enum-varnames:
+        - CNAME
+        - TXT
+      x-enum-descriptions:
+        - 'Dkim token.'
+        - 'Verification token.'
     Wl.Business.Policy.BlameSid:
       type: integer
       format: int32
@@ -160664,7 +162060,9 @@ components:
         - "Consider leads as 'Lost' or no longer interested."
         - "Consider leads as successfully 'Won'."
     Wl.Member.Group.ShapeSid:
-      type: integer
+      type:
+        - integer
+        - 'null'
       format: int32
       description: |-
         Shapes of client group icons.
@@ -161197,6 +162595,40 @@ components:
         - 'Item is available for all staffs in a business.'
         - 'Item is available for current user.'
         - 'Item is available for selected staff roles.'
+    Wl.Member.Progress.Config.MonthDateSid:
+      type:
+        - integer
+        - 'null'
+      format: int32
+      description: |-
+        Available options for the day of the month when the frequency period starts.
+
+        Last used ID: 5.
+
+        Values:
+        - 4 (`END`): Starts on the last day of the month.
+        - 1 (`INITIAL`): Starts on initial progress log.
+        - 3 (`MIDDLE`): Starts on the middle of the month.
+        - 5 (`SPECIFIC`): Starts on specific day of the month.
+        - 2 (`START`): Starts on the first day of the month.
+      enum:
+        - 4
+        - 1
+        - 3
+        - 5
+        - 2
+      x-enum-varnames:
+        - END
+        - INITIAL
+        - MIDDLE
+        - SPECIFIC
+        - START
+      x-enum-descriptions:
+        - 'Starts on the last day of the month.'
+        - 'Starts on initial progress log.'
+        - 'Starts on the middle of the month.'
+        - 'Starts on specific day of the month.'
+        - 'Starts on the first day of the month.'
     Wl.Reception.Roster.DirectSid:
       type: integer
       format: int32
