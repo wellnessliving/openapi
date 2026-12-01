@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261201092430
+  version: 1.1.20261201121908
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -113,6 +113,9 @@ tags:
   -
     name: 'Door Access'
     description: 'Brivo door access and mobile pass invitation endpoints.'
+  -
+    name: 'Edit Log'
+    description: 'Entries of Edit Log that the microservices write.'
   -
     name: Email
     description: 'Email sending endpoints.'
@@ -8972,8 +8975,8 @@ paths:
                             Optional. ID of the purchase option to be converted in, if this is a conversion.
                             `null`, if this is not a conversion. Used only together with `k_login_promotion`.
                         o_pay_amount:
-                          type: object
-                          description: 'Payment amount.'
+                          type: string
+                          description: 'Payment amount. Instance of RsPayAmount.'
                         s_message:
                           type: string
                           description: 'Error messages that occurred while payment.'
@@ -9001,8 +9004,8 @@ paths:
                           type: string
                           description: 'ID of the purchased membership.'
                         o_pay_amount:
-                          type: object
-                          description: 'Payment amount.'
+                          type: string
+                          description: 'Payment amount. Instance of RsPayAmount.'
                         uid_money:
                           type: string
                           description: |-
@@ -11916,18 +11919,27 @@ paths:
                     - 'null'
                   description: |-
                     The password.
-                    This field is required when creating a new staff member.
 
-                    If `null`, the current value of the field shouldn't be changed.
+                    A sent password must be equal to [StaffElementApi::$text_password_confirm](/Wl/Staff/StaffElement.json) and follow the password rules
+                    (the length and the required characters).
+
+                    `null` if neither this field nor [StaffElementApi::$text_password_confirm](/Wl/Staff/StaffElement.json) is sent. When a staff member
+                    is created with a new email, the staff member is created without a password: a staff member who can sign in
+                    ([StaffElementApi::$is_uid](/Wl/Staff/StaffElement.json)) sets the password later through the password reset. Otherwise the current
+                    password isn't changed.
                 text_password_confirm:
                   type:
                     - string
                     - 'null'
                   description: |-
                     Confirmation of the password.
-                    This field is required when creating a new staff member.
 
-                    If `null`, the current value of the field shouldn't be changed.
+                    Must be equal to [StaffElementApi::$text_password](/Wl/Staff/StaffElement.json).
+
+                    `null` if neither this field nor [StaffElementApi::$text_password](/Wl/Staff/StaffElement.json) is sent. When a staff member is
+                    created with a new email, the staff member is created without a password: a staff member who can sign in
+                    ([StaffElementApi::$is_uid](/Wl/Staff/StaffElement.json)) sets the password later through the password reset. Otherwise the current
+                    password isn't changed.
                 text_phone_home:
                   type:
                     - string
@@ -12092,7 +12104,10 @@ paths:
         '500':
           $ref: '#/components/responses/500'
       summary: 'Soft-deletes the specified promotion if it has no associated sales.'
-      description: 'Validates staff privileges and checks that the promotion has not been sold before marking it as removed.'
+      description: |-
+        Validates staff privileges, refuses staff when the business prevents staff from removing Purchase Options, and
+        checks that the promotion has not been sold before marking it as removed. Writes an entry to the Purchase Option
+        edit log.
       tags:
         - Promotions
       parameters:
@@ -26202,6 +26217,55 @@ paths:
           limit: 200000
           period: 3600
   /Wl/Tax/Tax.json:
+    delete:
+      operationId: Wl.Tax.Tax.delete
+      responses:
+        '200':
+          description: 'Successful response.'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Removes a sales tax of a business.'
+      description: |-
+        The tax is marked as removed, the same way as the Store settings page removes a tax: it is no longer applied to
+        the purchase options, the products and the services of the business. The other taxes of the business are not
+        changed. A tax of another business, or a tax that is already removed, is refused.
+      tags:
+        - Taxes
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business of the tax to create, to change or to remove.'
+        -
+          name: k_tax
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            The tax key to get information for, to change or to remove.
+
+            `''` or `'0'` in a `POST` request to create a new tax.
+      x-instance-get-key: k_tax
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
     get:
       operationId: Wl.Tax.Tax.get
       responses:
@@ -26244,7 +26308,123 @@ paths:
           required: true
           schema:
             type: string
-          description: 'The tax key to get information for.'
+          description: |-
+            The tax key to get information for, to change or to remove.
+
+            `''` or `'0'` in a `POST` request to create a new tax.
+      x-instance-get-key: k_tax
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+    post:
+      operationId: Wl.Tax.Tax.post
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  k_tax_save:
+                    type: string
+                    description: 'Key of the saved tax: the key of the new tax when a tax is created.'
+                required:
+                  - k_tax_save
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Creates or changes a sales tax of a business.'
+      description: |-
+        A new tax is created when [TaxApi::$k_tax](/Wl/Tax/Tax.json) is `''` or `'0'`: then the name, the value, the type and the
+        locations are required. For an existing tax, every field that is not sent keeps its stored value. The rules are
+        the ones of the Store settings page: the name is required, 64 characters at most and unique among the active
+        taxes of the business; the value is at least `0.001` and not greater than `1000`; the locations are either
+        all the locations of the business or a list of its active locations. The other taxes of the business are not
+        changed. The key of the saved tax is returned in [TaxApi::$k_tax_save](/Wl/Tax/Tax.json).
+      tags:
+        - Taxes
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business of the tax to create, to change or to remove.'
+        -
+          name: k_tax
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            The tax key to get information for, to change or to remove.
+
+            `''` or `'0'` in a `POST` request to create a new tax.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                a_location:
+                  type:
+                    - array
+                    - 'null'
+                  description: |-
+                    Keys of the locations where the tax applies.
+
+                    Every key must be an active location of the business. Must not be sent together with
+                    [TaxApi::$is_location_all](/Wl/Tax/Tax.json). `null` to keep the locations of an existing tax.
+                  items:
+                    type: string
+                f_value:
+                  type:
+                    - number
+                    - 'null'
+                  format: float
+                  description: |-
+                    Value of the tax.
+
+                    Its meaning depends on the type of the tax, [TaxApi::$id_tax](/Wl/Tax/Tax.json): a percent of the price for a percent tax.
+                    Must be at least `0.001` and not greater than `1000`. `null` to keep the value of an existing tax.
+                id_tax:
+                  $ref: '#/components/schemas/RsTaxSid'
+                  description: |-
+                    Type of the tax. One of [RsTaxSid](#/components/schemas/RsTaxSid) constants.
+
+                    `null` to keep the type of an existing tax.
+                is_location_all:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    `true` if the tax applies to all the locations of the business, the locations added later included.
+
+                    Must not be sent together with [TaxApi::$a_location](/Wl/Tax/Tax.json). `false` or `null` if the tax applies to the locations
+                    of [TaxApi::$a_location](/Wl/Tax/Tax.json), or keeps the locations of an existing tax when that list is not sent either.
+                text_title:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Name of the tax: 64 characters at most, unique among the active taxes of the business.
+
+                    `null` to keep the name of an existing tax.
       x-instance-get-key: k_tax
       x-rate-limit:
         -
@@ -64489,6 +64669,112 @@ paths:
         -
           limit: 200000
           period: 3600
+  /Wl/Classes/Tab/TabOrder.json:
+    post:
+      operationId: Wl.Classes.Tab.TabOrder.post
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_tab:
+                    type: array
+                    description: |-
+                      The tabs in their new order: the first one is shown first.
+
+                      The tabs of the business that are not in the list are shown after the listed ones. An empty list removes the
+                      saved order, and the tabs are shown in the default order.
+
+                      Each element has the next structure:
+                    items:
+                      type: object
+                      properties:
+                        id_class_tab:
+                          $ref: '#/components/schemas/Wl.Classes.Tab.TabSid'
+                          description: |-
+                            The system tab. One of [TabSid](#/components/schemas/Wl.Classes.Tab.TabSid) constants.
+                            `null` for a custom tab: the value is not read when `k_class_tab` is not empty.
+                        k_class_tab:
+                          type:
+                            - string
+                            - 'null'
+                          description: 'The key of the custom tab. `null` for a system tab.'
+                      required:
+                        - id_class_tab
+                        - k_class_tab
+                required:
+                  - a_tab
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Sets the order of the Book Now tabs of a business.'
+      description: |-
+        The list replaces the whole saved order of the business: the tabs that are not in the list are shown after the
+        listed ones, and an empty list returns the default order. Every custom tab of the list must be a tab of the
+        business, a hidden one too. The user needs the privilege to edit the design of the business
+        . The result is the saved order.
+      tags:
+        - Classes
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'The business key.'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                a_tab:
+                  type: array
+                  description: |-
+                    The tabs in their new order: the first one is shown first.
+
+                    The tabs of the business that are not in the list are shown after the listed ones. An empty list removes the
+                    saved order, and the tabs are shown in the default order.
+
+                    Each element has the next structure:
+                  items:
+                    type: object
+                    properties:
+                      id_class_tab:
+                        $ref: '#/components/schemas/Wl.Classes.Tab.TabSid'
+                        description: |-
+                          The system tab. One of [TabSid](#/components/schemas/Wl.Classes.Tab.TabSid) constants.
+                          `null` for a custom tab: the value is not read when `k_class_tab` is not empty.
+                      k_class_tab:
+                        type:
+                          - string
+                          - 'null'
+                        description: 'The key of the custom tab. `null` for a system tab.'
+                    required:
+                      - id_class_tab
+                      - k_class_tab
+              required:
+                - a_tab
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
   /Wl/Classes/Promotion/ClassPromotion.json:
     get:
       operationId: Wl.Classes.Promotion.ClassPromotion.get
@@ -92585,6 +92871,120 @@ paths:
         -
           limit: 200000
           period: 3600
+  /Wl/Log/Service/LogServiceElement.json:
+    post:
+      operationId: Wl.Log.Service.LogServiceElement.post
+      responses:
+        '200':
+          description: 'Successful response.'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Adds an entry to Edit Log.'
+      description: |-
+        Adds an entry of Edit Log about a change of an entity of a microservice: the title, the old and the new values of
+        the fields. The fields that the entry uses are described in the request and are stored for the log class.
+        This is a restricted functionality, available to the applications of the microservices only.
+      tags:
+        - 'Edit Log'
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                a_field:
+                  type: array
+                  description: |-
+                    The fields that the entry uses.
+
+                    A field is described once for the log class: a name that is new is added after the existing ones, and for a name
+                    that exists the title and the translations are overwritten. The type of a field never changes. A field is one
+                    structure:
+                  items:
+                    type: object
+                    properties:
+                      a_title_translation:
+                        type: object
+                        description: 'Translations of the title of the field, as `a_title_translation` of the request describes them.'
+                        additionalProperties:
+                          type: string
+                      id_type:
+                        $ref: '#/components/schemas/Wl.Log.Service.LogServiceTypeEnum'
+                        description: 'Type of the value of the field. One of [LogServiceTypeEnum](#/components/schemas/Wl.Log.Service.LogServiceTypeEnum) cases.'
+                      s_field:
+                        type: string
+                        description: 'Name of the field: lowercase Latin letters, digits and underscores, begins with a letter, 64 characters at most.'
+                      text_field:
+                        type: string
+                        description: 'Title of the field in English.'
+                    required:
+                      - id_type
+                      - s_field
+                      - text_field
+                a_title_translation:
+                  type: object
+                  description: |-
+                    Translations of the title of the entry.
+
+                    The key is the sid of a language of [LocaleLanguageSid](#/components/schemas/Core.Locale.Language.LocaleLanguageSid), the value is the title in that
+                    language. A reader sees the title in the language of their account where it is given, and in English otherwise.
+                  additionalProperties:
+                    type: string
+                a_value_new:
+                  type: object
+                  description: |-
+                    The new values of the fields after the change: the key is the name of a field, the value fits the type of the
+                    field. A field that has no value is left out. Empty for a deleted entity.
+                  additionalProperties:
+                    type: string
+                a_value_old:
+                  type: object
+                  description: |-
+                    The old values of the fields before the change: the key is the name of a field, the value fits the type of the
+                    field. A field that had no value is left out. Empty for a created entity.
+                  additionalProperties:
+                    type: string
+                cid_log:
+                  $ref: '#/components/schemas/Wl.Log.Service.LogServiceAbstract'
+                  description: 'CID of the log class of the entity. It is the CID of a subclass of [LogServiceAbstract](#/components/schemas/Wl.Log.Service.LogServiceAbstract).'
+                k_business:
+                  type: string
+                  description: 'Key of the business whose entity has changed.'
+                text_title:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                  description: 'Title of the entry in English.'
+                uid_actor:
+                  type: string
+                  description: 'Key of the user who made the change: a staff member, a client or anybody else. Empty for a change that the system made.'
+              required:
+                - a_field
+                - a_title_translation
+                - a_value_new
+                - a_value_old
+                - cid_log
+                - k_business
+                - text_title
+                - uid_actor
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
   /Wl/Integration/Autymate/Report.json:
     get:
       operationId: Wl.Integration.Autymate.Report.get
@@ -93815,6 +94215,7 @@ paths:
       description: |-
         Saves the category title and access restriction settings. When no category key is supplied,
         a new category is created; when an existing key is supplied, that category is updated.
+        A category key that is not a category of the business is refused, and nothing is saved.
         Requires backend access with the video library management privilege.
       tags:
         - Videos
@@ -150709,6 +151110,22 @@ components:
         - 'Franchisee "Cross-Location Visit Details" report.'
         - 'Franchise "Cross-Location Visit Summary" report.'
         - 'Franchisee "Cross-Location Visit Summary" report.'
+    RsTaxSid:
+      type:
+        - integer
+        - 'null'
+      format: int32
+      description: |-
+        Types of taxes.
+
+        Values:
+        - 2 (`PERCENT`): Tax is accounted based on percents.
+      enum:
+        - 2
+      x-enum-varnames:
+        - PERCENT
+      x-enum-descriptions:
+        - 'Tax is accounted based on percents.'
     RsSkinSid:
       type: integer
       format: int32
@@ -157470,6 +157887,79 @@ components:
         - 'Alert that is sent to a staff member when a client requests a callback during a conversation with `Ai Agent`.'
         - 'Alert that is sent to a staff member when a new phone conversation starts between a client and `Ai Agent`.'
         - 'Alert that is sent to a staff member when a new text conversation starts between a client and `Ai Agent`.'
+    Wl.Log.Service.LogServiceTypeEnum:
+      type: integer
+      format: int32
+      description: |-
+        Types of the values that a microservice writes to Edit Log.
+
+        A type decides how the value of a field of [LogServiceAbstract](#/components/schemas/Wl.Log.Service.LogServiceAbstract) is checked and which class of
+        `\Wl\Log\Data` shows it. A microservice that needs anything else sends it as [LogServiceTypeEnum::TEXT](#/components/schemas/Wl.Log.Service.LogServiceTypeEnum).
+
+        Values:
+        - 3 (`AMOUNT`): An amount of money, always in the currency of the business. The value is a decimal string.
+        - 4 (`BOOL`): A boolean value.
+        - 5 (`DATE`): A date without a time, always local. The value is a date in the MySQL format.
+        - 6 (`DATETIME`): A date and a time, always in UTC. The value is a date and a time in the MySQL format.
+        - 7 (`TEXT_LIST`): A list of plain strings.
+        - 2 (`NUMBER`): A number. The value is a numeric string.
+        - 1 (`TEXT`): A text. Any other value is sent as a text.
+      enum:
+        - 3
+        - 4
+        - 5
+        - 6
+        - 7
+        - 2
+        - 1
+      x-enum-varnames:
+        - AMOUNT
+        - BOOL
+        - DATE
+        - DATETIME
+        - TEXT_LIST
+        - NUMBER
+        - TEXT
+      x-enum-descriptions:
+        - 'An amount of money, always in the currency of the business. The value is a decimal string.'
+        - 'A boolean value.'
+        - 'A date without a time, always local. The value is a date in the MySQL format.'
+        - 'A date and a time, always in UTC. The value is a date and a time in the MySQL format.'
+        - 'A list of plain strings.'
+        - 'A number. The value is a numeric string.'
+        - 'A text. Any other value is sent as a text.'
+    Wl.Log.Service.LogServiceAbstract:
+      type: integer
+      format: int32
+      description: |-
+        Base class for the logs that a microservice writes to Edit Log.
+
+        The monolith keeps only a subclass of this class with its CID: one subclass is one option of the Activity filter.
+        The fields of the log are not in the code. A microservice sends them with the entry, and they are stored once for
+        the subclass: [LogServiceAbstract::field()](#/components/schemas/Wl.Log.Service.LogServiceAbstract) reads them by the CID of the subclass. 
+
+        The old and the new values of the fields stand in one strict comparison group `==a_change`: only a value that is
+        missing counts as no value, so `0` and an empty text are shown. The English title of an entry
+        and of a field is required, and the translations are optional: the reader sees the translation of their language,
+        or English where there is none.
+
+        Values:
+        - 2568 (`Wl\Log\Service\Tuition\TuitionPlanLog`): Log of the changes of the tuition plans, which the Tuitions microservice writes to Edit Log.
+
+          The class holds nothing but its CID: the title, the fields and the values of an entry come from the microservice
+          ([LogServiceElementApi](/Wl/Log/Service/LogServiceElement.json)). The CID makes one option of the Activity filter, `Tuition Plans`,
+          whose title is the translation of the name of this class in the context `wl.report.filter.log.class`.
+      enum:
+        - 2568
+      x-enum-varnames:
+        - Wl\Log\Service\Tuition\TuitionPlanLog
+      x-enum-descriptions:
+        - |-
+          Log of the changes of the tuition plans, which the Tuitions microservice writes to Edit Log.
+
+          The class holds nothing but its CID: the title, the fields and the values of an entry come from the microservice
+          ({@link \Wl\Log\Service\LogServiceElementApi}). The CID makes one option of the Activity filter, `Tuition Plans`,
+          whose title is the translation of the name of this class in the context `wl.report.filter.log.class`.
     Wl.Integration.Autymate.AutymateStatusSid:
       type: integer
       format: int32
@@ -158578,20 +159068,6 @@ components:
         - 'Purchase option available for all clients.'
         - 'Purchase option introductory offer, available for new clients only.'
         - 'Purchase option available for clients with special login type or member group.'
-    RsTaxSid:
-      type: integer
-      format: int32
-      description: |-
-        Types of taxes.
-
-        Values:
-        - 2 (`PERCENT`): Tax is accounted based on percents.
-      enum:
-        - 2
-      x-enum-varnames:
-        - PERCENT
-      x-enum-descriptions:
-        - 'Tax is accounted based on percents.'
     RsClassModifyActionSid:
       type: integer
       format: int32
