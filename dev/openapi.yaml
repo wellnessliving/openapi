@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261202073152
+  version: 1.1.20261202110310
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -10623,6 +10623,16 @@ paths:
                           type: integer
                           format: int32
                           description: 'Timezone shift in hours.'
+                        is_fit_circle:
+                          type: boolean
+                          description: |-
+                            Whether the program `FitCircle` of Explorer is on for the location. It is on only while the Explorer listing
+                            of the location is on too.
+                        is_fit_passport:
+                          type: boolean
+                          description: |-
+                            Whether the program `FitPassport Discovery Pass` of Explorer is on for the location. It is on only while the
+                            Explorer listing of the location is on too.
                         k_business:
                           type: string
                           description: 'The business key.'
@@ -10662,6 +10672,8 @@ paths:
                         - f_latitude
                         - f_longitude
                         - i_shift
+                        - is_fit_circle
+                        - is_fit_passport
                         - k_business
                         - k_country
                         - k_location
@@ -10771,10 +10783,12 @@ paths:
                       properties:
                         is_fit_circle:
                           type: boolean
-                          description: 'Whether the program `FitCircle` is on for the location.'
+                          description: 'Whether the program `FitCircle` is on for the location. It is on only while the Explorer listing of the location is on too.'
                         is_fit_passport:
                           type: boolean
-                          description: 'Whether the program `FitPassport Discovery Pass` is on for the location.'
+                          description: |-
+                            Whether the program `FitPassport Discovery Pass` is on for the location. It is on only while the Explorer
+                            listing of the location is on too.
                       required:
                         - is_fit_circle
                         - is_fit_passport
@@ -10947,6 +10961,16 @@ paths:
                             The industry of the business.
                             `null` in case when industry didn't set for chosen business type, or for business types
                             where set value which is absent.
+                        is_fit_circle:
+                          type: boolean
+                          description: |-
+                            `true` if the program `FitCircle` of Explorer is on for the location, `false` otherwise. It is on only while the
+                            Explorer listing of the location is on too.
+                        is_fit_passport:
+                          type: boolean
+                          description: |-
+                            `true` if the program `FitPassport Discovery Pass` of Explorer is on for the location, `false` otherwise. It is on
+                            only while the Explorer listing of the location is on too.
                         is_phone:
                           type: boolean
                           description: '`true` if to display phone number on location page. `false` otherwise.'
@@ -11054,6 +11078,8 @@ paths:
                         - html_description_preview
                         - i_logo_height
                         - i_logo_width
+                        - is_fit_circle
+                        - is_fit_passport
                         - is_phone
                         - is_top_choice
                         - k_business
@@ -11143,6 +11169,366 @@ paths:
           limit: 200000
           period: 3600
   /Wl/Location/Location.json:
+    get:
+      operationId: Wl.Location.Location.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  html_description:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      The description of the location, in HTML.
+
+                      It is HTML because the description of the location is stored and shown on the page of the location as HTML,
+                      the form the page of the location edit saves it in, and a GET request returns it in the same form as a POST
+                      request takes it.
+
+                      In a POST request: at most 102400 bytes, and at most 2000 characters of text without the HTML tags on the plan
+                      `Advanced` or a higher one of the business, 1000 characters on a lower plan. An empty string clears the
+                      description. `null` if the field is not sent: an edit keeps the stored value, and a new location gets no
+                      description.
+
+                      In a GET result: the stored description. An empty string if the location has none.
+                  is_directory:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      `true` to list the location in Explorer, `false` to remove it from there.
+
+                      In a POST request: a location listed in Explorer needs the name of its page, see
+                      [LocationApi::$text_alias](/Wl/Location/Location.json). `null` if the field is not sent: an edit keeps the listing as it is, and a new
+                      location is not listed.
+
+                      In a GET result: whether the location is listed in Explorer.
+                  is_phone:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      `true` to show the phone number of the location on its page, `false` to hide it.
+
+                      In a POST request: only a user with the privilege of `WellnessLiving` staff to edit locations may send it,
+                      whatever its value; for any other user a sent value is refused with the error `access`. `null` if the field is
+                      not sent: an edit keeps the stored value, and a new location does not show the phone number.
+
+                      In a GET result: the stored value. `null` if the current user does not have that privilege, so that the answer
+                      posted back does not send it.
+                  is_social:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      `true` to turn on the links to the social networks of the location, `false` to turn them off.
+
+                      In a POST request: the links in [LocationApi::$url_facebook](/Wl/Location/Location.json), [LocationApi::$url_instagram](/Wl/Location/Location.json),
+                      [LocationApi::$url_linkedin](/Wl/Location/Location.json), [LocationApi::$url_site](/Wl/Location/Location.json), [LocationApi::$url_twitter](/Wl/Location/Location.json) and
+                      [LocationApi::$url_youtube](/Wl/Location/Location.json) are taken only while the links are on: sending a link does not turn them on.
+                      `false` clears all the links. `null` if the field is not sent: an edit keeps the stored value, and a new location
+                      has the links off.
+
+                      In a GET result: the stored value.
+                  k_business:
+                    type: string
+                    description: |-
+                      The key of the business.
+                      This field is required for a POST request. A GET request takes the key of the business in
+                      [LocationApi::$k_business_get](/Wl/Location/Location.json).
+
+                      In a GET result: the key of the business of the location.
+                  k_city:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      The key of the city.
+                      This field is required for creating a new location.
+
+                      In a GET result: the key of the city of the location.
+                  k_location:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      The key of the location.
+                      This will be `null` if it's being used to create a new location.
+
+                      In a GET result: the key of the location, the one sent in [LocationApi::$k_location_get](/Wl/Location/Location.json).
+                  k_timezone:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      The key of the time zone.
+                      This field is optional.
+
+                      When the time zone of an existing location changes, the dates of its visits, appointments and staff and resource
+                      busy times are converted to the new time zone, so that their local time stays the same. This can take long for a
+                      big business.
+
+                      In a GET result: the key of the time zone of the location.
+                  text_address:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      The address of the location.
+                      This field is required for creating a new location.
+
+                      In a GET result: the stored address. An empty string if the location has none.
+                  text_alias:
+                    type:
+                      - string
+                      - 'null'
+                    maxLength: 255
+                    description: |-
+                      The name of the page of the location in the address of the page, for example `my-location`.
+
+                      In a POST request: at most 255 characters, only Latin letters, digits and `_`, `.`, `-`; the spaces around it are
+                      removed and the letters are made small. The name must not be used by another location: the error `alias-busy`
+                      otherwise. An empty string clears the name; then the location can not be listed in Explorer. When this field is
+                      sent, the name is not made from a title sent in the same request. `null` if the field is not sent: an edit keeps
+                      the stored name, a new title of an existing location makes a new name from the title, and a new location gets a
+                      name made from its title.
+
+                      In a GET result: the stored name. An empty string if the location has none.
+                  text_email:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      The mail address.
+                      `null` if the field is not sent: an edit keeps the stored value, and a new location gets no mail address.
+                      An empty string removes the stored value.
+
+                      In a GET result: the stored value. An empty string if the location has none.
+                  text_firstname:
+                    type:
+                      - string
+                      - 'null'
+                    maxLength: 255
+                    description: |-
+                      The first name of the contact person of the location.
+
+                      In a POST request: at most 255 characters. An empty string clears it. `null` if the field is not sent: an edit
+                      keeps the stored value, and a new location gets none.
+
+                      In a GET result: the stored value. An empty string if the location has none.
+                  text_guide:
+                    type:
+                      - string
+                      - 'null'
+                    maxLength: 2048
+                    description: |-
+                      The second line of the address of the location, for example the directions to it.
+
+                      In a POST request: at most 2048 characters. An empty string clears it. Changing or clearing it for an existing
+                      location needs the privilege to manage the general information of locations. `null` if the field is not sent:
+                      an edit keeps the stored value, and a new location gets none.
+
+                      In a GET result: the stored value. An empty string if the location has none.
+                  text_job:
+                    type:
+                      - string
+                      - 'null'
+                    maxLength: 255
+                    description: |-
+                      The job title of the contact person of the location.
+
+                      In a POST request: at most 255 characters. An empty string clears it. `null` if the field is not sent: an edit
+                      keeps the stored value, and a new location gets none.
+
+                      In a GET result: the stored value. An empty string if the location has none.
+                  text_lastname:
+                    type:
+                      - string
+                      - 'null'
+                    maxLength: 255
+                    description: |-
+                      The last name of the contact person of the location.
+
+                      In a POST request: at most 255 characters. An empty string clears it. `null` if the field is not sent: an edit
+                      keeps the stored value, and a new location gets none.
+
+                      In a GET result: the stored value. An empty string if the location has none.
+                  text_phone:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      The phone number.
+                      `null` if the field is not sent: an edit keeps the stored value, and a new location gets no phone number.
+                      An empty string removes the stored value.
+
+                      In a GET result: the stored value. An empty string if the location has none.
+                  text_postal:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      The postal code.
+                      `null` if the field is not sent: an edit keeps the stored value, and a new location gets no postal code.
+                      An empty string removes the stored value.
+
+                      In a GET result: the stored value. An empty string if the location has none.
+                  text_title:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      The title of the location.
+                      This field is required for creating a new location.
+
+                      In a GET result: the stored title. An empty string if the location has none.
+                  url_facebook:
+                    type:
+                      - string
+                      - 'null'
+                    maxLength: 255
+                    description: |-
+                      The link to the Facebook page of the location, for example `http://facebook.com/my-location`.
+
+                      In a POST request: a link to a page on `facebook.com`, with a path after the host. The spaces around it are
+                      removed, and `http://` is added to a link without a scheme; the result is at most 255 bytes. A link that is not
+                      empty is taken only while the links to the social networks are on, see [LocationApi::$is_social](/Wl/Location/Location.json). An empty
+                      string clears the link. `null` if the field is not sent: the stored link is kept.
+
+                      In a GET result: the stored link. An empty string if the location has none, or while the links are off.
+                  url_instagram:
+                    type:
+                      - string
+                      - 'null'
+                    maxLength: 255
+                    description: |-
+                      The link to the Instagram page of the location, for example `http://instagram.com/my-location`.
+
+                      In a POST request: a link to a page on `instagram.com`, with a path after the host. The spaces around it are
+                      removed, and `http://` is added to a link without a scheme; the result is at most 255 bytes. A link that is not
+                      empty is taken only while the links to the social networks are on, see [LocationApi::$is_social](/Wl/Location/Location.json). An empty
+                      string clears the link. `null` if the field is not sent: the stored link is kept.
+
+                      In a GET result: the stored link. An empty string if the location has none, or while the links are off.
+                  url_linkedin:
+                    type:
+                      - string
+                      - 'null'
+                    maxLength: 255
+                    description: |-
+                      The link to the `LinkedIn` page of the location, for example `http://linkedin.com/my-location`.
+
+                      In a POST request: a link to a page on `linkedin.com`, with a path after the host. The spaces around it are
+                      removed, and `http://` is added to a link without a scheme; the result is at most 255 bytes. A link that is not
+                      empty is taken only while the links to the social networks are on, see [LocationApi::$is_social](/Wl/Location/Location.json). An empty
+                      string clears the link. `null` if the field is not sent: the stored link is kept.
+
+                      In a GET result: the stored link. An empty string if the location has none, or while the links are off.
+                  url_site:
+                    type:
+                      - string
+                      - 'null'
+                    maxLength: 255
+                    description: |-
+                      The link to the website of the location, for example `http://example.com`.
+
+                      In a POST request: a link on any host. The spaces around it are removed, and `http://` is added to a link
+                      without a scheme; the result is at most 255 bytes. A link that is not empty is taken only while the links to the
+                      social networks are on, see [LocationApi::$is_social](/Wl/Location/Location.json). An empty string clears the link. `null` if the field
+                      is not sent: the stored link is kept.
+
+                      In a GET result: the stored link. An empty string if the location has none, or while the links are off.
+                  url_twitter:
+                    type:
+                      - string
+                      - 'null'
+                    maxLength: 255
+                    description: |-
+                      The link to the Twitter (X) page of the location, for example `http://x.com/my-location`.
+
+                      In a POST request: a link to a page on `twitter.com` or `x.com`, with a path after the host. The spaces around
+                      it are removed, and `http://` is added to a link without a scheme; the result is at most 255 bytes. A link that
+                      is not empty is taken only while the links to the social networks are on, see [LocationApi::$is_social](/Wl/Location/Location.json).
+                      An empty string clears the link. `null` if the field is not sent: the stored link is kept.
+
+                      In a GET result: the stored link. An empty string if the location has none, or while the links are off.
+                  url_youtube:
+                    type:
+                      - string
+                      - 'null'
+                    maxLength: 255
+                    description: |-
+                      The link to the `YouTube` page of the location, for example `http://youtube.com/my-location`.
+
+                      In a POST request: a link to a page on `youtube.com`, with a path after the host. The spaces around it are
+                      removed, and `http://` is added to a link without a scheme; the result is at most 255 bytes. A link that is not
+                      empty is taken only while the links to the social networks are on, see [LocationApi::$is_social](/Wl/Location/Location.json). An empty
+                      string clears the link. `null` if the field is not sent: the stored link is kept.
+
+                      In a GET result: the stored link. An empty string if the location has none, or while the links are off.
+                required:
+                  - k_business
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Returns the fields of a location that a POST request takes.'
+      description: |-
+        Takes the keys in [LocationApi::$k_business_get](/Wl/Location/Location.json) and [LocationApi::$k_location_get](/Wl/Location/Location.json), and returns
+        every field that a POST request takes, in the same form, so the answer can be posted back as it is: the keys in
+        [LocationApi::$k_business](/Wl/Location/Location.json) and [LocationApi::$k_location](/Wl/Location/Location.json), the stored values of the location, and an
+        empty string for a text that the location does not have. The links to the social networks are empty strings
+        while the links are off. [LocationApi::$is_phone](/Wl/Location/Location.json) is `null` for a user without the privilege of
+        `WellnessLiving` staff to edit locations, so that a POST request of the answer does not send it. The current
+        user must have the access to edit the location.
+
+        A user without the privilege to manage the general information of locations must leave the city, the address,
+        the mail address, the phone, the postal code, the title and the second line of the address out of the answer
+        before posting it back.
+      tags:
+        - Locations
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business_get
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+          description: |-
+            The key of the business, for a GET request.
+            This field is required for a GET request. `null` if it is not sent: the request is then refused.
+        -
+          name: k_location_get
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+          description: |-
+            The key of the location, for a GET request.
+            This field is required for a GET request. `null` if it is not sent: the request is then refused.
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
     post:
       operationId: Wl.Location.Location.post
       responses:
@@ -11160,6 +11546,8 @@ paths:
                     description: |-
                       The key of the location.
                       This will be `null` if it's being used to create a new location.
+
+                      In a GET result: the key of the location, the one sent in [LocationApi::$k_location_get](/Wl/Location/Location.json).
         '400':
           $ref: '#/components/responses/400'
         '401':
@@ -11183,6 +11571,16 @@ paths:
         Changing or clearing the city, address, mail address, phone, postal code or title of an existing location needs
         the privilege to manage the general information of locations.
 
+        An empty string in a field of the page of the location clears it: the description, the first name, the last name
+        and the job title of the contact person, the second line of the address and the name of the page. Changing or
+        clearing the second line of the address of an existing location needs the privilege to manage the general
+        information of locations too. [LocationApi::$is_phone](/Wl/Location/Location.json) needs the privilege of `WellnessLiving` staff to
+        edit locations, whatever its value. A location listed in Explorer needs the name of its page: the error
+        `alias-empty` otherwise. A sent name of the page wins over a sent title. The links to the social networks are
+        taken only while [LocationApi::$is_social](/Wl/Location/Location.json) is on: a link that is not empty gives the error `social-off`
+        otherwise. [LocationApi::$is_social](/Wl/Location/Location.json) sent as `false` clears all the links. A link that is sent replaces
+        the stored one, and the other links are kept.
+
         When [LocationApi::$k_timezone](/Wl/Location/Location.json) of an existing location changes, the dates of its visits, appointments
          and staff and resource busy times are converted to the new time zone, so that their local time stays the same.
          This can take long for a big business. If the dates cannot be converted, the error `timezone-change-fail` is
@@ -11199,11 +11597,70 @@ paths:
             schema:
               type: object
               properties:
+                html_description:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    The description of the location, in HTML.
+
+                    It is HTML because the description of the location is stored and shown on the page of the location as HTML,
+                    the form the page of the location edit saves it in, and a GET request returns it in the same form as a POST
+                    request takes it.
+
+                    In a POST request: at most 102400 bytes, and at most 2000 characters of text without the HTML tags on the plan
+                    `Advanced` or a higher one of the business, 1000 characters on a lower plan. An empty string clears the
+                    description. `null` if the field is not sent: an edit keeps the stored value, and a new location gets no
+                    description.
+
+                    In a GET result: the stored description. An empty string if the location has none.
+                is_directory:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    `true` to list the location in Explorer, `false` to remove it from there.
+
+                    In a POST request: a location listed in Explorer needs the name of its page, see
+                    [LocationApi::$text_alias](/Wl/Location/Location.json). `null` if the field is not sent: an edit keeps the listing as it is, and a new
+                    location is not listed.
+
+                    In a GET result: whether the location is listed in Explorer.
+                is_phone:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    `true` to show the phone number of the location on its page, `false` to hide it.
+
+                    In a POST request: only a user with the privilege of `WellnessLiving` staff to edit locations may send it,
+                    whatever its value; for any other user a sent value is refused with the error `access`. `null` if the field is
+                    not sent: an edit keeps the stored value, and a new location does not show the phone number.
+
+                    In a GET result: the stored value. `null` if the current user does not have that privilege, so that the answer
+                    posted back does not send it.
+                is_social:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    `true` to turn on the links to the social networks of the location, `false` to turn them off.
+
+                    In a POST request: the links in [LocationApi::$url_facebook](/Wl/Location/Location.json), [LocationApi::$url_instagram](/Wl/Location/Location.json),
+                    [LocationApi::$url_linkedin](/Wl/Location/Location.json), [LocationApi::$url_site](/Wl/Location/Location.json), [LocationApi::$url_twitter](/Wl/Location/Location.json) and
+                    [LocationApi::$url_youtube](/Wl/Location/Location.json) are taken only while the links are on: sending a link does not turn them on.
+                    `false` clears all the links. `null` if the field is not sent: an edit keeps the stored value, and a new location
+                    has the links off.
+
+                    In a GET result: the stored value.
                 k_business:
                   type: string
                   description: |-
                     The key of the business.
-                    This field is required.
+                    This field is required for a POST request. A GET request takes the key of the business in
+                    [LocationApi::$k_business_get](/Wl/Location/Location.json).
+
+                    In a GET result: the key of the business of the location.
                 k_city:
                   type:
                     - string
@@ -11211,6 +11668,8 @@ paths:
                   description: |-
                     The key of the city.
                     This field is required for creating a new location.
+
+                    In a GET result: the key of the city of the location.
                 k_location:
                   type:
                     - string
@@ -11218,6 +11677,8 @@ paths:
                   description: |-
                     The key of the location.
                     This will be `null` if it's being used to create a new location.
+
+                    In a GET result: the key of the location, the one sent in [LocationApi::$k_location_get](/Wl/Location/Location.json).
                 k_timezone:
                   type:
                     - string
@@ -11229,6 +11690,8 @@ paths:
                     When the time zone of an existing location changes, the dates of its visits, appointments and staff and resource
                     busy times are converted to the new time zone, so that their local time stays the same. This can take long for a
                     big business.
+
+                    In a GET result: the key of the time zone of the location.
                 text_address:
                   type:
                     - string
@@ -11236,6 +11699,24 @@ paths:
                   description: |-
                     The address of the location.
                     This field is required for creating a new location.
+
+                    In a GET result: the stored address. An empty string if the location has none.
+                text_alias:
+                  type:
+                    - string
+                    - 'null'
+                  maxLength: 255
+                  description: |-
+                    The name of the page of the location in the address of the page, for example `my-location`.
+
+                    In a POST request: at most 255 characters, only Latin letters, digits and `_`, `.`, `-`; the spaces around it are
+                    removed and the letters are made small. The name must not be used by another location: the error `alias-busy`
+                    otherwise. An empty string clears the name; then the location can not be listed in Explorer. When this field is
+                    sent, the name is not made from a title sent in the same request. `null` if the field is not sent: an edit keeps
+                    the stored name, a new title of an existing location makes a new name from the title, and a new location gets a
+                    name made from its title.
+
+                    In a GET result: the stored name. An empty string if the location has none.
                 text_email:
                   type:
                     - string
@@ -11244,6 +11725,57 @@ paths:
                     The mail address.
                     `null` if the field is not sent: an edit keeps the stored value, and a new location gets no mail address.
                     An empty string removes the stored value.
+
+                    In a GET result: the stored value. An empty string if the location has none.
+                text_firstname:
+                  type:
+                    - string
+                    - 'null'
+                  maxLength: 255
+                  description: |-
+                    The first name of the contact person of the location.
+
+                    In a POST request: at most 255 characters. An empty string clears it. `null` if the field is not sent: an edit
+                    keeps the stored value, and a new location gets none.
+
+                    In a GET result: the stored value. An empty string if the location has none.
+                text_guide:
+                  type:
+                    - string
+                    - 'null'
+                  maxLength: 2048
+                  description: |-
+                    The second line of the address of the location, for example the directions to it.
+
+                    In a POST request: at most 2048 characters. An empty string clears it. Changing or clearing it for an existing
+                    location needs the privilege to manage the general information of locations. `null` if the field is not sent:
+                    an edit keeps the stored value, and a new location gets none.
+
+                    In a GET result: the stored value. An empty string if the location has none.
+                text_job:
+                  type:
+                    - string
+                    - 'null'
+                  maxLength: 255
+                  description: |-
+                    The job title of the contact person of the location.
+
+                    In a POST request: at most 255 characters. An empty string clears it. `null` if the field is not sent: an edit
+                    keeps the stored value, and a new location gets none.
+
+                    In a GET result: the stored value. An empty string if the location has none.
+                text_lastname:
+                  type:
+                    - string
+                    - 'null'
+                  maxLength: 255
+                  description: |-
+                    The last name of the contact person of the location.
+
+                    In a POST request: at most 255 characters. An empty string clears it. `null` if the field is not sent: an edit
+                    keeps the stored value, and a new location gets none.
+
+                    In a GET result: the stored value. An empty string if the location has none.
                 text_phone:
                   type:
                     - string
@@ -11252,6 +11784,8 @@ paths:
                     The phone number.
                     `null` if the field is not sent: an edit keeps the stored value, and a new location gets no phone number.
                     An empty string removes the stored value.
+
+                    In a GET result: the stored value. An empty string if the location has none.
                 text_postal:
                   type:
                     - string
@@ -11260,6 +11794,8 @@ paths:
                     The postal code.
                     `null` if the field is not sent: an edit keeps the stored value, and a new location gets no postal code.
                     An empty string removes the stored value.
+
+                    In a GET result: the stored value. An empty string if the location has none.
                 text_title:
                   type:
                     - string
@@ -11267,6 +11803,92 @@ paths:
                   description: |-
                     The title of the location.
                     This field is required for creating a new location.
+
+                    In a GET result: the stored title. An empty string if the location has none.
+                url_facebook:
+                  type:
+                    - string
+                    - 'null'
+                  maxLength: 255
+                  description: |-
+                    The link to the Facebook page of the location, for example `http://facebook.com/my-location`.
+
+                    In a POST request: a link to a page on `facebook.com`, with a path after the host. The spaces around it are
+                    removed, and `http://` is added to a link without a scheme; the result is at most 255 bytes. A link that is not
+                    empty is taken only while the links to the social networks are on, see [LocationApi::$is_social](/Wl/Location/Location.json). An empty
+                    string clears the link. `null` if the field is not sent: the stored link is kept.
+
+                    In a GET result: the stored link. An empty string if the location has none, or while the links are off.
+                url_instagram:
+                  type:
+                    - string
+                    - 'null'
+                  maxLength: 255
+                  description: |-
+                    The link to the Instagram page of the location, for example `http://instagram.com/my-location`.
+
+                    In a POST request: a link to a page on `instagram.com`, with a path after the host. The spaces around it are
+                    removed, and `http://` is added to a link without a scheme; the result is at most 255 bytes. A link that is not
+                    empty is taken only while the links to the social networks are on, see [LocationApi::$is_social](/Wl/Location/Location.json). An empty
+                    string clears the link. `null` if the field is not sent: the stored link is kept.
+
+                    In a GET result: the stored link. An empty string if the location has none, or while the links are off.
+                url_linkedin:
+                  type:
+                    - string
+                    - 'null'
+                  maxLength: 255
+                  description: |-
+                    The link to the `LinkedIn` page of the location, for example `http://linkedin.com/my-location`.
+
+                    In a POST request: a link to a page on `linkedin.com`, with a path after the host. The spaces around it are
+                    removed, and `http://` is added to a link without a scheme; the result is at most 255 bytes. A link that is not
+                    empty is taken only while the links to the social networks are on, see [LocationApi::$is_social](/Wl/Location/Location.json). An empty
+                    string clears the link. `null` if the field is not sent: the stored link is kept.
+
+                    In a GET result: the stored link. An empty string if the location has none, or while the links are off.
+                url_site:
+                  type:
+                    - string
+                    - 'null'
+                  maxLength: 255
+                  description: |-
+                    The link to the website of the location, for example `http://example.com`.
+
+                    In a POST request: a link on any host. The spaces around it are removed, and `http://` is added to a link
+                    without a scheme; the result is at most 255 bytes. A link that is not empty is taken only while the links to the
+                    social networks are on, see [LocationApi::$is_social](/Wl/Location/Location.json). An empty string clears the link. `null` if the field
+                    is not sent: the stored link is kept.
+
+                    In a GET result: the stored link. An empty string if the location has none, or while the links are off.
+                url_twitter:
+                  type:
+                    - string
+                    - 'null'
+                  maxLength: 255
+                  description: |-
+                    The link to the Twitter (X) page of the location, for example `http://x.com/my-location`.
+
+                    In a POST request: a link to a page on `twitter.com` or `x.com`, with a path after the host. The spaces around
+                    it are removed, and `http://` is added to a link without a scheme; the result is at most 255 bytes. A link that
+                    is not empty is taken only while the links to the social networks are on, see [LocationApi::$is_social](/Wl/Location/Location.json).
+                    An empty string clears the link. `null` if the field is not sent: the stored link is kept.
+
+                    In a GET result: the stored link. An empty string if the location has none, or while the links are off.
+                url_youtube:
+                  type:
+                    - string
+                    - 'null'
+                  maxLength: 255
+                  description: |-
+                    The link to the `YouTube` page of the location, for example `http://youtube.com/my-location`.
+
+                    In a POST request: a link to a page on `youtube.com`, with a path after the host. The spaces around it are
+                    removed, and `http://` is added to a link without a scheme; the result is at most 255 bytes. A link that is not
+                    empty is taken only while the links to the social networks are on, see [LocationApi::$is_social](/Wl/Location/Location.json). An empty
+                    string clears the link. `null` if the field is not sent: the stored link is kept.
+
+                    In a GET result: the stored link. An empty string if the location has none, or while the links are off.
               required:
                 - k_business
       x-rate-limit:
@@ -44952,6 +45574,111 @@ paths:
         -
           limit: 200000
           period: 3600
+  /Wl/Login/Type/LoginTypeOrder.json:
+    post:
+      operationId: Wl.Login.Type.LoginTypeOrder.post
+      responses:
+        '200':
+          description: 'Successful response.'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Sets the order of the client types of one kind.'
+      description: |-
+        Takes the keys of all the client types of the kind that take part in the order, in the new order: the first key
+        is shown at the top of the list. The list must hold every such type of the business and nothing else.
+      tags:
+        - Login
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                a_order:
+                  type: array
+                  description: |-
+                    Keys of all the client types of the kind [LoginTypeOrderApi::$id_client_type](/Wl/Login/Type/LoginTypeOrder.json) that take part in the order,
+                    in the new order: the first key is shown at the top of the list.
+                  items:
+                    type: string
+                id_client_type:
+                  $ref: '#/components/schemas/Wl.Login.Type.ClientTypeSid'
+                  description: 'Kind of the client types to order: pass holder types or member types.'
+                k_business:
+                  type: string
+                  description: 'Key of the business of the client types.'
+              required:
+                - a_order
+                - id_client_type
+                - k_business
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+    put:
+      operationId: Wl.Login.Type.LoginTypeOrder.put
+      responses:
+        '200':
+          description: 'Successful response.'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Moves a client type one step up or down.'
+      description: |-
+        Swaps the place of the client type with the type next to it in the list of the types of its kind. The predefined
+        types other than the active one can not be moved.
+      tags:
+        - Login
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                is_up:
+                  type: boolean
+                  description: '`true` to move the client type one step up in the list, `false` to move it one step down.'
+                k_business:
+                  type: string
+                  description: 'Key of the business of the client types.'
+                k_login_type:
+                  type: string
+                  description: 'Key of the client type to move.'
+              required:
+                - is_up
+                - k_business
+                - k_login_type
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
   /Wl/Login/Product/Product.json:
     get:
       operationId: Wl.Login.Product.Product.get
@@ -56074,6 +56801,16 @@ paths:
                       The industry of the business.
                       `null` in case when industry didn't set for chosen business type, or for business types
                       where set value which is absent.
+                  is_fit_circle:
+                    type: boolean
+                    description: |-
+                      `true` if the program `FitCircle` of Explorer is on for the location, `false` otherwise. It is on only while the
+                      Explorer listing of the location is on too.
+                  is_fit_passport:
+                    type: boolean
+                    description: |-
+                      `true` if the program `FitPassport Discovery Pass` of Explorer is on for the location, `false` otherwise. It is on
+                      only while the Explorer listing of the location is on too.
                   is_phone:
                     type: boolean
                     description: '`true` if to display phone number on location page. `false` otherwise.'
@@ -56175,6 +56912,8 @@ paths:
                   - f_longitude
                   - html_description_full
                   - html_description_preview
+                  - is_fit_circle
+                  - is_fit_passport
                   - is_phone
                   - is_top_choice
                   - k_business
@@ -93465,8 +94204,9 @@ paths:
                   description: |-
                     Translations of the title of the entry.
 
-                    The key is the sid of a language of [LocaleLanguageSid](#/components/schemas/Core.Locale.Language.LocaleLanguageSid), for example `ru`, the value is the title in that
-                    language. A reader sees the title in the language of their account where it is given, and in English otherwise.
+                    The key is the sid of a language, the two letters of its code in lower case, for example `ru`; the value is the
+                    title in that language. A reader sees the title in the language of their account where it is given, and in
+                    English otherwise.
                   additionalProperties:
                     type: string
                 a_value_new:
@@ -100052,6 +100792,562 @@ paths:
         -
           limit: 200000
           period: 3600
+  /Wl/Login/Type/Edit/LoginTypeEdit.json:
+    delete:
+      operationId: Wl.Login.Type.Edit.LoginTypeEdit.delete
+      responses:
+        '200':
+          description: 'Successful response.'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Deletes a client type with its discounts.'
+      description: 'A system type is not deleted, and neither is a type that is set to a client.'
+      tags:
+        - Login
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business of the client type.'
+        -
+          name: k_login_type
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            Key of the client type.
+
+            In a request of `post()`, the result is the key of the created type.
+      x-instance-get-key: 'k_business,k_login_type'
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+    get:
+      operationId: Wl.Login.Type.Edit.LoginTypeEdit.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_discount:
+                    type:
+                      - array
+                      - 'null'
+                    description: |-
+                      Discounts that the clients of the type get.
+
+                      Every element has the following structure: 
+
+                      In a request of `put()`, `null` (not sent) keeps the stored discounts, and an empty list
+                      removes all of them. In a request of `post()`, `null` creates the type without
+                      discounts.
+                    items:
+                      type: object
+                      properties:
+                        f_discount:
+                          type: string
+                          description: |-
+                            Value of the discount: a percent, more than `0` and not more than `100`, if `is_percent` is `true`; an
+                            amount of money, more than `0`, otherwise.
+                        id_login_type_discount:
+                          $ref: '#/components/schemas/Wl.Login.Type.Discount.DiscountSid'
+                          description: 'Category of purchases that the discount applies to. One of [DiscountSid](#/components/schemas/Wl.Login.Type.Discount.DiscountSid) constants.'
+                        is_percent:
+                          type: boolean
+                          description: '`true` if `f_discount` is a percent, `false` if it is an amount of money.'
+                        k_id:
+                          type: string
+                          description: |-
+                            Key of the item of the category that the discount applies to. `0` applies the discount to all the items
+                            of the category.
+                      required:
+                        - f_discount
+                        - id_login_type_discount
+                        - is_percent
+                        - k_id
+                  id_client_type:
+                    $ref: '#/components/schemas/Wl.Login.Type.ClientTypeSid'
+                    description: |-
+                      Kind of the client type.
+
+                      A request of `post()` takes a pass holder type or a member type. The kind of an existing
+                      type is never changed.
+                  id_login_type_shape:
+                    $ref: '#/components/schemas/Wl.Login.Type.ShapeSid'
+                    description: |-
+                      Shape of the icon of the type.
+
+                      Required in a request of `post()`. In a request of `put()`,
+                      `null` (not sent) keeps the stored shape.
+                  is_client_visible:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      `true` if the clients of the type see their type in their profile, `false` otherwise.
+
+                      In a request of `put()`, `null` (not sent) keeps the stored value. In a request of
+                      `post()`, `null` creates a type that its clients do not see.
+                  is_waitlist:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      `true` if the clients of the type have priority over the other clients when they are promoted from a wait
+                      list, `false` otherwise.
+
+                      In a request of `put()`, `null` (not sent) keeps the stored value. In a request of
+                      `post()`, `null` creates a type without this priority.
+                  s_color_background:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Color of the shape of the icon, a hexadecimal color: `ff8800`.
+
+                      A request may give the color with `#` in front: `#ff8800`. Required in a request of
+                      `post()`. In a request of `put()`, `null` (not sent) keeps the
+                      stored color.
+                  s_color_foreground:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Color of the letter of the icon, a hexadecimal color: `000000`.
+
+                      A request may give the color with `#` in front: `#000000`. Required in a request of
+                      `post()`. In a request of `put()`, `null` (not sent) keeps the
+                      stored color.
+                  text_description:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Description of the type, up to 2048 characters.
+
+                      In a request of `put()`, `null` (not sent) keeps the stored description. In a request
+                      of `post()`, `null` creates a type without a description.
+                  text_letter:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Letter in the icon of the type: exactly one character.
+
+                      Required in a request of `post()`. In a request of `put()`,
+                      `null` (not sent) keeps the stored letter.
+                  text_title:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Title of the type, from 1 to 256 characters.
+
+                      Required in a request of `post()`. In a request of `put()`,
+                      `null` (not sent) keeps the stored title.
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Gets a client type.'
+      description: |-
+        Returns the title, the description, the icon, the flags and the discounts of the type. The answer can be sent
+        back to `put()` as it is.
+      tags:
+        - Login
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business of the client type.'
+        -
+          name: k_login_type
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            Key of the client type.
+
+            In a request of `post()`, the result is the key of the created type.
+      x-instance-get-key: 'k_business,k_login_type'
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+    post:
+      operationId: Wl.Login.Type.Edit.LoginTypeEdit.post
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  k_login_type:
+                    type: string
+                    description: |-
+                      Key of the client type.
+
+                      In a request of `post()`, the result is the key of the created type.
+                required:
+                  - k_login_type
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Creates a client type.'
+      description: |-
+        Creates a pass holder type or a member type with the given title, description, icon, flags and discounts. The
+        title, the letter, the shape and the colors of the icon are required. The new type is shown at the top of the
+        list of the types of its kind. Returns the key of the new type.
+      tags:
+        - Login
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business of the client type.'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                a_discount:
+                  type:
+                    - array
+                    - 'null'
+                  description: |-
+                    Discounts that the clients of the type get.
+
+                    Every element has the following structure: 
+
+                    In a request of `put()`, `null` (not sent) keeps the stored discounts, and an empty list
+                    removes all of them. In a request of `post()`, `null` creates the type without
+                    discounts.
+                  items:
+                    type: object
+                    properties:
+                      f_discount:
+                        type: string
+                        description: |-
+                          Value of the discount: a percent, more than `0` and not more than `100`, if `is_percent` is `true`; an
+                          amount of money, more than `0`, otherwise.
+                      id_login_type_discount:
+                        $ref: '#/components/schemas/Wl.Login.Type.Discount.DiscountSid'
+                        description: 'Category of purchases that the discount applies to. One of [DiscountSid](#/components/schemas/Wl.Login.Type.Discount.DiscountSid) constants.'
+                      is_percent:
+                        type: boolean
+                        description: '`true` if `f_discount` is a percent, `false` if it is an amount of money.'
+                      k_id:
+                        type: string
+                        description: |-
+                          Key of the item of the category that the discount applies to. `0` applies the discount to all the items
+                          of the category.
+                    required:
+                      - f_discount
+                      - id_login_type_discount
+                      - is_percent
+                      - k_id
+                id_client_type:
+                  $ref: '#/components/schemas/Wl.Login.Type.ClientTypeSid'
+                  description: |-
+                    Kind of the client type.
+
+                    A request of `post()` takes a pass holder type or a member type. The kind of an existing
+                    type is never changed.
+                id_login_type_shape:
+                  $ref: '#/components/schemas/Wl.Login.Type.ShapeSid'
+                  description: |-
+                    Shape of the icon of the type.
+
+                    Required in a request of `post()`. In a request of `put()`,
+                    `null` (not sent) keeps the stored shape.
+                is_client_visible:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    `true` if the clients of the type see their type in their profile, `false` otherwise.
+
+                    In a request of `put()`, `null` (not sent) keeps the stored value. In a request of
+                    `post()`, `null` creates a type that its clients do not see.
+                is_waitlist:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    `true` if the clients of the type have priority over the other clients when they are promoted from a wait
+                    list, `false` otherwise.
+
+                    In a request of `put()`, `null` (not sent) keeps the stored value. In a request of
+                    `post()`, `null` creates a type without this priority.
+                s_color_background:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Color of the shape of the icon, a hexadecimal color: `ff8800`.
+
+                    A request may give the color with `#` in front: `#ff8800`. Required in a request of
+                    `post()`. In a request of `put()`, `null` (not sent) keeps the
+                    stored color.
+                s_color_foreground:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Color of the letter of the icon, a hexadecimal color: `000000`.
+
+                    A request may give the color with `#` in front: `#000000`. Required in a request of
+                    `post()`. In a request of `put()`, `null` (not sent) keeps the
+                    stored color.
+                text_description:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Description of the type, up to 2048 characters.
+
+                    In a request of `put()`, `null` (not sent) keeps the stored description. In a request
+                    of `post()`, `null` creates a type without a description.
+                text_letter:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Letter in the icon of the type: exactly one character.
+
+                    Required in a request of `post()`. In a request of `put()`,
+                    `null` (not sent) keeps the stored letter.
+                text_title:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Title of the type, from 1 to 256 characters.
+
+                    Required in a request of `post()`. In a request of `put()`,
+                    `null` (not sent) keeps the stored title.
+      x-instance-get-key: 'k_business,k_login_type'
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+    put:
+      operationId: Wl.Login.Type.Edit.LoginTypeEdit.put
+      responses:
+        '200':
+          description: 'Successful response.'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Changes a client type.'
+      description: |-
+        Changes the fields that the request gives, and keeps the stored values of the fields that it does not give. The
+        discounts are replaced only when the request gives them. The kind of the type is not changed. System types may
+        be changed too.
+      tags:
+        - Login
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business of the client type.'
+        -
+          name: k_login_type
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            Key of the client type.
+
+            In a request of `post()`, the result is the key of the created type.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                a_discount:
+                  type:
+                    - array
+                    - 'null'
+                  description: |-
+                    Discounts that the clients of the type get.
+
+                    Every element has the following structure: 
+
+                    In a request of `put()`, `null` (not sent) keeps the stored discounts, and an empty list
+                    removes all of them. In a request of `post()`, `null` creates the type without
+                    discounts.
+                  items:
+                    type: object
+                    properties:
+                      f_discount:
+                        type: string
+                        description: |-
+                          Value of the discount: a percent, more than `0` and not more than `100`, if `is_percent` is `true`; an
+                          amount of money, more than `0`, otherwise.
+                      id_login_type_discount:
+                        $ref: '#/components/schemas/Wl.Login.Type.Discount.DiscountSid'
+                        description: 'Category of purchases that the discount applies to. One of [DiscountSid](#/components/schemas/Wl.Login.Type.Discount.DiscountSid) constants.'
+                      is_percent:
+                        type: boolean
+                        description: '`true` if `f_discount` is a percent, `false` if it is an amount of money.'
+                      k_id:
+                        type: string
+                        description: |-
+                          Key of the item of the category that the discount applies to. `0` applies the discount to all the items
+                          of the category.
+                    required:
+                      - f_discount
+                      - id_login_type_discount
+                      - is_percent
+                      - k_id
+                id_login_type_shape:
+                  $ref: '#/components/schemas/Wl.Login.Type.ShapeSid'
+                  description: |-
+                    Shape of the icon of the type.
+
+                    Required in a request of `post()`. In a request of `put()`,
+                    `null` (not sent) keeps the stored shape.
+                is_client_visible:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    `true` if the clients of the type see their type in their profile, `false` otherwise.
+
+                    In a request of `put()`, `null` (not sent) keeps the stored value. In a request of
+                    `post()`, `null` creates a type that its clients do not see.
+                is_waitlist:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    `true` if the clients of the type have priority over the other clients when they are promoted from a wait
+                    list, `false` otherwise.
+
+                    In a request of `put()`, `null` (not sent) keeps the stored value. In a request of
+                    `post()`, `null` creates a type without this priority.
+                s_color_background:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Color of the shape of the icon, a hexadecimal color: `ff8800`.
+
+                    A request may give the color with `#` in front: `#ff8800`. Required in a request of
+                    `post()`. In a request of `put()`, `null` (not sent) keeps the
+                    stored color.
+                s_color_foreground:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Color of the letter of the icon, a hexadecimal color: `000000`.
+
+                    A request may give the color with `#` in front: `#000000`. Required in a request of
+                    `post()`. In a request of `put()`, `null` (not sent) keeps the
+                    stored color.
+                text_description:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Description of the type, up to 2048 characters.
+
+                    In a request of `put()`, `null` (not sent) keeps the stored description. In a request
+                    of `post()`, `null` creates a type without a description.
+                text_letter:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Letter in the icon of the type: exactly one character.
+
+                    Required in a request of `post()`. In a request of `put()`,
+                    `null` (not sent) keeps the stored letter.
+                text_title:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Title of the type, from 1 to 256 characters.
+
+                    Required in a request of `post()`. In a request of `put()`,
+                    `null` (not sent) keeps the stored title.
+      x-instance-get-key: 'k_business,k_login_type'
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
   /Wl/Profile/Edit/Email/EditEmail67.json:
     get:
       operationId: Wl.Profile.Edit.Email.EditEmail67.get
@@ -103212,6 +104508,356 @@ paths:
                     kept.
 
                     In the result: the saved signature. An empty string if the business has no signature.
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Business/Edit/Url/BusinessUrl.json:
+    get:
+      operationId: Wl.Business.Edit.Url.BusinessUrl.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  text_file:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Custom URL of the business: the name that the links of the sign-up, sign-in, schedule and catalog pages of the
+                      business end with, for example `my-studio`.
+
+                      In a POST request: the new name, at most 255 characters. The spaces around it are removed, and the letters are
+                      made small. Only Latin letters, digits and the characters `_`, `.` and `-` are allowed; the name may not start or
+                      end with `.` or `-`, nor have two dots or two dashes in a row. A name that another business has is refused, and
+                      so is an empty name. `null` if it is not sent: the name is kept.
+
+                      In the result: the saved name. An empty string if the business has no Custom URL.
+                  url_facebook:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Link to the Facebook page of the business, for example `http://facebook.com/my-business`.
+
+                      In a POST request: the new link, at most 1024 characters, to a page on `facebook.com`, with a path after the
+                      host. The spaces around it are removed, and `http://` is added to a link without a scheme. An empty string
+                      removes the link. `null` if it is not sent: the link is kept.
+
+                      In the result: the saved link. An empty string if the business has no link.
+                  url_instagram:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Link to the Instagram page of the business, for example `http://instagram.com/my-business`.
+
+                      In a POST request: the new link, at most 1024 characters, to a page on `instagram.com`, with a path after the
+                      host. The spaces around it are removed, and `http://` is added to a link without a scheme. An empty string
+                      removes the link. `null` if it is not sent: the link is kept.
+
+                      In the result: the saved link. An empty string if the business has no link.
+                  url_linkedin:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Link to the `LinkedIn` page of the business, for example `http://linkedin.com/my-business`.
+
+                      In a POST request: the new link, at most 1024 characters, to a page on `linkedin.com`, with a path after the
+                      host. The spaces around it are removed, and `http://` is added to a link without a scheme. An empty string
+                      removes the link. `null` if it is not sent: the link is kept.
+
+                      In the result: the saved link. An empty string if the business has no link.
+                  url_twitter:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Link to the Twitter (X) page of the business, for example `http://x.com/my-business`.
+
+                      In a POST request: the new link, at most 1024 characters, to a page on `twitter.com` or `x.com`, with a path
+                      after the host. The spaces around it are removed, and `http://` is added to a link without a scheme. An empty
+                      string removes the link. `null` if it is not sent: the link is kept.
+
+                      In the result: the saved link. An empty string if the business has no link.
+                  url_website:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Link to the website of the business, for example `http://example.com`.
+
+                      In a POST request: the new link, at most 1024 characters, on any domain. The spaces around it are removed, and
+                      `http://` is added to a link without a scheme. An empty string removes the link. `null` if it is not sent: the
+                      link is kept.
+
+                      In the result: the saved link. An empty string if the business has no link.
+                  url_youtube:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Link to the YouTube page of the business, for example `http://youtube.com/my-business`.
+
+                      In a POST request: the new link, at most 1024 characters, to a page on `youtube.com`, with a path after the
+                      host. The spaces around it are removed, and `http://` is added to a link without a scheme. An empty string
+                      removes the link. `null` if it is not sent: the link is kept.
+
+                      In the result: the saved link. An empty string if the business has no link.
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Returns the URLs of a business.'
+      description: |-
+        Returns the Custom URL of the business and the links to its website, Facebook, Instagram, `LinkedIn`, Twitter (X)
+        and YouTube pages, as they are saved. A value that is not set is an empty string.
+      tags:
+        - Business
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business.'
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+    post:
+      operationId: Wl.Business.Edit.Url.BusinessUrl.post
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  text_file:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Custom URL of the business: the name that the links of the sign-up, sign-in, schedule and catalog pages of the
+                      business end with, for example `my-studio`.
+
+                      In a POST request: the new name, at most 255 characters. The spaces around it are removed, and the letters are
+                      made small. Only Latin letters, digits and the characters `_`, `.` and `-` are allowed; the name may not start or
+                      end with `.` or `-`, nor have two dots or two dashes in a row. A name that another business has is refused, and
+                      so is an empty name. `null` if it is not sent: the name is kept.
+
+                      In the result: the saved name. An empty string if the business has no Custom URL.
+                  url_facebook:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Link to the Facebook page of the business, for example `http://facebook.com/my-business`.
+
+                      In a POST request: the new link, at most 1024 characters, to a page on `facebook.com`, with a path after the
+                      host. The spaces around it are removed, and `http://` is added to a link without a scheme. An empty string
+                      removes the link. `null` if it is not sent: the link is kept.
+
+                      In the result: the saved link. An empty string if the business has no link.
+                  url_instagram:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Link to the Instagram page of the business, for example `http://instagram.com/my-business`.
+
+                      In a POST request: the new link, at most 1024 characters, to a page on `instagram.com`, with a path after the
+                      host. The spaces around it are removed, and `http://` is added to a link without a scheme. An empty string
+                      removes the link. `null` if it is not sent: the link is kept.
+
+                      In the result: the saved link. An empty string if the business has no link.
+                  url_linkedin:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Link to the `LinkedIn` page of the business, for example `http://linkedin.com/my-business`.
+
+                      In a POST request: the new link, at most 1024 characters, to a page on `linkedin.com`, with a path after the
+                      host. The spaces around it are removed, and `http://` is added to a link without a scheme. An empty string
+                      removes the link. `null` if it is not sent: the link is kept.
+
+                      In the result: the saved link. An empty string if the business has no link.
+                  url_twitter:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Link to the Twitter (X) page of the business, for example `http://x.com/my-business`.
+
+                      In a POST request: the new link, at most 1024 characters, to a page on `twitter.com` or `x.com`, with a path
+                      after the host. The spaces around it are removed, and `http://` is added to a link without a scheme. An empty
+                      string removes the link. `null` if it is not sent: the link is kept.
+
+                      In the result: the saved link. An empty string if the business has no link.
+                  url_website:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Link to the website of the business, for example `http://example.com`.
+
+                      In a POST request: the new link, at most 1024 characters, on any domain. The spaces around it are removed, and
+                      `http://` is added to a link without a scheme. An empty string removes the link. `null` if it is not sent: the
+                      link is kept.
+
+                      In the result: the saved link. An empty string if the business has no link.
+                  url_youtube:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Link to the YouTube page of the business, for example `http://youtube.com/my-business`.
+
+                      In a POST request: the new link, at most 1024 characters, to a page on `youtube.com`, with a path after the
+                      host. The spaces around it are removed, and `http://` is added to a link without a scheme. An empty string
+                      removes the link. `null` if it is not sent: the link is kept.
+
+                      In the result: the saved link. An empty string if the business has no link.
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Saves the URLs of a business.'
+      description: |-
+        Saves only the fields that are sent: a field that is not sent keeps its value. Nothing is saved if any of the
+        sent fields is invalid. Returns the saved values, as the GET request does.
+      tags:
+        - Business
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business.'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                text_file:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Custom URL of the business: the name that the links of the sign-up, sign-in, schedule and catalog pages of the
+                    business end with, for example `my-studio`.
+
+                    In a POST request: the new name, at most 255 characters. The spaces around it are removed, and the letters are
+                    made small. Only Latin letters, digits and the characters `_`, `.` and `-` are allowed; the name may not start or
+                    end with `.` or `-`, nor have two dots or two dashes in a row. A name that another business has is refused, and
+                    so is an empty name. `null` if it is not sent: the name is kept.
+
+                    In the result: the saved name. An empty string if the business has no Custom URL.
+                url_facebook:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Link to the Facebook page of the business, for example `http://facebook.com/my-business`.
+
+                    In a POST request: the new link, at most 1024 characters, to a page on `facebook.com`, with a path after the
+                    host. The spaces around it are removed, and `http://` is added to a link without a scheme. An empty string
+                    removes the link. `null` if it is not sent: the link is kept.
+
+                    In the result: the saved link. An empty string if the business has no link.
+                url_instagram:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Link to the Instagram page of the business, for example `http://instagram.com/my-business`.
+
+                    In a POST request: the new link, at most 1024 characters, to a page on `instagram.com`, with a path after the
+                    host. The spaces around it are removed, and `http://` is added to a link without a scheme. An empty string
+                    removes the link. `null` if it is not sent: the link is kept.
+
+                    In the result: the saved link. An empty string if the business has no link.
+                url_linkedin:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Link to the `LinkedIn` page of the business, for example `http://linkedin.com/my-business`.
+
+                    In a POST request: the new link, at most 1024 characters, to a page on `linkedin.com`, with a path after the
+                    host. The spaces around it are removed, and `http://` is added to a link without a scheme. An empty string
+                    removes the link. `null` if it is not sent: the link is kept.
+
+                    In the result: the saved link. An empty string if the business has no link.
+                url_twitter:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Link to the Twitter (X) page of the business, for example `http://x.com/my-business`.
+
+                    In a POST request: the new link, at most 1024 characters, to a page on `twitter.com` or `x.com`, with a path
+                    after the host. The spaces around it are removed, and `http://` is added to a link without a scheme. An empty
+                    string removes the link. `null` if it is not sent: the link is kept.
+
+                    In the result: the saved link. An empty string if the business has no link.
+                url_website:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Link to the website of the business, for example `http://example.com`.
+
+                    In a POST request: the new link, at most 1024 characters, on any domain. The spaces around it are removed, and
+                    `http://` is added to a link without a scheme. An empty string removes the link. `null` if it is not sent: the
+                    link is kept.
+
+                    In the result: the saved link. An empty string if the business has no link.
+                url_youtube:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Link to the YouTube page of the business, for example `http://youtube.com/my-business`.
+
+                    In a POST request: the new link, at most 1024 characters, to a page on `youtube.com`, with a path after the
+                    host. The spaces around it are removed, and `http://` is added to a link without a scheme. An empty string
+                    removes the link. `null` if it is not sent: the link is kept.
+
+                    In the result: the saved link. An empty string if the business has no link.
       x-rate-limit:
         -
           limit: 200000
@@ -117553,8 +119199,8 @@ paths:
           schema:
             type: string
           description: |-
-            The service bundle whose services are booked by this request. Primary key in the
-            BundleSql table. An empty string for a booking that is not a bundle.
+            The service bundle whose services are booked by this request. Primary key of the service bundle. An empty
+            string for a booking that is not a bundle.
 
             It marks the request as a booking of a bundle, which the booking window follows: the window of a bundle is one
             for every service of it, the strictest of the windows of its services, and not the window of each service
@@ -117931,8 +119577,8 @@ paths:
           schema:
             type: string
           description: |-
-            The service bundle whose services are booked by this request. Primary key in the
-            BundleSql table. An empty string for a booking that is not a bundle.
+            The service bundle whose services are booked by this request. Primary key of the service bundle. An empty
+            string for a booking that is not a bundle.
 
             It marks the request as a booking of a bundle, which the booking window follows: the window of a bundle is one
             for every service of it, the strictest of the windows of its services, and not the window of each service
@@ -118309,8 +119955,8 @@ paths:
           schema:
             type: string
           description: |-
-            The service bundle whose services are booked by this request. Primary key in the
-            BundleSql table. An empty string for a booking that is not a bundle.
+            The service bundle whose services are booked by this request. Primary key of the service bundle. An empty
+            string for a booking that is not a bundle.
 
             It marks the request as a booking of a bundle, which the booking window follows: the window of a bundle is one
             for every service of it, the strictest of the windows of its services, and not the window of each service
@@ -118933,8 +120579,8 @@ paths:
           schema:
             type: string
           description: |-
-            The service bundle whose services are booked by this request. Primary key in the
-            BundleSql table. An empty string for a booking that is not a bundle.
+            The service bundle whose services are booked by this request. Primary key of the service bundle. An empty
+            string for a booking that is not a bundle.
 
             It marks the request as a booking of a bundle, which the booking window follows: the window of a bundle is one
             for every service of it, the strictest of the windows of its services, and not the window of each service
@@ -119264,8 +120910,8 @@ paths:
           schema:
             type: string
           description: |-
-            The service bundle whose services are booked by this request. Primary key in the
-            BundleSql table. An empty string for a booking that is not a bundle.
+            The service bundle whose services are booked by this request. Primary key of the service bundle. An empty
+            string for a booking that is not a bundle.
 
             It marks the request as a booking of a bundle, which the booking window follows: the window of a bundle is one
             for every service of it, the strictest of the windows of its services, and not the window of each service
@@ -119788,8 +121434,8 @@ paths:
           schema:
             type: string
           description: |-
-            The service bundle whose services are booked by this request. Primary key in the
-            BundleSql table. An empty string for a booking that is not a bundle.
+            The service bundle whose services are booked by this request. Primary key of the service bundle. An empty
+            string for a booking that is not a bundle.
 
             It marks the request as a booking of a bundle, which the booking window follows: the window of a bundle is one
             for every service of it, the strictest of the windows of its services, and not the window of each service
@@ -120180,8 +121826,8 @@ paths:
           schema:
             type: string
           description: |-
-            The service bundle whose services are booked by this request. Primary key in the
-            BundleSql table. An empty string for a booking that is not a bundle.
+            The service bundle whose services are booked by this request. Primary key of the service bundle. An empty
+            string for a booking that is not a bundle.
 
             It marks the request as a booking of a bundle, which the booking window follows: the window of a bundle is one
             for every service of it, the strictest of the windows of its services, and not the window of each service
@@ -120510,8 +122156,8 @@ paths:
           schema:
             type: string
           description: |-
-            The service bundle whose services are booked by this request. Primary key in the
-            BundleSql table. An empty string for a booking that is not a bundle.
+            The service bundle whose services are booked by this request. Primary key of the service bundle. An empty
+            string for a booking that is not a bundle.
 
             It marks the request as a booking of a bundle, which the booking window follows: the window of a bundle is one
             for every service of it, the strictest of the windows of its services, and not the window of each service
@@ -153069,6 +154715,11 @@ components:
         - 1385 (`Wl\Login\Franchise\Coupon\LoginFranchiseCouponReport`): "All Transactions" report.
         - 1504 (`Wl\Login\Franchise\Detail\DetailListReport`): Franchise client detail report generator.
         - 1451 (`Wl\Lead\Franchise\Report\LeadByLocationReport`): "Leads by location" report.
+        - 2570 (`Wl\Lead\Franchise\Report\EnterpriseLeadReport`): "Leads by location" report of a franchisor on the Next-Gen Dashboard.
+
+          Is developed as microservice. This class only provides access validation and URL generation.
+          The old report with the same title is [LeadByLocationReport](#/components/schemas/Thoth.ReportCore.Generator.ReportGeneratorReportAbstract): it is not changed and stays in the list of
+          reports beside this one, and the access to each of them is set by the role separately.
         - 1697 (`Wl\Mail\History\Report\MailHistoryReport`): "Email History" report.
         - 1684 (`Wl\Purchase\Tip\FilterLimiter\FilterLimiterReport`): Supporting report which used for purchase tip filter limiter.
         - 1666 (`Wl\Purchase\Tip\Sum\PurchaseTipSumReport`): Report to show sum of the earned tips by staff members.
@@ -153205,6 +154856,7 @@ components:
         - 1385
         - 1504
         - 1451
+        - 2570
         - 1697
         - 1684
         - 1666
@@ -153294,6 +154946,7 @@ components:
         - Wl\Login\Franchise\Coupon\LoginFranchiseCouponReport
         - Wl\Login\Franchise\Detail\DetailListReport
         - Wl\Lead\Franchise\Report\LeadByLocationReport
+        - Wl\Lead\Franchise\Report\EnterpriseLeadReport
         - Wl\Mail\History\Report\MailHistoryReport
         - Wl\Purchase\Tip\FilterLimiter\FilterLimiterReport
         - Wl\Purchase\Tip\Sum\PurchaseTipSumReport
@@ -153399,6 +155052,12 @@ components:
         - '"All Transactions" report.'
         - 'Franchise client detail report generator.'
         - '"Leads by location" report.'
+        - |-
+          "Leads by location" report of a franchisor on the Next-Gen Dashboard.
+
+          Is developed as microservice. This class only provides access validation and URL generation.
+          The old report with the same title is {@link \Wl\Lead\Franchise\Report\LeadByLocationReport}: it is not changed and stays in the list of
+          reports beside this one, and the access to each of them is set by the role separately.
         - '"Email History" report.'
         - 'Supporting report which used for purchase tip filter limiter.'
         - 'Report to show sum of the earned tips by staff members.'
@@ -159635,6 +161294,8 @@ components:
         - 1503 (`Wl\Login\Franchise\Detail\DetailListReportController`): Franchise client detail report controller.
           Table representation.
         - 1453 (`Wl\Lead\Franchise\Report\LeadByLocationReportController`): "Lead by location" report page controller. Table representation.
+        - 2571 (`Wl\Lead\Franchise\Report\EnterpriseLeadReportController`): "Leads by location" report of a franchisor on the Next-Gen Dashboard.
+          Is developed as microservice. This class only provides access validation and URL generation.
         - 1698 (`Wl\Mail\History\Report\MailHistoryReportController`): "Email History" report controller.
         - 1665 (`Wl\Purchase\Tip\Sum\PurchaseTipSumReportController`): Controller for "Tips Earned Summary".
         - 1745 (`Wl\Staff\Pay\Report\StaffPayDetailReportController`): Controller for "Payroll Details".
@@ -159748,6 +161409,7 @@ components:
         - 1386
         - 1503
         - 1453
+        - 2571
         - 1698
         - 1665
         - 1745
@@ -159859,6 +161521,7 @@ components:
         - Wl\Login\Franchise\Coupon\LoginFranchiseCouponReportController
         - Wl\Login\Franchise\Detail\DetailListReportController
         - Wl\Lead\Franchise\Report\LeadByLocationReportController
+        - Wl\Lead\Franchise\Report\EnterpriseLeadReportController
         - Wl\Mail\History\Report\MailHistoryReportController
         - Wl\Purchase\Tip\Sum\PurchaseTipSumReportController
         - Wl\Staff\Pay\Report\StaffPayDetailReportController
@@ -159985,6 +161648,9 @@ components:
           Franchise client detail report controller.
           Table representation.
         - '"Lead by location" report page controller. Table representation.'
+        - |-
+          "Leads by location" report of a franchisor on the Next-Gen Dashboard.
+          Is developed as microservice. This class only provides access validation and URL generation.
         - '"Email History" report controller.'
         - 'Controller for "Tips Earned Summary".'
         - 'Controller for "Payroll Details".'
@@ -160740,6 +162406,84 @@ components:
         - 'Add client to attendance list and charge his account.'
         - 'Add client to attendance list and pay now.'
         - 'Add client to attendance list without payment.'
+    Wl.Login.Type.Discount.DiscountSid:
+      type: integer
+      format: int32
+      description: |-
+        Categories of purchases for which may be applied discounts via client/member types.
+
+        Last used ID: 10.
+
+        Values:
+        - 1 (`APPOINTMENT`): Appointment Purchase Options.
+        - 2 (`CLASSES`): Class/Event Purchase Options.
+        - 6 (`ONE_CLASS`): One visit of class.
+        - 7 (`ONE_EVENT`): One visit of event.
+        - 10 (`ONE_RESOURCE`): One bookable asset.
+        - 8 (`ONE_SERVICE`): One appointment of service.
+        - 3 (`PACKAGE`): Packages.
+        - 4 (`PRODUCT`): Products.
+        - 9 (`RESOURCE`): Asset Purchase Options.
+        - 5 (`VISIT`): Gym visits.
+      enum:
+        - 1
+        - 2
+        - 6
+        - 7
+        - 10
+        - 8
+        - 3
+        - 4
+        - 9
+        - 5
+      x-enum-varnames:
+        - APPOINTMENT
+        - CLASSES
+        - ONE_CLASS
+        - ONE_EVENT
+        - ONE_RESOURCE
+        - ONE_SERVICE
+        - PACKAGE
+        - PRODUCT
+        - RESOURCE
+        - VISIT
+      x-enum-descriptions:
+        - 'Appointment Purchase Options.'
+        - 'Class/Event Purchase Options.'
+        - 'One visit of class.'
+        - 'One visit of event.'
+        - 'One bookable asset.'
+        - 'One appointment of service.'
+        - Packages.
+        - Products.
+        - 'Asset Purchase Options.'
+        - 'Gym visits.'
+    Wl.Login.Type.ShapeSid:
+      type:
+        - integer
+        - 'null'
+      format: int32
+      description: |-
+        Shapes of type icons.
+
+        Last ID: 3.
+
+        Values:
+        - 2 (`CIRCLE`): Round.
+        - 3 (`HEXAGON`): Sector.
+        - 1 (`STAR`): Rectangle.
+      enum:
+        - 2
+        - 3
+        - 1
+      x-enum-varnames:
+        - CIRCLE
+        - HEXAGON
+        - STAR
+      x-enum-descriptions:
+        - Round.
+        - Sector.
+        - Rectangle.
     Wl.Business.Custom.Terms.CustomTermSid:
       type: integer
       format: int32
