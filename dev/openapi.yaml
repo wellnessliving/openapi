@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261202110310
+  version: 1.1.20261202120345
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -65,6 +65,9 @@ tags:
   -
     name: 'Billing Code'
     description: 'Adds, reads, edits and removes a single custom billing code of a business.'
+  -
+    name: 'Book Now Tabs'
+    description: 'Book Now page tab endpoints.'
   -
     name: Booking
     description: 'Class and service booking process endpoints.'
@@ -14433,6 +14436,9 @@ paths:
                       on type of element and contains public arguments of responsible class element.
 
                       Order of the elements in array corresponds to order of elements on the form.
+
+                      In a POST request an edit of a quiz (`k_quiz` is given) with an empty list, or without the list, keeps the
+                      questions of the quiz as they are stored.
                     items:
                       oneOf:
                         -
@@ -16125,7 +16131,12 @@ paths:
                       - k_mail_pattern_live
                   a_setting:
                     type: object
-                    description: 'Quiz settings.'
+                    description: |-
+                      Quiz settings.
+
+
+                      In a POST request that edits a form (`k_quiz` is given) a key that is not sent keeps its stored value, and a key
+                      that is sent replaces the whole stored value: `a_service` and `a_notify_additional` are replaced as whole lists.
                     properties:
                       a_notify_additional:
                         type: array
@@ -16324,13 +16335,17 @@ paths:
                     format: int32
                     description: 'Number of responses for specific quiz.'
                   is_active:
-                    type: boolean
+                    type:
+                      - boolean
+                      - 'null'
                     description: |-
                       Quiz active status.
 
                       `true` if quiz is active.
                       `false` if quiz is not active.
-                    default: true
+                      `null` if it is not sent in a POST or a PUT request. A POST request then keeps the stored status on an edit of a
+                      quiz (`k_quiz` is given) and makes a new quiz active; a PUT request makes the quiz active.
+                      A GET request always returns `true` or `false`.
                   is_imported:
                     type: boolean
                     description: '`true` if quiz is imported, `false` otherwise.'
@@ -16348,16 +16363,25 @@ paths:
 
                       `null` if not initialized.
                   show_numbering:
-                    type: boolean
+                    type:
+                      - boolean
+                      - 'null'
                     description: |-
                       Whether to show numbering of the form elements that supports numbering.
 
                       `true` to show numbering on the form for elements that supports numbering.
                       `false` to not show numbering.
-                    default: true
+                      `null` if it is not sent in a POST request: an edit of a quiz (`k_quiz` is given) then keeps the stored value,
+                      and a new quiz shows numbering. A GET request always returns `true` or `false`.
                   text_title:
-                    type: string
-                    description: 'Quiz form title.'
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Quiz form title.
+
+                      `null` if it is not sent in a POST request: an edit of a quiz (`k_quiz` is given) then keeps the stored title,
+                      and a new quiz gets an empty title, which is not valid. A GET request always returns the title.
                   url_notification:
                     type: string
                     description: |-
@@ -16377,11 +16401,8 @@ paths:
                   - a_setting
                   - can_amend
                   - i_responses
-                  - is_active
                   - is_imported
                   - is_prevent_franchisee
-                  - show_numbering
-                  - text_title
                   - url_notification
                   - url_quiz
                   - url_quiz_kiosk
@@ -16662,6 +16683,9 @@ paths:
                     on type of element and contains public arguments of responsible class element.
 
                     Order of the elements in array corresponds to order of elements on the form.
+
+                    In a POST request an edit of a quiz (`k_quiz` is given) with an empty list, or without the list, keeps the
+                    questions of the quiz as they are stored.
                   items:
                     oneOf:
                       -
@@ -18299,7 +18323,12 @@ paths:
                           - xml_question
                 a_setting:
                   type: object
-                  description: 'Quiz settings.'
+                  description: |-
+                    Quiz settings.
+
+
+                    In a POST request that edits a form (`k_quiz` is given) a key that is not sent keeps its stored value, and a key
+                    that is sent replaces the whole stored value: `a_service` and `a_notify_additional` are replaced as whole lists.
                   properties:
                     a_notify_additional:
                       type: array
@@ -18491,19 +18520,26 @@ paths:
                     - is_require_user
                     - is_service_all
                 is_active:
-                  type: boolean
+                  type:
+                    - boolean
+                    - 'null'
                   description: |-
                     Quiz active status.
 
                     `true` if quiz is active.
                     `false` if quiz is not active.
-                  default: true
+                    `null` if it is not sent in a POST or a PUT request. A POST request then keeps the stored status on an edit of a
+                    quiz (`k_quiz` is given) and makes a new quiz active; a PUT request makes the quiz active.
+                    A GET request always returns `true` or `false`.
                 json_element:
                   type: string
                   description: |-
                     List of quiz elements in json format.
 
                     Order of the element in array corresponds to order of elements on the form.
+
+                    In a POST request an edit of a quiz (`k_quiz` is given) without the list keeps the questions of the quiz as they
+                    are stored.
                 k_business_type:
                   type:
                     - string
@@ -18513,23 +18549,29 @@ paths:
 
                     `null` if not initialized.
                 show_numbering:
-                  type: boolean
+                  type:
+                    - boolean
+                    - 'null'
                   description: |-
                     Whether to show numbering of the form elements that supports numbering.
 
                     `true` to show numbering on the form for elements that supports numbering.
                     `false` to not show numbering.
-                  default: true
+                    `null` if it is not sent in a POST request: an edit of a quiz (`k_quiz` is given) then keeps the stored value,
+                    and a new quiz shows numbering. A GET request always returns `true` or `false`.
                 text_title:
-                  type: string
-                  description: 'Quiz form title.'
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Quiz form title.
+
+                    `null` if it is not sent in a POST request: an edit of a quiz (`k_quiz` is given) then keeps the stored title,
+                    and a new quiz gets an empty title, which is not valid. A GET request always returns the title.
               required:
                 - a_element
                 - a_setting
-                - is_active
                 - json_element
-                - show_numbering
-                - text_title
       x-instance-get-key: 'k_business,k_quiz,k_quiz_login,uid_client,json_purchase_item'
       x-rate-limit:
         -
@@ -18547,7 +18589,12 @@ paths:
                 properties:
                   a_setting:
                     type: object
-                    description: 'Quiz settings.'
+                    description: |-
+                      Quiz settings.
+
+
+                      In a POST request that edits a form (`k_quiz` is given) a key that is not sent keeps its stored value, and a key
+                      that is sent replaces the whole stored value: `a_service` and `a_notify_additional` are replaced as whole lists.
                     properties:
                       a_notify_additional:
                         type: array
@@ -18798,15 +18845,17 @@ paths:
               type: object
               properties:
                 is_active:
-                  type: boolean
+                  type:
+                    - boolean
+                    - 'null'
                   description: |-
                     Quiz active status.
 
                     `true` if quiz is active.
                     `false` if quiz is not active.
-                  default: true
-              required:
-                - is_active
+                    `null` if it is not sent in a POST or a PUT request. A POST request then keeps the stored status on an edit of a
+                    quiz (`k_quiz` is given) and makes a new quiz active; a PUT request makes the quiz active.
+                    A GET request always returns `true` or `false`.
       x-instance-get-key: 'k_business,k_quiz,k_quiz_login,uid_client,json_purchase_item'
       x-rate-limit:
         -
@@ -18919,6 +18968,9 @@ paths:
                       on type of element and contains public arguments of responsible class element.
 
                       Order of the elements in array corresponds to order of elements on the form.
+
+                      In a POST request an edit of a quiz (`k_quiz` is given) with an empty list, or without the list, keeps the
+                      questions of the quiz as they are stored.
                     items:
                       oneOf:
                         -
@@ -20556,7 +20608,12 @@ paths:
                             - xml_question
                   a_setting:
                     type: object
-                    description: 'Quiz settings.'
+                    description: |-
+                      Quiz settings.
+
+
+                      In a POST request that edits a form (`k_quiz` is given) a key that is not sent keeps its stored value, and a key
+                      that is sent replaces the whole stored value: `a_service` and `a_notify_additional` are replaced as whole lists.
                     properties:
                       a_notify_additional:
                         type: array
@@ -20755,13 +20812,17 @@ paths:
                     format: int32
                     description: 'Number of responses for specific quiz.'
                   is_active:
-                    type: boolean
+                    type:
+                      - boolean
+                      - 'null'
                     description: |-
                       Quiz active status.
 
                       `true` if quiz is active.
                       `false` if quiz is not active.
-                    default: true
+                      `null` if it is not sent in a POST or a PUT request. A POST request then keeps the stored status on an edit of a
+                      quiz (`k_quiz` is given) and makes a new quiz active; a PUT request makes the quiz active.
+                      A GET request always returns `true` or `false`.
                   is_imported:
                     type: boolean
                     description: '`true` if quiz is imported, `false` otherwise.'
@@ -20779,16 +20840,25 @@ paths:
 
                       `null` if not initialized.
                   show_numbering:
-                    type: boolean
+                    type:
+                      - boolean
+                      - 'null'
                     description: |-
                       Whether to show numbering of the form elements that supports numbering.
 
                       `true` to show numbering on the form for elements that supports numbering.
                       `false` to not show numbering.
-                    default: true
+                      `null` if it is not sent in a POST request: an edit of a quiz (`k_quiz` is given) then keeps the stored value,
+                      and a new quiz shows numbering. A GET request always returns `true` or `false`.
                   text_title:
-                    type: string
-                    description: 'Quiz form title.'
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Quiz form title.
+
+                      `null` if it is not sent in a POST request: an edit of a quiz (`k_quiz` is given) then keeps the stored title,
+                      and a new quiz gets an empty title, which is not valid. A GET request always returns the title.
                   url_quiz:
                     type: string
                     description: 'Direct URL to quiz.'
@@ -20801,11 +20871,8 @@ paths:
                   - a_setting
                   - can_amend
                   - i_responses
-                  - is_active
                   - is_imported
                   - is_prevent_franchisee
-                  - show_numbering
-                  - text_title
                   - url_quiz
                   - url_quiz_kiosk
         '400':
@@ -21076,6 +21143,9 @@ paths:
                     on type of element and contains public arguments of responsible class element.
 
                     Order of the elements in array corresponds to order of elements on the form.
+
+                    In a POST request an edit of a quiz (`k_quiz` is given) with an empty list, or without the list, keeps the
+                    questions of the quiz as they are stored.
                   items:
                     oneOf:
                       -
@@ -22713,7 +22783,12 @@ paths:
                           - xml_question
                 a_setting:
                   type: object
-                  description: 'Quiz settings.'
+                  description: |-
+                    Quiz settings.
+
+
+                    In a POST request that edits a form (`k_quiz` is given) a key that is not sent keeps its stored value, and a key
+                    that is sent replaces the whole stored value: `a_service` and `a_notify_additional` are replaced as whole lists.
                   properties:
                     a_notify_additional:
                       type: array
@@ -22905,19 +22980,26 @@ paths:
                     - is_require_user
                     - is_service_all
                 is_active:
-                  type: boolean
+                  type:
+                    - boolean
+                    - 'null'
                   description: |-
                     Quiz active status.
 
                     `true` if quiz is active.
                     `false` if quiz is not active.
-                  default: true
+                    `null` if it is not sent in a POST or a PUT request. A POST request then keeps the stored status on an edit of a
+                    quiz (`k_quiz` is given) and makes a new quiz active; a PUT request makes the quiz active.
+                    A GET request always returns `true` or `false`.
                 json_element:
                   type: string
                   description: |-
                     List of quiz elements in json format.
 
                     Order of the element in array corresponds to order of elements on the form.
+
+                    In a POST request an edit of a quiz (`k_quiz` is given) without the list keeps the questions of the quiz as they
+                    are stored.
                 k_business_type:
                   type:
                     - string
@@ -22927,23 +23009,29 @@ paths:
 
                     `null` if not initialized.
                 show_numbering:
-                  type: boolean
+                  type:
+                    - boolean
+                    - 'null'
                   description: |-
                     Whether to show numbering of the form elements that supports numbering.
 
                     `true` to show numbering on the form for elements that supports numbering.
                     `false` to not show numbering.
-                  default: true
+                    `null` if it is not sent in a POST request: an edit of a quiz (`k_quiz` is given) then keeps the stored value,
+                    and a new quiz shows numbering. A GET request always returns `true` or `false`.
                 text_title:
-                  type: string
-                  description: 'Quiz form title.'
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Quiz form title.
+
+                    `null` if it is not sent in a POST request: an edit of a quiz (`k_quiz` is given) then keeps the stored title,
+                    and a new quiz gets an empty title, which is not valid. A GET request always returns the title.
               required:
                 - a_element
                 - a_setting
-                - is_active
                 - json_element
-                - show_numbering
-                - text_title
       deprecated: true
       x-deprecated: 'Use {@link \Wl\Quiz\QuizElement72Api} instead.'
       x-instance-get-key: 'k_business,k_quiz,k_quiz_login,uid_client'
@@ -22963,7 +23051,12 @@ paths:
                 properties:
                   a_setting:
                     type: object
-                    description: 'Quiz settings.'
+                    description: |-
+                      Quiz settings.
+
+
+                      In a POST request that edits a form (`k_quiz` is given) a key that is not sent keeps its stored value, and a key
+                      that is sent replaces the whole stored value: `a_service` and `a_notify_additional` are replaced as whole lists.
                     properties:
                       a_notify_additional:
                         type: array
@@ -23214,15 +23307,17 @@ paths:
               type: object
               properties:
                 is_active:
-                  type: boolean
+                  type:
+                    - boolean
+                    - 'null'
                   description: |-
                     Quiz active status.
 
                     `true` if quiz is active.
                     `false` if quiz is not active.
-                  default: true
-              required:
-                - is_active
+                    `null` if it is not sent in a POST or a PUT request. A POST request then keeps the stored status on an edit of a
+                    quiz (`k_quiz` is given) and makes a new quiz active; a PUT request makes the quiz active.
+                    A GET request always returns `true` or `false`.
       deprecated: true
       x-deprecated: 'Use {@link \Wl\Quiz\QuizElement72Api} instead.'
       x-instance-get-key: 'k_business,k_quiz,k_quiz_login,uid_client'
@@ -53931,6 +54026,348 @@ paths:
         -
           limit: 200000
           period: 3600
+  /Wl/Business/Waiver/WaiverSetting.json:
+    get:
+      operationId: Wl.Business.Waiver.WaiverSetting.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  i_agree_current:
+                    type: integer
+                    format: int32
+                    description: |-
+                      Number of the current signed waivers of the business: the waivers that the clients signed for the saved text.
+                      A new text makes them old, and then the clients sign the waiver again.
+
+                      `0` if no client signed the saved text.
+                  i_contract_minor_age:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      Age up to which a client may sign the waiver on behalf of a minor linked to the account, from 1 to 120 years.
+
+                      In a POST request: the new age. `null` if it is not sent: the age is kept.
+
+                      In the result: the saved age. `18` if the business has not set one.
+                  is_contract:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the waiver is on: the clients sign it upon registration, or only when they book a service (see
+                      [WaiverSettingApi::$is_contract_book_only](/Wl/Business/Waiver/WaiverSetting.json)).
+
+                      In a POST request: `true` to turn the waiver on, `false` to turn it off. `false` turns off
+                      [WaiverSettingApi::$is_contract_book_only](/Wl/Business/Waiver/WaiverSetting.json) as well, and is refused when
+                      [WaiverSettingApi::$is_contract_book_only](/Wl/Business/Waiver/WaiverSetting.json) is sent as `true`. `null` if it is not sent: the waiver stays
+                      on or off, except that [WaiverSettingApi::$is_contract_book_only](/Wl/Business/Waiver/WaiverSetting.json) sent as `true` turns it on.
+
+                      In the result: `true` if the waiver is on, `false` if it is off.
+                  is_contract_book_only:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the clients sign the waiver only when they book a service, and not upon registration.
+
+                      In a POST request: `true` to make the clients sign the waiver only when they book a service; it turns the waiver
+                      on as well. `false` to make them sign it upon registration while the waiver is on. `null` if it is not sent: the
+                      value is kept, except that [WaiverSettingApi::$is_contract](/Wl/Business/Waiver/WaiverSetting.json) sent as `false` turns it off.
+
+                      In the result: `true` if the clients sign the waiver only when they book a service. `false` if they sign it
+                      upon registration, or if the waiver is off.
+                  is_contract_minor:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether a client may sign the waiver on behalf of a minor linked to the account, up to the age
+                      [WaiverSettingApi::$i_contract_minor_age](/Wl/Business/Waiver/WaiverSetting.json).
+
+                      In a POST request: the new value. `null` if it is not sent: the value is kept.
+
+                      In the result: the saved value.
+                  xml_contract:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Text of the waiver in the current language, in the markup of the visual editor.
+
+                      In a POST request: the new text. Its text without the markup may have at most 102400 characters, and may not be
+                      empty when the clients sign the waiver upon registration. A new text makes the current signed waivers old: the
+                      clients sign the new text. `null` if it is not sent: the text is kept, and the signed waivers stay current.
+
+                      In the result: the saved text. An empty string if the business has no text.
+                  xml_description:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Instructions shown to the clients with the waiver, in the markup of the visual editor.
+
+                      In a POST request: the new instructions, at most 300 characters. `null` if they are not sent: the instructions
+                      are kept.
+
+                      In the result: the saved instructions. An empty string if the business has none.
+                required:
+                  - i_agree_current
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Returns the online waiver of a business.'
+      description: |-
+        Returns the rules of signing the waiver, its text in the current language, the instructions shown with it, and
+        the number of the clients who signed the saved text. A franchisee whose franchisor makes the clients sign one
+        waiver across all the locations gets the waiver of the franchisor.
+      tags:
+        - Business
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            Key of the business.
+
+
+            A franchisee whose franchisor makes the clients sign one waiver across all the locations reads the waiver of the
+            franchisor, and may not save its own.
+      x-instance-get-key: k_business
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+    post:
+      operationId: Wl.Business.Waiver.WaiverSetting.post
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  i_agree_current:
+                    type: integer
+                    format: int32
+                    description: |-
+                      Number of the current signed waivers of the business: the waivers that the clients signed for the saved text.
+                      A new text makes them old, and then the clients sign the waiver again.
+
+                      `0` if no client signed the saved text.
+                  i_contract_minor_age:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      Age up to which a client may sign the waiver on behalf of a minor linked to the account, from 1 to 120 years.
+
+                      In a POST request: the new age. `null` if it is not sent: the age is kept.
+
+                      In the result: the saved age. `18` if the business has not set one.
+                  is_contract:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the waiver is on: the clients sign it upon registration, or only when they book a service (see
+                      [WaiverSettingApi::$is_contract_book_only](/Wl/Business/Waiver/WaiverSetting.json)).
+
+                      In a POST request: `true` to turn the waiver on, `false` to turn it off. `false` turns off
+                      [WaiverSettingApi::$is_contract_book_only](/Wl/Business/Waiver/WaiverSetting.json) as well, and is refused when
+                      [WaiverSettingApi::$is_contract_book_only](/Wl/Business/Waiver/WaiverSetting.json) is sent as `true`. `null` if it is not sent: the waiver stays
+                      on or off, except that [WaiverSettingApi::$is_contract_book_only](/Wl/Business/Waiver/WaiverSetting.json) sent as `true` turns it on.
+
+                      In the result: `true` if the waiver is on, `false` if it is off.
+                  is_contract_book_only:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the clients sign the waiver only when they book a service, and not upon registration.
+
+                      In a POST request: `true` to make the clients sign the waiver only when they book a service; it turns the waiver
+                      on as well. `false` to make them sign it upon registration while the waiver is on. `null` if it is not sent: the
+                      value is kept, except that [WaiverSettingApi::$is_contract](/Wl/Business/Waiver/WaiverSetting.json) sent as `false` turns it off.
+
+                      In the result: `true` if the clients sign the waiver only when they book a service. `false` if they sign it
+                      upon registration, or if the waiver is off.
+                  is_contract_minor:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether a client may sign the waiver on behalf of a minor linked to the account, up to the age
+                      [WaiverSettingApi::$i_contract_minor_age](/Wl/Business/Waiver/WaiverSetting.json).
+
+                      In a POST request: the new value. `null` if it is not sent: the value is kept.
+
+                      In the result: the saved value.
+                  xml_contract:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Text of the waiver in the current language, in the markup of the visual editor.
+
+                      In a POST request: the new text. Its text without the markup may have at most 102400 characters, and may not be
+                      empty when the clients sign the waiver upon registration. A new text makes the current signed waivers old: the
+                      clients sign the new text. `null` if it is not sent: the text is kept, and the signed waivers stay current.
+
+                      In the result: the saved text. An empty string if the business has no text.
+                  xml_description:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Instructions shown to the clients with the waiver, in the markup of the visual editor.
+
+                      In a POST request: the new instructions, at most 300 characters. `null` if they are not sent: the instructions
+                      are kept.
+
+                      In the result: the saved instructions. An empty string if the business has none.
+                required:
+                  - i_agree_current
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Saves the online waiver of a business.'
+      description: |-
+        Saves only the fields that are sent: a field that is not sent keeps its value. Nothing is saved if a sent field
+        is invalid. A new text of the waiver makes the current signed waivers old, so that the clients sign the new
+        text; the same text, or a text that is not sent, keeps them. Returns the saved values, as the GET request does.
+      tags:
+        - Business
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            Key of the business.
+
+
+            A franchisee whose franchisor makes the clients sign one waiver across all the locations reads the waiver of the
+            franchisor, and may not save its own.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                i_contract_minor_age:
+                  type:
+                    - integer
+                    - 'null'
+                  format: int32
+                  description: |-
+                    Age up to which a client may sign the waiver on behalf of a minor linked to the account, from 1 to 120 years.
+
+                    In a POST request: the new age. `null` if it is not sent: the age is kept.
+
+                    In the result: the saved age. `18` if the business has not set one.
+                is_contract:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the waiver is on: the clients sign it upon registration, or only when they book a service (see
+                    [WaiverSettingApi::$is_contract_book_only](/Wl/Business/Waiver/WaiverSetting.json)).
+
+                    In a POST request: `true` to turn the waiver on, `false` to turn it off. `false` turns off
+                    [WaiverSettingApi::$is_contract_book_only](/Wl/Business/Waiver/WaiverSetting.json) as well, and is refused when
+                    [WaiverSettingApi::$is_contract_book_only](/Wl/Business/Waiver/WaiverSetting.json) is sent as `true`. `null` if it is not sent: the waiver stays
+                    on or off, except that [WaiverSettingApi::$is_contract_book_only](/Wl/Business/Waiver/WaiverSetting.json) sent as `true` turns it on.
+
+                    In the result: `true` if the waiver is on, `false` if it is off.
+                is_contract_book_only:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the clients sign the waiver only when they book a service, and not upon registration.
+
+                    In a POST request: `true` to make the clients sign the waiver only when they book a service; it turns the waiver
+                    on as well. `false` to make them sign it upon registration while the waiver is on. `null` if it is not sent: the
+                    value is kept, except that [WaiverSettingApi::$is_contract](/Wl/Business/Waiver/WaiverSetting.json) sent as `false` turns it off.
+
+                    In the result: `true` if the clients sign the waiver only when they book a service. `false` if they sign it
+                    upon registration, or if the waiver is off.
+                is_contract_minor:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether a client may sign the waiver on behalf of a minor linked to the account, up to the age
+                    [WaiverSettingApi::$i_contract_minor_age](/Wl/Business/Waiver/WaiverSetting.json).
+
+                    In a POST request: the new value. `null` if it is not sent: the value is kept.
+
+                    In the result: the saved value.
+                xml_contract:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Text of the waiver in the current language, in the markup of the visual editor.
+
+                    In a POST request: the new text. Its text without the markup may have at most 102400 characters, and may not be
+                    empty when the clients sign the waiver upon registration. A new text makes the current signed waivers old: the
+                    clients sign the new text. `null` if it is not sent: the text is kept, and the signed waivers stay current.
+
+                    In the result: the saved text. An empty string if the business has no text.
+                xml_description:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Instructions shown to the clients with the waiver, in the markup of the visual editor.
+
+                    In a POST request: the new instructions, at most 300 characters. `null` if they are not sent: the instructions
+                    are kept.
+
+                    In the result: the saved instructions. An empty string if the business has none.
+      x-instance-get-key: k_business
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
   /Wl/Business/Search/BusinessSearchUser.json:
     get:
       operationId: Wl.Business.Search.BusinessSearchUser.get
@@ -65749,6 +66186,170 @@ paths:
 
             If `true`, canceled schedules will be shown. Otherwise, this will be `false`.
       x-instance-get-key: k_business
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Classes/Tab/ClassTab.json:
+    delete:
+      operationId: Wl.Classes.Tab.ClassTab.delete
+      responses:
+        '200':
+          description: 'Successful response.'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Hides the tab.'
+      description: |-
+        Hides the tab of the business, so that the Book Now page does not show it any more. A default tab can not be
+        hidden. The user must have the privilege to edit tabs of the business.
+      tags:
+        - 'Book Now Tabs'
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_class_tab
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+          description: |-
+            Class tab key. 
+            `null` to create new class tab.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                k_business:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Business key. 
+                    `null` to hide class tab.
+
+                    Required for DELETE: the business to which the class tab must belong.
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+    post:
+      operationId: Wl.Classes.Tab.ClassTab.post
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  k_class_tab:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Class tab key. 
+                      `null` to create new class tab.
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Edits or creates new tab.'
+      description: |-
+        Creates a tab of the Book Now page of the business, or edits the tab given in `k_class_tab`. An appointment tab
+        and an asset tab may show one category only. The user must have the privilege to edit tabs of the business.
+      tags:
+        - 'Book Now Tabs'
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_class_tab
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+          description: |-
+            Class tab key. 
+            `null` to create new class tab.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                id_class_tab_object:
+                  $ref: '#/components/schemas/Wl.Classes.Tab.TabSid'
+                  description: |-
+                    ID of class tab object. One of [TabSid](#/components/schemas/Wl.Classes.Tab.TabSid) constants.
+                    `null` to hide class tab.
+                id_class_tab_system:
+                  $ref: '#/components/schemas/Wl.Classes.Tab.TabSid'
+                  description: |-
+                    Id of class tab type if this class tab is system default. One of [TabSid](#/components/schemas/Wl.Classes.Tab.TabSid) constants.
+                    `null` to hide class tab or if class tab is not system default.
+                k_business:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Business key. 
+                    `null` to hide class tab.
+
+                    Required for DELETE: the business to which the class tab must belong.
+                k_resource_type:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Key of the asset category that the tab shows. 
+                    May be set only for tabs with [ClassTabApi::$id_class_tab_object](/Wl/Classes/Tab/ClassTab.json) [TabSid::RESOURCE](#/components/schemas/Wl.Classes.Tab.TabSid).
+
+                    `null` if not sent: the stored category is kept (no category for a new tab).
+                    Empty string to remove the category, so that the tab shows all asset categories.
+                k_service_category:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Key of the appointment category that the tab shows. 
+                    May be set only for tabs with [ClassTabApi::$id_class_tab_object](/Wl/Classes/Tab/ClassTab.json) [TabSid::SERVICE](#/components/schemas/Wl.Classes.Tab.TabSid).
+
+                    `null` if not sent: the stored category is kept (no category for a new tab).
+                    Empty string to remove the category, so that the tab shows all appointment categories.
+                text_title:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Class tab title.
+                    `null` to hide class tab.
       x-rate-limit:
         -
           limit: 200000
@@ -133759,6 +134360,180 @@ paths:
         -
           limit: 200000
           period: 3600
+  /Wl/Reward/Action/ActionList/ActionList.json:
+    get:
+      operationId: Wl.Reward.Action.ActionList.ActionList.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_reward_action:
+                    type: array
+                    description: |-
+                      The reward rules of the business, in the order of the staff page of the rewards.
+
+                      Every element has the following structure:
+                    items:
+                      type: object
+                      properties:
+                        a_promotion:
+                          type: array
+                          description: |-
+                            Keys of the purchase options that earn the points of a rule of the type
+                            [RsRewardScoreSid::REFER_PURCHASE](#/components/schemas/RsRewardScoreSid). An empty list for such a rule means all the purchase options.
+                            Always an empty list for the rules of the other types.
+                          items:
+                            type: string
+                        i_cap:
+                          type:
+                            - integer
+                            - 'null'
+                          format: int32
+                          description: |-
+                            The maximum number of points that a client may earn by the rule in the period `id_cap`.
+                            `0` means that the rule gives no points, `null` means that there is no cap.
+                        i_count:
+                          type: integer
+                          format: int32
+                          description: 'How many times the action is to be done to earn the points.'
+                        i_score:
+                          type: integer
+                          format: int32
+                          description: 'The number of points that the rule gives. `0` is a valid value: such a rule is listed too.'
+                        id_cap:
+                          $ref: '#/components/schemas/ADurationSid'
+                          description: 'The period of the cap `i_cap`. One of [ADurationSid](#/components/schemas/ADurationSid) constants. `null` if the period is not set.'
+                        id_duration:
+                          $ref: '#/components/schemas/ADurationSid'
+                          description: |-
+                            The period in which the action is to be done `i_count` times. One of [ADurationSid](#/components/schemas/ADurationSid) constants.
+                            `null` if the period is not set.
+                        id_reward_score:
+                          $ref: '#/components/schemas/RsRewardScoreSid'
+                          description: 'The type of the rule. One of [RsRewardScoreSid](#/components/schemas/RsRewardScoreSid) constants.'
+                        is_account_credit:
+                          type: boolean
+                          description: '`true` if the rule gives account credits, `false` if it gives points.'
+                        is_auto_renewal:
+                          type: boolean
+                          description: |-
+                            `true` if the rule gives the points every time a purchase option of the referred client auto-renews,
+                            `false` if only at the first purchase.
+                        is_public:
+                          type: boolean
+                          description: |-
+                            `true` if clients see the rule and may report that they have done its action, `false` if only the staff
+                            gives its points. It matters for the rules of the type [RsRewardScoreSid::CUSTOM](#/components/schemas/RsRewardScoreSid) alone.
+                        k_class:
+                          type:
+                            - string
+                            - 'null'
+                          description: |-
+                            The class or the event of a rule of the type [RsRewardScoreSid::VISIT_CLASS](#/components/schemas/RsRewardScoreSid) or
+                            [RsRewardScoreSid::VISIT_ENROLLMENT](#/components/schemas/RsRewardScoreSid). `null` if the rule is of another type, or if any class or
+                            event earns the points.
+                        k_promotion:
+                          type:
+                            - string
+                            - 'null'
+                          description: |-
+                            The purchase option of a rule of the type [RsRewardScoreSid::PURCHASE_PROMOTION](#/components/schemas/RsRewardScoreSid). `null` if the rule
+                            is of another type, or if any purchase option earns the points.
+                        k_reward_action:
+                          type: string
+                          description: 'The key of the rule.'
+                        k_reward_action_category:
+                          type:
+                            - string
+                            - 'null'
+                          description: |-
+                            The category of the business that holds the rule. `null` if the rule is in the default category of its
+                            type.
+                        k_service:
+                          type:
+                            - string
+                            - 'null'
+                          description: |-
+                            The appointment type of a rule of the type [RsRewardScoreSid::VISIT_APPOINTMENT](#/components/schemas/RsRewardScoreSid). `null` if the
+                            rule is of another type, or if any appointment earns the points.
+                        k_shop_product:
+                          type:
+                            - string
+                            - 'null'
+                          description: |-
+                            The product of a rule of the type [RsRewardScoreSid::PURCHASE_PRODUCT](#/components/schemas/RsRewardScoreSid). `null` if the rule is of
+                            another type, or if any product earns the points.
+                        s_title:
+                          type:
+                            - string
+                            - 'null'
+                          description: |-
+                            The title of the rule, as the staff typed it. `null` if the rule has no title of its own: the rules of the
+                            default types are named by their type.
+                      required:
+                        - a_promotion
+                        - i_cap
+                        - i_count
+                        - i_score
+                        - id_cap
+                        - id_duration
+                        - id_reward_score
+                        - is_account_credit
+                        - is_auto_renewal
+                        - is_public
+                        - k_class
+                        - k_promotion
+                        - k_reward_action
+                        - k_reward_action_category
+                        - k_service
+                        - k_shop_product
+                        - s_title
+                required:
+                  - a_reward_action
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Retrieves the reward rules of the business with their settings.'
+      description: |-
+        Lists the rules that the staff page of the rewards shows: a removed rule, a rule of a type that is hidden or
+        whose service is turned off in the business, and a rule of a type without a default category that lies in no
+        category of the business are left out. Rules with `0` points are listed. The list does not depend on whether the
+        reward program of the business is turned on. Requires the privilege to manage the reward points.
+      tags:
+        - Rewards
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+          description: |-
+            Key of the business whose reward rules are listed.
+
+            `null` if the client did not send it; such a request is refused as one with a business that does not exist.
+      x-instance-get-key: k_business
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
   /Wl/Reward/Board/BoardList/List.json:
     get:
       operationId: Wl.Reward.Board.BoardList.List.get
@@ -134095,7 +134870,9 @@ paths:
         '500':
           $ref: '#/components/responses/500'
       summary: 'Removes groups.'
-      description: 'Deletes specified groups and associated search templates.'
+      description: |-
+        Deletes specified groups and associated search templates, deletes the related groups on Brivo and writes the
+        removal of each group into the group log. Requires the privilege to manage client groups.
       tags:
         - Members
       parameters:
@@ -134236,6 +135013,7 @@ paths:
       description: |-
         Saves the display order of member groups for the business using the positions supplied in
         `$a_member_group_order`, verifying that all specified group keys belong to the business before writing.
+        Requires the privilege to manage client groups.
       tags:
         - Members
       parameters:
@@ -143194,6 +143972,567 @@ paths:
           schema:
             type: string
           description: 'Business key to check Achieve app subscription plan.'
+      x-instance-get-key: k_business
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Business/Config/Edit/StoreSetting/StoreSetting.json:
+    get:
+      operationId: Wl.Business.Config.Edit.StoreSetting.StoreSetting.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_card_system:
+                    type:
+                      - array
+                      - 'null'
+                    description: |-
+                      The card types that the business accepts. Each is one of [ACardSystemSid](#/components/schemas/ACardSystemSid) constants.
+
+                      In a POST request: the new list, which replaces the saved one. It may not be empty, and each card type must be
+                      one that a business may accept. `null` if it is not sent: the list is kept.
+
+                      In the result: the saved list.
+                    items:
+                      $ref: '#/components/schemas/ACardSystemSid'
+                  a_pay_method:
+                    type:
+                      - array
+                      - 'null'
+                    description: |-
+                      The standard payment methods that the business accepts. Each is one of [RsPayMethodSid](#/components/schemas/RsPayMethodSid) constants. The
+                      custom payment methods of the business are not in this list.
+
+                      In a POST request: the new list, which replaces the saved one. A list with the payment from the account balance
+                      ([RsPayMethodSid::ACCOUNT](#/components/schemas/RsPayMethodSid)) alone is refused. An empty list returns the business to the default payment
+                      methods. `null` if it is not sent: the list is kept.
+
+                      In the result: the saved list, or the default payment methods if the business has not chosen any.
+                    items:
+                      $ref: '#/components/schemas/RsPayMethodSid'
+                  a_tip_percent:
+                    type:
+                      - array
+                      - 'null'
+                    description: |-
+                      The preset tip percentages that are offered at checkout, for example `15.00`.
+
+                      In a POST request: the new list, which replaces the saved one while preset tips are on
+                      ([StoreSettingApi::$is_tip_predefine](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json)). Each percentage is a number above `0` and at most `1000000.00`,
+                      with at most 2 decimal places; a percentage repeated in the list is saved once. While preset tips are off, the
+                      list is cleared and the sent one is ignored. `null` if it is not sent: the list is kept.
+
+                      In the result: the saved list.
+                    items:
+                      type: string
+                  id_commission_type:
+                    $ref: '#/components/schemas/RsCommissionTypeSid'
+                    description: |-
+                      The type of the surcharge of credit card payments: a fixed amount or a percent of the payment. One of
+                      [RsCommissionTypeSid](#/components/schemas/RsCommissionTypeSid) constants.
+
+                      In a POST request: the new type. It must be sent together with [StoreSettingApi::$m_surcharge](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json). `null` if
+                      it is not sent: the type is kept.
+
+                      In the result: the saved type.
+                  id_commission_type_ach:
+                    $ref: '#/components/schemas/RsCommissionTypeSid'
+                    description: |-
+                      The type of the surcharge of ACH payments: a fixed amount or a percent of the payment. One of
+                      [RsCommissionTypeSid](#/components/schemas/RsCommissionTypeSid) constants.
+
+                      In a POST request: the new type. It must be sent together with [StoreSettingApi::$m_surcharge_ach](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json). `null`
+                      if it is not sent: the type is kept.
+
+                      In the result: the saved type.
+                  is_apply_surcharge:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether a surcharge is added to credit card payments.
+
+                      In a POST request: the new value. `null` if it is not sent: the value is kept.
+
+                      In the result: the saved value.
+                  is_apply_surcharge_ach:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether a surcharge is added to ACH payments.
+
+                      In a POST request: the new value. `null` if it is not sent: the value is kept.
+
+                      In the result: the saved value.
+                  is_tip:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the business accepts tips at checkout.
+
+                      In a POST request: the new value. While tips are off, [StoreSettingApi::$is_tip_no](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json),
+                      [StoreSettingApi::$is_tip_predefine](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json) and [StoreSettingApi::$is_tip_sign](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json) are saved as `false`.
+                      `null` if it is not sent: the value is kept.
+
+                      In the result: the saved value.
+                  is_tip_no:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the "No tip" option is offered at checkout.
+
+                      In a POST request: the new value. It is saved as `false` while tips are off ([StoreSettingApi::$is_tip](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json)).
+                      `null` if it is not sent: the value is kept.
+
+                      In the result: the saved value.
+                  is_tip_predefine:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the preset tip percentages ([StoreSettingApi::$a_tip_percent](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json)) are offered at checkout.
+
+                      In a POST request: the new value. When it is `false`, the list of the preset tip percentages is cleared. It is
+                      saved as `false` while tips are off ([StoreSettingApi::$is_tip](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json)). `null` if it is not sent: the value is
+                      kept.
+
+                      In the result: the saved value.
+                  is_tip_sign:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the client must sign after selecting a tip.
+
+                      In a POST request: the new value. It is saved as `false` while tips are off ([StoreSettingApi::$is_tip](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json)).
+                      `null` if it is not sent: the value is kept.
+
+                      In the result: the saved value.
+                  m_surcharge:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      The surcharge of credit card payments: the amount for the type [RsCommissionTypeSid::FLAT](#/components/schemas/RsCommissionTypeSid), or the
+                      percent for the type [RsCommissionTypeSid::PERCENT](#/components/schemas/RsCommissionTypeSid), for example `2.50`.
+
+                      In a POST request: the new amount or percent, a number of `0` or more with at most 2 decimal places; a percent
+                      may not be over `100.00`. Sent without [StoreSettingApi::$id_commission_type](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json), it is taken by the saved
+                      type. `null` if it is not sent: the value is kept.
+
+                      In the result: the saved value.
+                  m_surcharge_ach:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      The surcharge of ACH payments: the amount for the type [RsCommissionTypeSid::FLAT](#/components/schemas/RsCommissionTypeSid), or the percent for
+                      the type [RsCommissionTypeSid::PERCENT](#/components/schemas/RsCommissionTypeSid), for example `2.50`.
+
+                      In a POST request: the new amount or percent, a number of `0` or more with at most 2 decimal places; a percent
+                      may not be over `100.00`. Sent without [StoreSettingApi::$id_commission_type_ach](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json), it is taken by the
+                      saved type. `null` if it is not sent: the value is kept.
+
+                      In the result: the saved value.
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Returns the payment settings of the store of a business.'
+      description: |-
+        Returns the accepted standard payment methods, the accepted card types, the settings of the tips with the preset
+        tip percentages, and the surcharges of credit card and ACH payments. A business that has not chosen its payment
+        methods gets the default ones.
+      tags:
+        - Business
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business.'
+      x-instance-get-key: k_business
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+    post:
+      operationId: Wl.Business.Config.Edit.StoreSetting.StoreSetting.post
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_card_system:
+                    type:
+                      - array
+                      - 'null'
+                    description: |-
+                      The card types that the business accepts. Each is one of [ACardSystemSid](#/components/schemas/ACardSystemSid) constants.
+
+                      In a POST request: the new list, which replaces the saved one. It may not be empty, and each card type must be
+                      one that a business may accept. `null` if it is not sent: the list is kept.
+
+                      In the result: the saved list.
+                    items:
+                      $ref: '#/components/schemas/ACardSystemSid'
+                  a_pay_method:
+                    type:
+                      - array
+                      - 'null'
+                    description: |-
+                      The standard payment methods that the business accepts. Each is one of [RsPayMethodSid](#/components/schemas/RsPayMethodSid) constants. The
+                      custom payment methods of the business are not in this list.
+
+                      In a POST request: the new list, which replaces the saved one. A list with the payment from the account balance
+                      ([RsPayMethodSid::ACCOUNT](#/components/schemas/RsPayMethodSid)) alone is refused. An empty list returns the business to the default payment
+                      methods. `null` if it is not sent: the list is kept.
+
+                      In the result: the saved list, or the default payment methods if the business has not chosen any.
+                    items:
+                      $ref: '#/components/schemas/RsPayMethodSid'
+                  a_tip_percent:
+                    type:
+                      - array
+                      - 'null'
+                    description: |-
+                      The preset tip percentages that are offered at checkout, for example `15.00`.
+
+                      In a POST request: the new list, which replaces the saved one while preset tips are on
+                      ([StoreSettingApi::$is_tip_predefine](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json)). Each percentage is a number above `0` and at most `1000000.00`,
+                      with at most 2 decimal places; a percentage repeated in the list is saved once. While preset tips are off, the
+                      list is cleared and the sent one is ignored. `null` if it is not sent: the list is kept.
+
+                      In the result: the saved list.
+                    items:
+                      type: string
+                  id_commission_type:
+                    $ref: '#/components/schemas/RsCommissionTypeSid'
+                    description: |-
+                      The type of the surcharge of credit card payments: a fixed amount or a percent of the payment. One of
+                      [RsCommissionTypeSid](#/components/schemas/RsCommissionTypeSid) constants.
+
+                      In a POST request: the new type. It must be sent together with [StoreSettingApi::$m_surcharge](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json). `null` if
+                      it is not sent: the type is kept.
+
+                      In the result: the saved type.
+                  id_commission_type_ach:
+                    $ref: '#/components/schemas/RsCommissionTypeSid'
+                    description: |-
+                      The type of the surcharge of ACH payments: a fixed amount or a percent of the payment. One of
+                      [RsCommissionTypeSid](#/components/schemas/RsCommissionTypeSid) constants.
+
+                      In a POST request: the new type. It must be sent together with [StoreSettingApi::$m_surcharge_ach](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json). `null`
+                      if it is not sent: the type is kept.
+
+                      In the result: the saved type.
+                  is_apply_surcharge:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether a surcharge is added to credit card payments.
+
+                      In a POST request: the new value. `null` if it is not sent: the value is kept.
+
+                      In the result: the saved value.
+                  is_apply_surcharge_ach:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether a surcharge is added to ACH payments.
+
+                      In a POST request: the new value. `null` if it is not sent: the value is kept.
+
+                      In the result: the saved value.
+                  is_tip:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the business accepts tips at checkout.
+
+                      In a POST request: the new value. While tips are off, [StoreSettingApi::$is_tip_no](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json),
+                      [StoreSettingApi::$is_tip_predefine](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json) and [StoreSettingApi::$is_tip_sign](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json) are saved as `false`.
+                      `null` if it is not sent: the value is kept.
+
+                      In the result: the saved value.
+                  is_tip_no:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the "No tip" option is offered at checkout.
+
+                      In a POST request: the new value. It is saved as `false` while tips are off ([StoreSettingApi::$is_tip](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json)).
+                      `null` if it is not sent: the value is kept.
+
+                      In the result: the saved value.
+                  is_tip_predefine:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the preset tip percentages ([StoreSettingApi::$a_tip_percent](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json)) are offered at checkout.
+
+                      In a POST request: the new value. When it is `false`, the list of the preset tip percentages is cleared. It is
+                      saved as `false` while tips are off ([StoreSettingApi::$is_tip](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json)). `null` if it is not sent: the value is
+                      kept.
+
+                      In the result: the saved value.
+                  is_tip_sign:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the client must sign after selecting a tip.
+
+                      In a POST request: the new value. It is saved as `false` while tips are off ([StoreSettingApi::$is_tip](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json)).
+                      `null` if it is not sent: the value is kept.
+
+                      In the result: the saved value.
+                  m_surcharge:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      The surcharge of credit card payments: the amount for the type [RsCommissionTypeSid::FLAT](#/components/schemas/RsCommissionTypeSid), or the
+                      percent for the type [RsCommissionTypeSid::PERCENT](#/components/schemas/RsCommissionTypeSid), for example `2.50`.
+
+                      In a POST request: the new amount or percent, a number of `0` or more with at most 2 decimal places; a percent
+                      may not be over `100.00`. Sent without [StoreSettingApi::$id_commission_type](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json), it is taken by the saved
+                      type. `null` if it is not sent: the value is kept.
+
+                      In the result: the saved value.
+                  m_surcharge_ach:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      The surcharge of ACH payments: the amount for the type [RsCommissionTypeSid::FLAT](#/components/schemas/RsCommissionTypeSid), or the percent for
+                      the type [RsCommissionTypeSid::PERCENT](#/components/schemas/RsCommissionTypeSid), for example `2.50`.
+
+                      In a POST request: the new amount or percent, a number of `0` or more with at most 2 decimal places; a percent
+                      may not be over `100.00`. Sent without [StoreSettingApi::$id_commission_type_ach](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json), it is taken by the
+                      saved type. `null` if it is not sent: the value is kept.
+
+                      In the result: the saved value.
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Saves the payment settings of the store of a business.'
+      description: |-
+        Saves only the fields that are sent: a field that is not sent keeps its value. Nothing is saved if any of the
+        sent fields is invalid. A sent list replaces the saved one. The change is written to the log of the store
+        settings. Returns the saved settings, as the GET request does.
+      tags:
+        - Business
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business.'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                a_card_system:
+                  type:
+                    - array
+                    - 'null'
+                  description: |-
+                    The card types that the business accepts. Each is one of [ACardSystemSid](#/components/schemas/ACardSystemSid) constants.
+
+                    In a POST request: the new list, which replaces the saved one. It may not be empty, and each card type must be
+                    one that a business may accept. `null` if it is not sent: the list is kept.
+
+                    In the result: the saved list.
+                  items:
+                    $ref: '#/components/schemas/ACardSystemSid'
+                a_pay_method:
+                  type:
+                    - array
+                    - 'null'
+                  description: |-
+                    The standard payment methods that the business accepts. Each is one of [RsPayMethodSid](#/components/schemas/RsPayMethodSid) constants. The
+                    custom payment methods of the business are not in this list.
+
+                    In a POST request: the new list, which replaces the saved one. A list with the payment from the account balance
+                    ([RsPayMethodSid::ACCOUNT](#/components/schemas/RsPayMethodSid)) alone is refused. An empty list returns the business to the default payment
+                    methods. `null` if it is not sent: the list is kept.
+
+                    In the result: the saved list, or the default payment methods if the business has not chosen any.
+                  items:
+                    $ref: '#/components/schemas/RsPayMethodSid'
+                a_tip_percent:
+                  type:
+                    - array
+                    - 'null'
+                  description: |-
+                    The preset tip percentages that are offered at checkout, for example `15.00`.
+
+                    In a POST request: the new list, which replaces the saved one while preset tips are on
+                    ([StoreSettingApi::$is_tip_predefine](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json)). Each percentage is a number above `0` and at most `1000000.00`,
+                    with at most 2 decimal places; a percentage repeated in the list is saved once. While preset tips are off, the
+                    list is cleared and the sent one is ignored. `null` if it is not sent: the list is kept.
+
+                    In the result: the saved list.
+                  items:
+                    type: string
+                id_commission_type:
+                  $ref: '#/components/schemas/RsCommissionTypeSid'
+                  description: |-
+                    The type of the surcharge of credit card payments: a fixed amount or a percent of the payment. One of
+                    [RsCommissionTypeSid](#/components/schemas/RsCommissionTypeSid) constants.
+
+                    In a POST request: the new type. It must be sent together with [StoreSettingApi::$m_surcharge](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json). `null` if
+                    it is not sent: the type is kept.
+
+                    In the result: the saved type.
+                id_commission_type_ach:
+                  $ref: '#/components/schemas/RsCommissionTypeSid'
+                  description: |-
+                    The type of the surcharge of ACH payments: a fixed amount or a percent of the payment. One of
+                    [RsCommissionTypeSid](#/components/schemas/RsCommissionTypeSid) constants.
+
+                    In a POST request: the new type. It must be sent together with [StoreSettingApi::$m_surcharge_ach](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json). `null`
+                    if it is not sent: the type is kept.
+
+                    In the result: the saved type.
+                is_apply_surcharge:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether a surcharge is added to credit card payments.
+
+                    In a POST request: the new value. `null` if it is not sent: the value is kept.
+
+                    In the result: the saved value.
+                is_apply_surcharge_ach:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether a surcharge is added to ACH payments.
+
+                    In a POST request: the new value. `null` if it is not sent: the value is kept.
+
+                    In the result: the saved value.
+                is_tip:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the business accepts tips at checkout.
+
+                    In a POST request: the new value. While tips are off, [StoreSettingApi::$is_tip_no](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json),
+                    [StoreSettingApi::$is_tip_predefine](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json) and [StoreSettingApi::$is_tip_sign](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json) are saved as `false`.
+                    `null` if it is not sent: the value is kept.
+
+                    In the result: the saved value.
+                is_tip_no:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the "No tip" option is offered at checkout.
+
+                    In a POST request: the new value. It is saved as `false` while tips are off ([StoreSettingApi::$is_tip](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json)).
+                    `null` if it is not sent: the value is kept.
+
+                    In the result: the saved value.
+                is_tip_predefine:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the preset tip percentages ([StoreSettingApi::$a_tip_percent](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json)) are offered at checkout.
+
+                    In a POST request: the new value. When it is `false`, the list of the preset tip percentages is cleared. It is
+                    saved as `false` while tips are off ([StoreSettingApi::$is_tip](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json)). `null` if it is not sent: the value is
+                    kept.
+
+                    In the result: the saved value.
+                is_tip_sign:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the client must sign after selecting a tip.
+
+                    In a POST request: the new value. It is saved as `false` while tips are off ([StoreSettingApi::$is_tip](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json)).
+                    `null` if it is not sent: the value is kept.
+
+                    In the result: the saved value.
+                m_surcharge:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    The surcharge of credit card payments: the amount for the type [RsCommissionTypeSid::FLAT](#/components/schemas/RsCommissionTypeSid), or the
+                    percent for the type [RsCommissionTypeSid::PERCENT](#/components/schemas/RsCommissionTypeSid), for example `2.50`.
+
+                    In a POST request: the new amount or percent, a number of `0` or more with at most 2 decimal places; a percent
+                    may not be over `100.00`. Sent without [StoreSettingApi::$id_commission_type](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json), it is taken by the saved
+                    type. `null` if it is not sent: the value is kept.
+
+                    In the result: the saved value.
+                m_surcharge_ach:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    The surcharge of ACH payments: the amount for the type [RsCommissionTypeSid::FLAT](#/components/schemas/RsCommissionTypeSid), or the percent for
+                    the type [RsCommissionTypeSid::PERCENT](#/components/schemas/RsCommissionTypeSid), for example `2.50`.
+
+                    In a POST request: the new amount or percent, a number of `0` or more with at most 2 decimal places; a percent
+                    may not be over `100.00`. Sent without [StoreSettingApi::$id_commission_type_ach](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json), it is taken by the
+                    saved type. `null` if it is not sent: the value is kept.
+
+                    In the result: the saved value.
       x-instance-get-key: k_business
       x-rate-limit:
         -
