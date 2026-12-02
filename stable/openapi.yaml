@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261202083442
+  version: 1.1.20261202100811
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -100268,6 +100268,21 @@ paths:
                         id_purchase_item:
                           $ref: '#/components/schemas/RsPurchaseItemSid'
                           description: 'Type of the purchase item. One of the [RsPurchaseItemSid](#/components/schemas/RsPurchaseItemSid) constants.'
+                        is_pay_now:
+                          type: boolean
+                          description: |-
+                            `true` or not sent if the staff member books and then pays for the booking in the store right after it.
+                            Then a staff member without the privilege to book clients unpaid for a recurring booking gets the
+                            sessions of a series of less than 25 sessions that stay unpaid as requests, which are removed after an
+                            hour unless they are paid.
+                            `false` for a plain booking: then a staff member without the privilege to book clients unpaid for a
+                            recurring booking is refused, in the Elevate staff app, a recurring series that would leave any session
+                            that is not free unpaid: with the `recurring-promotion-nx` error for a series of less than 25 sessions,
+                            and with the `recurring-visit-count` error for a series of 25 sessions or more, even when the Purchase
+                            Option would cover it in full, unless every session is free.
+                            For a series of 25 sessions or more only the first session, which is booked at once, can become such
+                            a request. 
+                            Default value is `true`.
                         is_unpaid_force:
                           type: boolean
                           description: 'If `true`, the appointment is booked as unpaid. Otherwise, this will be `false` to select an available Purchase Option.'
@@ -100294,6 +100309,8 @@ paths:
                           description: |-
                             The user's Purchase Option.
                             Specify this if you want to use a specific Purchase Option to pay for the booking.
+                            For a recurring booking, the Purchase Option must cover the first session; it pays the sessions it
+                            covers, and the other sessions are booked unpaid.
                         k_resource:
                           type: string
                           description: 'The asset booking. Specify this for separate asset bookings only.'
