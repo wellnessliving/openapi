@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261127062304
+  version: 1.1.20261202061156
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -125965,10 +125965,11 @@ components:
         - 67 (`ACCOUNT_NUMBER_INVALID`): Account number invalid.
         - 62 (`ACCOUNT_NUMBER_LONG`): Account number is too long.
         - 66 (`ACCOUNT_NUMBER_SHORT`): Account number is too short.
+        - 182 (`ACCOUNT_OWNER_DOES_NOT_MATCH`): Account owner name does not equal billing name.
         - 69 (`ACCOUNT_OWNER_EMPTY`): Account owner is empty.
         - 70 (`ACCOUNT_OWNER_LONG`): Account name is too long.
-        - 182 (`ACCOUNT_OWNER_DOES_NOT_MATCH`): Account owner name does not equal billing name.
         - 65 (`ACCOUNT_TYPE_EMPTY`): Account type is empty.
+        - 185 (`ACH_ACCOUNT_TYPE`): ACH check type or account type is invalid.
         - 198 (`ACH_E02`): ACH: Account Closed.
         - 199 (`ACH_E03`): ACH: No Account / Unable to Locate Account.
         - 200 (`ACH_E04`): ACH: Invalid Account Number.
@@ -126137,17 +126138,16 @@ components:
         - 253 (`ACH_R83`): ACH: Foreign Receiving DFI Unable to Settle.
         - 254 (`ACH_R84`): ACH: Entry Not Processed by Gateway.
         - 255 (`ACH_R85`): ACH: Incorrectly Coded Outbound International Payment.
-        - 185 (`ACH_ACCOUNT_TYPE`): ACH check type or account type is invalid.
         - 105 (`ACH_SUPPORT`): ACH payment method is not supported by processor.
         - 123 (`ACH_UNCOLLECTED`): ACH error: uncollected.
         - 39 (`ADDRESS_INVALID`): Invalid payment address chosen.
         - 40 (`ADDRESS_NX`): Chosen payment address does not exist.
         - 176 (`AGREEMENT_DISAGREE`): Disagreement with the Payment Agreement.
+        - 179 (`AMOUNT_CHANGE`): Amount was unexpectedly changed during the purchase process.
+          This means that `rs_pay_transaction` amount and pay processor transaction amount differs.
         - 35 (`AMOUNT_CONSOLIDATE`): Sum of amounts for all individual payment sources does not equal the total expected amount.
         - 191 (`AMOUNT_CONSOLIDATE_PACKAGE`): Total package price can't be divided equally between package items without loosing cents.
           The calculated amount of one of item in the package has more than two digits after the decimal point in result.
-        - 179 (`AMOUNT_CHANGE`): Amount was unexpectedly changed during the purchase process.
-          This means that `rs_pay_transaction` amount and pay processor transaction amount differs.
         - 34 (`AMOUNT_INVALID`): Amount is invalid.
         - 75 (`AMOUNT_TOTAL`): Total price of cart greater than `1000000000.00`.
         - 32 (`AMOUNT_ZERO`): Amount equals zero.
@@ -126158,8 +126158,10 @@ components:
         - 78 (`BSB_INVALID`): Bank state branch is invalid.
         - 173 (`BUSINESS_CHURN`): This business is a lost customer.
         - 17 (`CALL`): Client must call issuer for further information.
+        - 177 (`CANCELED`): Element which should be paid with this payment has been canceled and payment should be blocked.
         - 5 (`CARD_DECLINE`): Card data is valid, but you can not pay with it (e.g. hold placed on card).
         - 42 (`CARD_INVALID`): Invalid payment card chosen.
+        - 184 (`CARD_ISSUER_INVALID`): No such card issuer.
         - 73 (`CARD_LIMIT`): Card over limit.
         - 46 (`CARD_NAME_EMPTY`): Payment card nickname is empty.
         - 47 (`CARD_NAME_LONG`): Payment card nickname is too long.
@@ -126168,9 +126170,7 @@ components:
         - 72 (`CARD_NSF`): Insufficient funds available.
         - 43 (`CARD_NX`): Chosen payment card does not exist.
         - 44 (`CARD_SELECT`): User has chosen payment card but he had no such rights.
-        - 184 (`CARD_ISSUER_INVALID`): No such card issuer.
         - 190 (`CARD_UNSUPPORTED`): Card unsupported.
-        - 177 (`CANCELED`): Element which should be paid with this payment has been canceled and payment should be blocked.
         - 99 (`COMMENT_LONG`): Comment for payment method too long.
 
           The maximum length of comment string is `1024` characters.
@@ -126325,10 +126325,25 @@ components:
         - 12 (`REQUEST`): Error during request to service. In case we have not even got response.
         - 172 (`REQUEST_THROTTLE`): Too many requests.
         - 3 (`RETRY`): Temporary service error. Repeat request.
+        - 169 (`SAVE_FAIL_CHARGED`): The sale was approved, but the payment source could not be saved, and the reversal of the sale was not
+          confirmed.
+
+          The money of the payer may still be held by the payment processor: neither a void nor a refund was confirmed. The
+          payer must not try again, and the staff of the business must check the sale in the account of the payment
+          processor.
+
+          The IDs 169-171 belonged to codes of Stripe for one day in trunk (8-9 June 2021, r152926-r153056) and are taken
+          again: an ID above 255 can not be kept (see the docblock of the interface).
+        - 170 (`SAVE_FAIL_REFUNDED`): The sale was approved, but the payment source could not be saved, so the sale was refunded.
+
+          Also given for a bank account payment whose sale was voided: when such a void takes effect is not known, so the
+          payer is told about a reversal that may take a few business days, never that nothing was charged.
+        - 171 (`SAVE_FAIL_VOIDED`): The sale of a card was approved, but the card could not be saved, so the sale was voided: nothing was charged.
         - 103 (`SECURITY_LARGE`): Payment is blocked due security reasons (because payment amount is too large).
         - 188 (`SKIP_IN_TESTS`): Only for test, when there is an error in the test that we cannot influence, for example: “server is not available”.
         - 31 (`STRIPE_EMPTY`): Stripe data is empty.
         - 16 (`STRIPE_INVALID`): Invalid data on magnetic stripe. Maybe some part does not exist.
+        - 195 (`TENDER_TYPE_INVALID`): Incorrect payment card type specified.
         - 161 (`TOKEN_ACCOUNT`): This recurrent payment token belongs to a different account of this merchant.
 
           Two cases may cause this problem:
@@ -126377,7 +126392,6 @@ components:
         - 102 (`VOID_RESTRICT`): Void operation is restricted by rules of the system.
         - 101 (`VOID_SUPPORT`): Void operation is not supported by the merchant processor.
         - 104 (`WAIT_TIMEOUT`): Timeout waiting for settlement.
-        - 195 (`TENDER_TYPE_INVALID`): Incorrect payment card type specified.
       enum:
         - 58
         - 57
@@ -126391,10 +126405,11 @@ components:
         - 67
         - 62
         - 66
+        - 182
         - 69
         - 70
-        - 182
         - 65
+        - 185
         - 198
         - 199
         - 200
@@ -126488,15 +126503,14 @@ components:
         - 253
         - 254
         - 255
-        - 185
         - 105
         - 123
         - 39
         - 40
         - 176
+        - 179
         - 35
         - 191
-        - 179
         - 34
         - 75
         - 32
@@ -126507,8 +126521,10 @@ components:
         - 78
         - 173
         - 17
+        - 177
         - 5
         - 42
+        - 184
         - 73
         - 46
         - 47
@@ -126516,9 +126532,7 @@ components:
         - 72
         - 43
         - 44
-        - 184
         - 190
-        - 177
         - 99
         - 8
         - 164
@@ -126608,10 +126622,14 @@ components:
         - 12
         - 172
         - 3
+        - 169
+        - 170
+        - 171
         - 103
         - 188
         - 31
         - 16
+        - 195
         - 161
         - 162
         - 13
@@ -126625,7 +126643,6 @@ components:
         - 102
         - 101
         - 104
-        - 195
       x-enum-varnames:
         - ABAN_EMPTY
         - ABAN_INVALID
@@ -126639,10 +126656,11 @@ components:
         - ACCOUNT_NUMBER_INVALID
         - ACCOUNT_NUMBER_LONG
         - ACCOUNT_NUMBER_SHORT
+        - ACCOUNT_OWNER_DOES_NOT_MATCH
         - ACCOUNT_OWNER_EMPTY
         - ACCOUNT_OWNER_LONG
-        - ACCOUNT_OWNER_DOES_NOT_MATCH
         - ACCOUNT_TYPE_EMPTY
+        - ACH_ACCOUNT_TYPE
         - ACH_E02
         - ACH_E03
         - ACH_E04
@@ -126736,15 +126754,14 @@ components:
         - ACH_R83
         - ACH_R84
         - ACH_R85
-        - ACH_ACCOUNT_TYPE
         - ACH_SUPPORT
         - ACH_UNCOLLECTED
         - ADDRESS_INVALID
         - ADDRESS_NX
         - AGREEMENT_DISAGREE
+        - AMOUNT_CHANGE
         - AMOUNT_CONSOLIDATE
         - AMOUNT_CONSOLIDATE_PACKAGE
-        - AMOUNT_CHANGE
         - AMOUNT_INVALID
         - AMOUNT_TOTAL
         - AMOUNT_ZERO
@@ -126755,8 +126772,10 @@ components:
         - BSB_INVALID
         - BUSINESS_CHURN
         - CALL
+        - CANCELED
         - CARD_DECLINE
         - CARD_INVALID
+        - CARD_ISSUER_INVALID
         - CARD_LIMIT
         - CARD_NAME_EMPTY
         - CARD_NAME_LONG
@@ -126764,9 +126783,7 @@ components:
         - CARD_NSF
         - CARD_NX
         - CARD_SELECT
-        - CARD_ISSUER_INVALID
         - CARD_UNSUPPORTED
-        - CANCELED
         - COMMENT_LONG
         - CONNECT
         - COUNTRY_UNSUPPORTED
@@ -126856,10 +126873,14 @@ components:
         - REQUEST
         - REQUEST_THROTTLE
         - RETRY
+        - SAVE_FAIL_CHARGED
+        - SAVE_FAIL_REFUNDED
+        - SAVE_FAIL_VOIDED
         - SECURITY_LARGE
         - SKIP_IN_TESTS
         - STRIPE_EMPTY
         - STRIPE_INVALID
+        - TENDER_TYPE_INVALID
         - TOKEN_ACCOUNT
         - TOKEN_PROCESSOR
         - TRANSACTION_NX
@@ -126873,7 +126894,6 @@ components:
         - VOID_RESTRICT
         - VOID_SUPPORT
         - WAIT_TIMEOUT
-        - TENDER_TYPE_INVALID
       x-enum-descriptions:
         - 'Invalid ABA number chosen.'
         - 'Invalid ABA number chosen.'
@@ -126890,10 +126910,11 @@ components:
         - 'Account number invalid.'
         - 'Account number is too long.'
         - 'Account number is too short.'
+        - 'Account owner name does not equal billing name.'
         - 'Account owner is empty.'
         - 'Account name is too long.'
-        - 'Account owner name does not equal billing name.'
         - 'Account type is empty.'
+        - 'ACH check type or account type is invalid.'
         - 'ACH: Account Closed.'
         - 'ACH: No Account / Unable to Locate Account.'
         - 'ACH: Invalid Account Number.'
@@ -127096,19 +127117,18 @@ components:
         - 'ACH: Foreign Receiving DFI Unable to Settle.'
         - 'ACH: Entry Not Processed by Gateway.'
         - 'ACH: Incorrectly Coded Outbound International Payment.'
-        - 'ACH check type or account type is invalid.'
         - 'ACH payment method is not supported by processor.'
         - 'ACH error: uncollected.'
         - 'Invalid payment address chosen.'
         - 'Chosen payment address does not exist.'
         - 'Disagreement with the Payment Agreement.'
+        - |-
+          Amount was unexpectedly changed during the purchase process.
+          This means that `rs_pay_transaction` amount and pay processor transaction amount differs.
         - 'Sum of amounts for all individual payment sources does not equal the total expected amount.'
         - |-
           Total package price can't be divided equally between package items without loosing cents.
           The calculated amount of one of item in the package has more than two digits after the decimal point in result.
-        - |-
-          Amount was unexpectedly changed during the purchase process.
-          This means that `rs_pay_transaction` amount and pay processor transaction amount differs.
         - 'Amount is invalid.'
         - 'Total price of cart greater than {@link \RsPayAmount::TOTAL_MAX}.'
         - 'Amount equals zero.'
@@ -127119,8 +127139,10 @@ components:
         - 'Bank state branch is invalid.'
         - 'This business is a lost customer.'
         - 'Client must call issuer for further information.'
+        - 'Element which should be paid with this payment has been canceled and payment should be blocked.'
         - 'Card data is valid, but you can not pay with it (e.g. hold placed on card).'
         - 'Invalid payment card chosen.'
+        - 'No such card issuer.'
         - 'Card over limit.'
         - 'Payment card nickname is empty.'
         - 'Payment card nickname is too long.'
@@ -127130,9 +127152,7 @@ components:
         - 'Insufficient funds available.'
         - 'Chosen payment card does not exist.'
         - 'User has chosen payment card but he had no such rights.'
-        - 'No such card issuer.'
         - 'Card unsupported.'
-        - 'Element which should be paid with this payment has been canceled and payment should be blocked.'
         - |-
           Comment for payment method too long.
 
@@ -127316,10 +127336,27 @@ components:
         - 'Error during request to service. In case we have not even got response.'
         - 'Too many requests.'
         - 'Temporary service error. Repeat request.'
+        - |-
+          The sale was approved, but the payment source could not be saved, and the reversal of the sale was not
+          confirmed.
+
+          The money of the payer may still be held by the payment processor: neither a void nor a refund was confirmed. The
+          payer must not try again, and the staff of the business must check the sale in the account of the payment
+          processor.
+
+          The IDs 169-171 belonged to codes of Stripe for one day in trunk (8-9 June 2021, r152926-r153056) and are taken
+          again: an ID above 255 can not be kept (see the docblock of the interface).
+        - |-
+          The sale was approved, but the payment source could not be saved, so the sale was refunded.
+
+          Also given for a bank account payment whose sale was voided: when such a void takes effect is not known, so the
+          payer is told about a reversal that may take a few business days, never that nothing was charged.
+        - 'The sale of a card was approved, but the card could not be saved, so the sale was voided: nothing was charged.'
         - 'Payment is blocked due security reasons (because payment amount is too large).'
         - 'Only for test, when there is an error in the test that we cannot influence, for example: “server is not available”.'
         - 'Stripe data is empty.'
         - 'Invalid data on magnetic stripe. Maybe some part does not exist.'
+        - 'Incorrect payment card type specified.'
         - |-
           This recurrent payment token belongs to a different account of this merchant.
 
@@ -127372,7 +127409,6 @@ components:
         - 'Void operation is restricted by rules of the system.'
         - 'Void operation is not supported by the merchant processor.'
         - 'Timeout waiting for settlement.'
-        - 'Incorrect payment card type specified.'
     Thoth.PayProcessor.DirectConnect.Ticket.DirectConnectTicketStatusSid:
       type:
         - integer
@@ -139136,7 +139172,7 @@ components:
       description: |-
         List of available features in the system that can be shown in owner's header.
 
-        Last used ID: 37.
+        Last used ID: 39.
 
         Values:
         - 34 (`AI_AGENT`): Ai Agent.
@@ -139171,6 +139207,7 @@ components:
         - 6 (`SCHEDULE`): Business schedule.
         - 15 (`SELF_SIGNUP`): Popup window where new clients can sign up themselves to the classes.
         - 13 (`SKIN_APP`): Page to config custom client's app.
+        - 39 (`STAFF_RECEPTION`): Staff check-in kiosk of gym visits: the staff member stays signed in.
         - 10 (`SUPPORT`): Link to the page of the support page.
         - 8 (`TASK_MANAGEMENT`): Creation of the user.
         - 24 (`TOAST_MESSAGE`): Toast notifications.
@@ -139209,6 +139246,7 @@ components:
         - 6
         - 15
         - 13
+        - 39
         - 10
         - 8
         - 24
@@ -139247,6 +139285,7 @@ components:
         - SCHEDULE
         - SELF_SIGNUP
         - SKIN_APP
+        - STAFF_RECEPTION
         - SUPPORT
         - TASK_MANAGEMENT
         - TOAST_MESSAGE
@@ -139288,6 +139327,7 @@ components:
         - 'Business schedule.'
         - 'Popup window where new clients can sign up themselves to the classes.'
         - "Page to config custom client's app."
+        - 'Staff check-in kiosk of gym visits: the staff member stays signed in.'
         - 'Link to the page of the support page.'
         - 'Creation of the user.'
         - 'Toast notifications.'
