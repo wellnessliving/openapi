@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261203090136
+  version: 1.1.20261203094948
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -106930,6 +106930,43 @@ paths:
               schema:
                 type: object
                 properties:
+                  a_due_visit:
+                    type: array
+                    description: |-
+                      The list of amounts that the client pays at the appointments from the batch, with taxes.
+
+                      An amount is due at the appointment for an appointment whose add-ons are booked unpaid: the drop-in of a service
+                      that requires a card authorization only, booked online with add-ons while the business books such add-ons
+                      unpaid. The client pays the service and its add-ons at the visit, so they are not in
+                      [PaymentMultipleApi::$a_total](/Wl/Appointment/Book/Payment/PaymentMultiple.json). No discount is applied to this amount. An appointment without add-ons
+                      and the balance of a deposit are not included. The service booked as an add-on of another appointment is paid at
+                      booking by the extra cost of the add-on, so only its add-ons are due at the appointment.
+
+                      * Keys are provider indexes from [PaymentMultipleApi::$a_book_data](/Wl/Appointment/Book/Payment/PaymentMultiple.json).
+                      * Values are the amount due at the appointment, or `0.00` if nothing is due at the appointment.
+                    items:
+                      type: string
+                  a_due_visit_tax:
+                    type: array
+                    description: |-
+                      The list of amounts of tax that the client pays at the appointments from the batch.
+
+                      * Keys are provider indexes from [PaymentMultipleApi::$a_book_data](/Wl/Appointment/Book/Payment/PaymentMultiple.json).
+                      * Values are the tax in the amount of [PaymentMultipleApi::$a_due_visit](/Wl/Appointment/Book/Payment/PaymentMultiple.json), or `0.00` if nothing is due at
+                        the appointment.
+                    items:
+                      type: string
+                  a_due_visit_unknown:
+                    type: array
+                    description: |-
+                      The list of flags whether the price of the service is unknown in the amounts due at the appointments.
+
+                      * Keys are provider indexes from [PaymentMultipleApi::$a_book_data](/Wl/Appointment/Book/Payment/PaymentMultiple.json).
+                      * Values are `true` if the price of the service is hidden or varies, so
+                        [PaymentMultipleApi::$a_due_visit](/Wl/Appointment/Book/Payment/PaymentMultiple.json) has only the add-ons, and the client pays the service at the visit
+                        as well. Otherwise, `false`.
+                    items:
+                      type: boolean
                   a_promotion_data:
                     type: object
                     description: 'Information about the selected login promotion.'
@@ -107061,12 +107098,19 @@ paths:
                   a_total:
                     type: array
                     description: |-
-                      The list of amounts to pay for appointments from the batch, with taxes and without surcharges.
+                      The list of amounts to pay at booking for appointments from the batch, with taxes and without surcharges.
 
                       * Keys are provider indexes from [PaymentMultipleApi::$a_book_data](/Wl/Appointment/Book/Payment/PaymentMultiple.json).
                       * Values are the total amount for the corresponding provider, or `0.00` if the provider has nothing to pay.
+                        The amount due at the appointment is in [PaymentMultipleApi::$a_due_visit](/Wl/Appointment/Book/Payment/PaymentMultiple.json).
                     items:
                       type: string
+                  is_due_visit_unknown:
+                    type: boolean
+                    description: |-
+                      `true` if the price of the service is unknown for any appointment from the batch, so
+                      [PaymentMultipleApi::$m_due_visit](/Wl/Appointment/Book/Payment/PaymentMultiple.json) has only the add-ons of that appointment, and the client pays its
+                      service at the visit as well. Otherwise, `false`.
                   k_location:
                     type: string
                     description: 'Location to show available appointment booking schedule.'
@@ -107078,6 +107122,46 @@ paths:
                     type: string
                     description: 'The discount amount.'
                     default: '0.00'
+                  m_due_visit:
+                    type: string
+                    description: |-
+                      The amount that the client pays at the appointments from the batch, with taxes.
+
+                      It is the sum of [PaymentMultipleApi::$a_due_visit](/Wl/Appointment/Book/Payment/PaymentMultiple.json). No discount is applied to this amount.
+                    default: '0.00'
+                  m_due_visit_tax:
+                    type: string
+                    description: |-
+                      The amount of tax that the client pays at the appointments from the batch.
+
+                      It is the sum of [PaymentMultipleApi::$a_due_visit_tax](/Wl/Appointment/Book/Payment/PaymentMultiple.json).
+                    default: '0.00'
+                  m_order_discount:
+                    type: string
+                    description: |-
+                      The discount of the whole order: the discount of the amount paid at booking.
+
+                      No discount is applied to the amount due at the appointment.
+                    default: '0.00'
+                  m_order_subtotal:
+                    type: string
+                    description: |-
+                      The subtotal of the whole order by the prices of the items, before discounts.
+
+                      It is the subtotal of the amount paid at booking plus the subtotal of
+                      [PaymentMultipleApi::$m_due_visit](/Wl/Appointment/Book/Payment/PaymentMultiple.json). In the locales where the tax is included in the price, it includes
+                      the tax.
+                    default: '0.00'
+                  m_order_tax:
+                    type: string
+                    description: 'The tax of the whole order: [PaymentMultipleApi::$m_tax](/Wl/Appointment/Book/Payment/PaymentMultiple.json) plus [PaymentMultipleApi::$m_due_visit_tax](/Wl/Appointment/Book/Payment/PaymentMultiple.json).'
+                    default: '0.00'
+                  m_order_total:
+                    type: string
+                    description: |-
+                      The total of the whole order, with taxes and without surcharges: [PaymentMultipleApi::$m_total](/Wl/Appointment/Book/Payment/PaymentMultiple.json) paid at
+                      booking plus [PaymentMultipleApi::$m_due_visit](/Wl/Appointment/Book/Payment/PaymentMultiple.json) paid at the appointments.
+                    default: '0.00'
                   m_surcharge:
                     type: string
                     description: 'Surcharge amount calculated for credit cards (Virtual Terminal and Card Swiper).'
@@ -107088,20 +107172,33 @@ paths:
                     default: '0.00'
                   m_tax:
                     type: string
-                    description: 'The amount of tax to pay.'
+                    description: 'The amount of tax to pay at booking.'
                     default: '0.00'
                   m_total:
                     type: string
-                    description: 'The price of the service, with taxes and without surcharges.'
+                    description: |-
+                      The amount to pay at booking, with taxes and without surcharges.
+
+                      The amount due at the appointments is in [PaymentMultipleApi::$m_due_visit](/Wl/Appointment/Book/Payment/PaymentMultiple.json).
                     default: '0.00'
                 required:
+                  - a_due_visit
+                  - a_due_visit_tax
+                  - a_due_visit_unknown
                   - a_promotion_data
                   - a_purchase
                   - a_purchase_provider
                   - a_total
+                  - is_due_visit_unknown
                   - k_location
                   - m_coupon
                   - m_discount
+                  - m_due_visit
+                  - m_due_visit_tax
+                  - m_order_discount
+                  - m_order_subtotal
+                  - m_order_tax
+                  - m_order_total
                   - m_surcharge
                   - m_surcharge_ach
                   - m_tax
