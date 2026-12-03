@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261203143946
+  version: 1.1.20261203150311
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -25611,12 +25611,13 @@ paths:
       description: |-
         Returns the status of the contract, the time of the decision, the staff member who skipped the contract, and
         the text of the contract: the copy saved at the sale, not the current terms of the event. The access is the same
-        as for the check-in list: a staff member with access to the business and the attendance privilege for the
-        session; the access to the sales report is not needed. Errors (`UserException`): `access-backend` if the user
-        has no staff session or no access to the business; `class-period-nx` if the session does not exist in the
-        business; `access` if the staff member has no attendance privilege for the session; `ticket-nx` if the session
-        is not a session of a ticketed event; `ticket-hide` if ticketed events are turned off for the business;
-        `order-nx` if the order has no ticket of the session that is not removed.
+        as for the check-in list: a staff member with access to the business, access to the location of the session and
+        the attendance privilege for the session; the access to the sales report is not needed. Errors
+        (`UserException`): `access-backend` if the user has no staff session or no access to the business;
+        `class-period-nx` if the session does not exist in the business; `access-location` if the staff member has no
+        access to the location of the session; `access` if the staff member has no attendance privilege for the
+        session; `ticket-nx` if the session is not a session of a ticketed event; `ticket-hide` if ticketed events are
+        turned off for the business; `order-nx` if the order has no ticket of the session that is not removed.
       tags:
         - Events
         - Tickets
@@ -46600,6 +46601,12 @@ paths:
             Used only to register new clients.
             * If the client is already authorized, the field value will not be used.
             * If the client is not authorized and no value is set, [RegisterSourceSid::SELF](#/components/schemas/Wl.Profile.RegisterSourceSid) will be used.
+
+            [RegisterSourceSid::KIOSK](#/components/schemas/Wl.Profile.RegisterSourceSid) is the Self Registration Kiosk. It is used also when a staff member or an
+            administrator is signed in: the fields, their order and whether they are required follow the sign-up settings
+            for every role, and the Email is always asked. When nobody is signed in and a new main contact is registered
+            (no relative and no existing account is given), the Email and [EditApi::$text_password](/Wl/Profile/Edit/Edit.json) are required.
+            A staff member is asked for no password, and the GET method returns no short form for a staff member.
         -
           name: is_field_all
           in: query
@@ -46778,6 +46785,12 @@ paths:
             Used only to register new clients.
             * If the client is already authorized, the field value will not be used.
             * If the client is not authorized and no value is set, [RegisterSourceSid::SELF](#/components/schemas/Wl.Profile.RegisterSourceSid) will be used.
+
+            [RegisterSourceSid::KIOSK](#/components/schemas/Wl.Profile.RegisterSourceSid) is the Self Registration Kiosk. It is used also when a staff member or an
+            administrator is signed in: the fields, their order and whether they are required follow the sign-up settings
+            for every role, and the Email is always asked. When nobody is signed in and a new main contact is registered
+            (no relative and no existing account is given), the Email and [EditApi::$text_password](/Wl/Profile/Edit/Edit.json) are required.
+            A staff member is asked for no password, and the GET method returns no short form for a staff member.
         -
           name: is_address_inherit
           in: query
@@ -46985,7 +46998,11 @@ paths:
                     Only matters if [EditApi::$is_sms_subscription_presented](/Wl/Profile/Edit/Edit.json) is `true`.
                 text_password:
                   type: string
-                  description: 'The password to be set for a new user.'
+                  description: |-
+                    The password to be set for a new user.
+
+                    Required when [EditApi::$id_register_source](/Wl/Profile/Edit/Edit.json) is [RegisterSourceSid::KIOSK](#/components/schemas/Wl.Profile.RegisterSourceSid), nobody is signed in and
+                    a new main contact is registered: without it the request is refused with the code `password-empty`.
               required:
                 - a_image_upload
                 - a_intents
@@ -47043,6 +47060,12 @@ paths:
             Used only to register new clients.
             * If the client is already authorized, the field value will not be used.
             * If the client is not authorized and no value is set, [RegisterSourceSid::SELF](#/components/schemas/Wl.Profile.RegisterSourceSid) will be used.
+
+            [RegisterSourceSid::KIOSK](#/components/schemas/Wl.Profile.RegisterSourceSid) is the Self Registration Kiosk. It is used also when a staff member or an
+            administrator is signed in: the fields, their order and whether they are required follow the sign-up settings
+            for every role, and the Email is always asked. When nobody is signed in and a new main contact is registered
+            (no relative and no existing account is given), the Email and [EditApi::$text_password](/Wl/Profile/Edit/Edit.json) are required.
+            A staff member is asked for no password, and the GET method returns no short form for a staff member.
         -
           name: is_address_inherit
           in: query
@@ -47848,7 +47871,11 @@ paths:
                     Only matters if [EditApi::$is_sms_subscription_presented](/Wl/Profile/Edit/Edit.json) is `true`.
                 text_password:
                   type: string
-                  description: 'The password to be set for a new user.'
+                  description: |-
+                    The password to be set for a new user.
+
+                    Required when [EditApi::$id_register_source](/Wl/Profile/Edit/Edit.json) is [RegisterSourceSid::KIOSK](#/components/schemas/Wl.Profile.RegisterSourceSid), nobody is signed in and
+                    a new main contact is registered: without it the request is refused with the code `password-empty`.
               required:
                 - a_image_upload
                 - a_intents
@@ -162067,6 +162094,12 @@ components:
 
           Independent of [RegisterSourceSid::BOOKING](#/components/schemas/Wl.Profile.RegisterSourceSid)/[RegisterSourceSid::PURCHASE](#/components/schemas/Wl.Profile.RegisterSourceSid) - a guest may be
            asked for a field even when a registered client is not, and vice versa.
+        - 9 (`KIOSK`): Source when a user registers on the Self Registration Kiosk.
+
+          The kiosk asks the sign-up field set: the same fields, levels and order as [RegisterSourceSid::SELF](#/components/schemas/Wl.Profile.RegisterSourceSid).
+          Unlike [RegisterSourceSid::SELF](#/components/schemas/Wl.Profile.RegisterSourceSid), the levels hold for every role, a staff member and an administrator
+          among them, and the Email is always asked. A registration through the kiosk is told apart from a sign-up by
+          this value.
         - 5 (`PURCHASE`): Source when a user registers while making a purchase.
 
           <b>Don't use to edit existing user profile.</b>
@@ -162080,6 +162113,7 @@ components:
         - 4
         - 1
         - 6
+        - 9
         - 5
         - 7
         - 2
@@ -162089,6 +162123,7 @@ components:
         - BOOKING
         - BOOKING_AND_PURCHASE
         - GUEST
+        - KIOSK
         - PURCHASE
         - RELATIONSHIP
         - SELF
@@ -162111,6 +162146,13 @@ components:
 
           Independent of {@link \Wl\Profile\RegisterSourceSid::BOOKING}/{@link \Wl\Profile\RegisterSourceSid::PURCHASE} - a guest may be
            asked for a field even when a registered client is not, and vice versa.
+        - |-
+          Source when a user registers on the Self Registration Kiosk.
+
+          The kiosk asks the sign-up field set: the same fields, levels and order as {@link \Wl\Profile\RegisterSourceSid::SELF}.
+          Unlike {@link \Wl\Profile\RegisterSourceSid::SELF}, the levels hold for every role, a staff member and an administrator
+          among them, and the Email is always asked. A registration through the kiosk is told apart from a sign-up by
+          this value.
         - |-
           Source when a user registers while making a purchase.
 
