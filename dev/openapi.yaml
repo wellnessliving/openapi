@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261202120345
+  version: 1.1.20261203024538
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -24600,6 +24600,15 @@ paths:
                             - i_count
                             - k_ticket_option
                             - text_title
+                        dtl_contract:
+                          type:
+                            - string
+                            - 'null'
+                          description: |-
+                            Time of the decision on the contract, in the local time of the location like `dtl_purchase`, MySQL
+                            format. For an agreed contract, the time when the buyer agreed. For a skipped contract, the time when the
+                            order was bought: the contract is skipped at the sale, and the time of the skip is not kept. `null` if the
+                            contract is not required.
                         dtl_purchase:
                           type: string
                           description: 'Time when the order was bought, in the local time of the location, MySQL format.'
@@ -24616,6 +24625,13 @@ paths:
                           type: integer
                           format: int32
                           description: 'Number of tickets in the order, cancelled ones included.'
+                        id_contract_status:
+                          $ref: '#/components/schemas/Wl.Ticket.TicketContractStatusEnum'
+                          description: |-
+                            Status of the contract of the order: the terms and conditions of the event that the order was sold with.
+                            One of [TicketContractStatusEnum](#/components/schemas/Wl.Ticket.TicketContractStatusEnum) cases: `1` the buyer agreed, `2` the staff member who made the sale
+                            skipped the contract, `3` the event had no terms when the order was sold, so the contract is not required.
+                            A contract skipped at the sale and agreed later is agreed. A refund does not change the status.
                         is_email:
                           type: boolean
                           description: '`true` if the buyer has an email address on file. `false` for a guest.'
@@ -24657,6 +24673,14 @@ paths:
                           description: |-
                             Total paid for the tickets of the order after discounts and with taxes, net of refunds, with the currency
                             [TicketListApi::$k_currency](/Wl/Ticket/TicketList.json). Decimal string.
+                        text_contract_skip_staff:
+                          type:
+                            - string
+                            - 'null'
+                          description: |-
+                            Full name of the staff member who skipped the contract, see `uid_contract_skip`. The name is read from the
+                            account of the staff member when the list is loaded, so it follows a later change of the name. `null` if the
+                            contract is not skipped, or if the account of the staff member is deleted.
                         text_name:
                           type: string
                           description: |-
@@ -24667,6 +24691,13 @@ paths:
                             - string
                             - 'null'
                           description: 'Key of the buyer, for the link to the profile. `null` for a guest.'
+                        uid_contract_skip:
+                          type:
+                            - string
+                            - 'null'
+                          description: |-
+                            Key of the staff member who skipped the contract: the user who was signed in at the sale. `null` if the
+                            contract is not skipped, or if the account of the staff member is deleted.
                         url_pdf:
                           type: string
                           description: |-
@@ -24679,10 +24710,12 @@ paths:
                             view and print them. .
                       required:
                         - a_type
+                        - dtl_contract
                         - dtl_purchase
                         - has_terms_agree
                         - i_attend
                         - i_ticket
+                        - id_contract_status
                         - is_email
                         - is_guest
                         - k_purchase
@@ -24692,8 +24725,10 @@ paths:
                         - m_surcharge
                         - m_tax
                         - m_total
+                        - text_contract_skip_staff
                         - text_name
                         - uid
+                        - uid_contract_skip
                         - url_pdf
                         - url_viewer
                   a_staff:
@@ -24835,6 +24870,19 @@ paths:
                         - k_ticket_option
                         - m_price
                         - text_title
+                  can_refund:
+                    type: boolean
+                    description: |-
+                      Whether the current user may refund a purchase in the business, by the same check as the refund panel. A staff
+                      member needs access to the business and the privilege to refund transactions. A WL admin needs the
+                      `wl.pay.refund` privilege.
+                  can_sell:
+                    type: boolean
+                    description: |-
+                      Whether the current user may sell in the store of the business for staff, where tickets of the session are
+                      sold. A staff member needs the privilege to sell in the store. A WL admin always may.
+
+                      Unlike [TicketListApi::$is_sell](/Wl/Ticket/TicketList.json), it does not depend on free seats or on the time of the session.
                   dtl_end:
                     type: string
                     format: date-time
@@ -24864,8 +24912,9 @@ paths:
                   is_sales_report:
                     type: boolean
                     description: |-
-                      Whether the current staff member can see the sales report. Money fields are always returned, the client hides
-                      them when this is `false`.
+                      Whether the current user can see the sales report, by the same check as the page of the sales report: a WL admin
+                      always can, a staff member needs the privilege to view the sales report. Money fields are always returned, the
+                      client hides them when this is `false`.
                   is_sell:
                     type: boolean
                     description: 'Whether tickets of the session can still be sold: there are free seats, and the session has not ended.'
@@ -24892,6 +24941,8 @@ paths:
                   - a_staff
                   - a_ticket
                   - a_ticket_option
+                  - can_refund
+                  - can_sell
                   - dtl_end
                   - dtl_start
                   - i_attend
@@ -25214,6 +25265,125 @@ paths:
                 - k_business
                 - k_class_period
       x-instance-get-key: 'dtu_start,k_business,k_class_period'
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Ticket/TicketContract.json:
+    get:
+      operationId: Wl.Ticket.TicketContract.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  dtl_contract:
+                    type:
+                      - string
+                      - 'null'
+                    format: date-time
+                    description: |-
+                      Time of the decision on the contract, in the local time of the location of the session, MySQL format.
+
+                      For an agreed contract, the time when the buyer agreed. For a skipped contract, the time when the order was
+                      bought: the contract is skipped at the sale, and the time of the skip is not kept. `null` if the contract is not
+                      required.
+                  html_contract:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Text of the contract that the order was sold with, ready for the output to a page.
+
+                      It is the copy saved at the sale: a later change of the terms of the event does not change it. `null` if the
+                      contract is not required.
+                  id_contract_status:
+                    $ref: '#/components/schemas/Wl.Ticket.TicketContractStatusEnum'
+                    description: |-
+                      Status of the contract of the order. One of [TicketContractStatusEnum](#/components/schemas/Wl.Ticket.TicketContractStatusEnum) cases: `1` the buyer agreed, `2`
+                      the staff member who made the sale skipped the contract, `3` the event had no terms when the order was sold, so
+                      the contract is not required.
+
+                      A contract skipped at the sale and agreed later is agreed.
+                  text_contract_skip_staff:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Full name of the staff member who skipped the contract: the user who was signed in at the sale.
+
+                      The name is read from the account of the staff member when the contract is loaded, so it follows a later change
+                      of the name. `null` if the contract is not skipped, or if the account of the staff member is deleted.
+                  text_order_number:
+                    type: string
+                    description: 'Number of the order, the same as [TicketContractApi::$k_purchase](/Wl/Ticket/TicketContract.json).'
+                  text_title:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Name of the event, with no date in it. The current name of the event, not the one at the sale. `null` if the
+                      contract is not required.
+                required:
+                  - id_contract_status
+                  - text_order_number
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Returns the contract of an order of the check-in list.'
+      description: |-
+        Returns the status of the contract, the time of the decision, the staff member who skipped the contract, and
+        the text of the contract: the copy saved at the sale, not the current terms of the event. The access is the same
+        as for the check-in list: a staff member with access to the business and the attendance privilege for the
+        session; the access to the sales report is not needed. Errors (`UserException`): `access-backend` if the user
+        has no staff session or no access to the business; `class-period-nx` if the session does not exist in the
+        business; `access` if the staff member has no attendance privilege for the session; `ticket-nx` if the session
+        is not a session of a ticketed event; `ticket-hide` if ticketed events are turned off for the business;
+        `order-nx` if the order has no ticket of the session that is not removed.
+      tags:
+        - Events
+        - Tickets
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Business key.'
+        -
+          name: k_class_period
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the class period of the session that the check-in list is open for.'
+        -
+          name: k_purchase
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            Number of the order: key of the purchase the tickets were bought with, the same as `k_purchase` of
+            [TicketListApi::$a_order](/Wl/Ticket/TicketList.json).
+
+            The order must have a ticket of the class period that is not removed.
+      x-instance-get-key: 'k_business,k_class_period,k_purchase'
       x-rate-limit:
         -
           limit: 200000
@@ -27411,7 +27581,8 @@ paths:
       summary: 'Saves the specified skin fields.'
       description: |-
         Applies the given field values to the skin data and logs the change when any field value has
-         actually changed.
+         actually changed. The other values of the skin and its name, custom LESS, location, redirect and thank-you
+         text keep their stored values.
 
         The skin of a schedule widget keeps the list of its staff members in the option `a_uid_staff` of the field
          `filter-show`, by their user keys. The deprecated option `a_staff`, by their staff keys, is still taken: it is
@@ -27442,6 +27613,8 @@ paths:
                     Key is full name of the skin field, it is separated string containing field name and element name.
 
                     Value is new field value.
+                    The keys that a skin accepts, with their stored values, are listed by `a_field` of
+                    `get()`.
 
                     The deprecated option `a_staff` of the field `filter-show` of the skin of a schedule widget, by staff keys, is
                     still taken: it is saved as the option `a_uid_staff`, by user keys.
@@ -54729,6 +54902,817 @@ paths:
           limit: 200000
           period: 3600
       security: []
+  /Wl/Business/Design/BusinessDesignEdit.json:
+    post:
+      operationId: Wl.Business.Design.BusinessDesignEdit.post
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_website_domains:
+                    type:
+                      - array
+                      - 'null'
+                    description: |-
+                      Website domains of the business, for example `example.com`.
+
+                      Each domain becomes an allowed origin over `http` and over `https` of the React applications, for example
+                      `https://example.com`. A domain that is removed from the list stays an allowed origin. A leading `*.` is removed
+                      from a domain, and a domain that comes twice is saved once. An empty list removes all the domains.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                    items:
+                      type: string
+                  hide_past_days:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the clients see only the sessions of today and of the days to come.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  id_background_repeat:
+                    $ref: '#/components/schemas/AImageRepeatSid'
+                    description: |-
+                      How the background image is repeated. One of [AImageRepeatSid](#/components/schemas/AImageRepeatSid) constants.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  id_layout:
+                    $ref: '#/components/schemas/RsPageFrontendHeaderLayoutSid'
+                    description: |-
+                      Layout of the header. One of [RsPageFrontendHeaderLayoutSid](#/components/schemas/RsPageFrontendHeaderLayoutSid) constants.
+
+                      The logo may be in the center only in the layouts [RsPageFrontendHeaderLayoutSid::RIGHT](#/components/schemas/RsPageFrontendHeaderLayoutSid) and
+                      [RsPageFrontendHeaderLayoutSid::TOP](#/components/schemas/RsPageFrontendHeaderLayoutSid), see [BusinessDesignEditApi::$id_logo_position](/Wl/Business/Design/BusinessDesignEdit.json).
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  id_logo_position:
+                    $ref: '#/components/schemas/RsBusinessDesignLogoPositionSid'
+                    description: |-
+                      Position of the logo in the header. One of [RsBusinessDesignLogoPositionSid](#/components/schemas/RsBusinessDesignLogoPositionSid) constants.
+
+                      [RsBusinessDesignLogoPositionSid::CENTER](#/components/schemas/RsBusinessDesignLogoPositionSid) is refused with the layouts
+                      [RsPageFrontendHeaderLayoutSid::BOTTOM](#/components/schemas/RsPageFrontendHeaderLayoutSid) and [RsPageFrontendHeaderLayoutSid::LEFT](#/components/schemas/RsPageFrontendHeaderLayoutSid) of
+                      [BusinessDesignEditApi::$id_layout](/Wl/Business/Design/BusinessDesignEdit.json).
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  id_logo_style:
+                    $ref: '#/components/schemas/RsBusinessDesignLogoStyleSid'
+                    description: |-
+                      Style of the logo in the header. One of [RsBusinessDesignLogoStyleSid](#/components/schemas/RsBusinessDesignLogoStyleSid) constants.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  id_show_duration:
+                    $ref: '#/components/schemas/Wl.Schedule.ScheduleList.ShowDurationSid'
+                    description: |-
+                      How the duration of a service is shown on the schedule. One of [ShowDurationSid](#/components/schemas/Wl.Schedule.ScheduleList.ShowDurationSid) constants.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  id_show_staff_name:
+                    $ref: '#/components/schemas/Wl.Schedule.Design.StaffNameSid'
+                    description: |-
+                      How the name of a staff member is shown on the schedule. One of [StaffNameSid](#/components/schemas/Wl.Schedule.Design.StaffNameSid) constants.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  id_start_day:
+                    $ref: '#/components/schemas/Wl.Schedule.Design.WeekDaySid'
+                    description: |-
+                      The first day of the week of the schedule. One of [WeekDaySid](#/components/schemas/Wl.Schedule.Design.WeekDaySid) constants.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  is_appointment_capacity:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the capacity of an appointment and the number of the clients booked for it are shown.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  is_attend_self:
+                    type: boolean
+                    description: |-
+                      Whether the clients may check in by themselves in the Client Web App and in the Achieve Web App.
+
+                      A setting of the business that this API does not change.
+                  is_attend_self_reception:
+                    type: boolean
+                    description: |-
+                      Whether the clients may check in through the Attendance Web App.
+
+                      A setting of the business that this API does not change.
+                  is_background_image:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the background image is shown.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  is_class_capacity:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the capacity of a class and the number of the clients booked for it are shown.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  is_class_quick:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the quick filter of the classes is shown.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  is_class_spot_only:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether only the available spots of a class are shown.
+
+                      `true` to show only the available spots, for example "3 spots left"; `false` to show the available spots and the
+                      capacity, for example "3 spots left of 10".
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  is_fb_capi_access_token:
+                    type: boolean
+                    description: |-
+                      Whether the business has an access token of the Meta Conversions API.
+
+                      The token itself is never returned, see [BusinessDesignEditApi::$s_fb_capi_access_token](/Wl/Business/Design/BusinessDesignEdit.json).
+                  is_location_all:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether all the locations are selected on the schedule by default.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  is_self_reception:
+                    type: boolean
+                    description: |-
+                      Whether the clients may check in through the Self Check-In Kiosk.
+
+                      A setting of the business that this API does not change.
+                  is_share_facebook:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the clients may share a service on Facebook.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  is_share_twitter:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the clients may share a service on Twitter.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  is_show_lifetime_visit_totals:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the lifetime totals of the visits of a client are shown.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  is_show_name:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the name of the business is shown in the header.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  s_color_background:
+                    type:
+                      - string
+                      - 'null'
+                    pattern: '^(?:transparent|[0-9a-fA-F]{6})?$'
+                    description: |-
+                      Background color of the page. Six hexadecimal digits without `#`, for example `302b63`.
+
+                      An empty string or `transparent` makes the color transparent; the result gives `transparent` then.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  s_color_header:
+                    type:
+                      - string
+                      - 'null'
+                    pattern: '^(?:transparent|[0-9a-fA-F]{6})?$'
+                    description: |-
+                      Color of the header. Six hexadecimal digits without `#`, for example `053742`.
+
+                      An empty string or `transparent` makes the color transparent; the result gives `transparent` then.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  s_color_menu_border:
+                    type:
+                      - string
+                      - 'null'
+                    pattern: '^(?:transparent|[0-9a-fA-F]{6})?$'
+                    description: |-
+                      Color of the border of the menu. Six hexadecimal digits without `#`, for example `02272f`.
+
+                      An empty string or `transparent` makes the color transparent; the result gives `transparent` then.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  s_color_menu_element:
+                    type:
+                      - string
+                      - 'null'
+                    pattern: '^(?:transparent|[0-9a-fA-F]{6})?$'
+                    description: |-
+                      Color of an item of the menu. Six hexadecimal digits without `#`, for example `a2dbfa`.
+
+                      An empty string or `transparent` makes the color transparent; the result gives `transparent` then.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  s_color_menu_hover:
+                    type:
+                      - string
+                      - 'null'
+                    pattern: '^(?:transparent|[0-9a-fA-F]{6})?$'
+                    description: |-
+                      Color of an item of the menu under the mouse pointer. Six hexadecimal digits without `#`, for example `053742`.
+
+                      An empty string or `transparent` makes the color transparent; the result gives `transparent` then.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  s_color_menu_hover_background:
+                    type:
+                      - string
+                      - 'null'
+                    pattern: '^(?:transparent|[0-9a-fA-F]{6})?$'
+                    description: |-
+                      Background color of an item of the menu under the mouse pointer. Six hexadecimal digits without `#`, for example
+                      `a2dbfa`.
+
+                      An empty string or `transparent` makes the color transparent; the result gives `transparent` then.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  s_color_menu_press:
+                    type:
+                      - string
+                      - 'null'
+                    pattern: '^(?:transparent|[0-9a-fA-F]{6})?$'
+                    description: |-
+                      Color of an item of the menu that is pressed. Six hexadecimal digits without `#`, for example `053742`.
+
+                      An empty string or `transparent` makes the color transparent; the result gives `transparent` then.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  s_color_name:
+                    type:
+                      - string
+                      - 'null'
+                    pattern: '^(?:transparent|[0-9a-fA-F]{6})?$'
+                    description: |-
+                      Color of the name of the business in the header. Six hexadecimal digits without `#`, for example `ffffff`.
+
+                      An empty string or `transparent` makes the color transparent; the result gives `transparent` then.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  s_color_submenu:
+                    type:
+                      - string
+                      - 'null'
+                    pattern: '^(?:transparent|[0-9a-fA-F]{6})?$'
+                    description: |-
+                      Color of the submenu. Six hexadecimal digits without `#`, for example `39a2db`.
+
+                      An empty string or `transparent` makes the color transparent; the result gives `transparent` then.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  s_color_submenu_element:
+                    type:
+                      - string
+                      - 'null'
+                    pattern: '^(?:transparent|[0-9a-fA-F]{6})?$'
+                    description: |-
+                      Color of an item of the submenu. Six hexadecimal digits without `#`, for example `ffffff`.
+
+                      An empty string or `transparent` makes the color transparent; the result gives `transparent` then.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  s_color_submenu_hover:
+                    type:
+                      - string
+                      - 'null'
+                    pattern: '^(?:transparent|[0-9a-fA-F]{6})?$'
+                    description: |-
+                      Color of an item of the submenu under the mouse pointer. Six hexadecimal digits without `#`, for example
+                      `ffffff`.
+
+                      An empty string or `transparent` makes the color transparent; the result gives `transparent` then.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  s_color_submenu_press:
+                    type:
+                      - string
+                      - 'null'
+                    pattern: '^(?:transparent|[0-9a-fA-F]{6})?$'
+                    description: |-
+                      Color of an item of the submenu that is pressed. Six hexadecimal digits without `#`, for example `ffffff`.
+
+                      An empty string or `transparent` makes the color transparent; the result gives `transparent` then.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  s_fb_capi_test_event_code:
+                    type:
+                      - string
+                      - 'null'
+                    maxLength: 255
+                    description: |-
+                      Test event code of the Meta Conversions API, 255 characters at most. It is used to check the events in the
+                      Events Manager of Meta. An empty string if it is not used.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  s_fb_pixel_id:
+                    type:
+                      - string
+                      - 'null'
+                    pattern: '^(?:[0-9]{15,20})?$'
+                    description: |-
+                      ID of Meta Pixel: 15 to 20 digits, for example `123456789012345`. An empty string turns the tracking off.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  s_ga_tracking_id:
+                    type:
+                      - string
+                      - 'null'
+                    pattern: '^(?:UA-[a-zA-Z0-9]{7,9}-[a-zA-Z0-9]|G-[a-zA-Z0-9]{10})?$'
+                    description: |-
+                      ID of Google Analytics: a measurement ID, for example `G-AB12CD34EF`, or an old tracking ID, for example
+                      `UA-1234567-1`. An empty string turns the tracking off.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  s_gtm_container_id:
+                    type:
+                      - string
+                      - 'null'
+                    pattern: '^(?:GTM-[a-zA-Z0-9]{6,11})?$'
+                    description: |-
+                      ID of the container of Google Tag Manager, for example `GTM-AB12CD3`. An empty string turns the tracking off.
+
+                      The container must be published: Google Tag Manager is asked for it at every save while the ID is not empty.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  show_days_no_services:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the days without services are shown on the schedule.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  url_background:
+                    type:
+                      - string
+                      - 'null'
+                    description: 'URL of the background image. `null` if the business has no background image.'
+                  url_logo:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      URL of the logo shown in the header. The main logo of the business if the header has no logo of its own. `null`
+                      if the business has no logo at all.
+                required:
+                  - is_attend_self
+                  - is_attend_self_reception
+                  - is_fb_capi_access_token
+                  - is_self_reception
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Saves the design of the Client Web App of the business.'
+      description: |-
+        Only the fields that are sent are changed: a field that is not sent, or is `null`, keeps the value that the
+        business has. The checks are the ones of the page "Client Web App" of the setup of the business: besides the
+        format of each field, the position of the logo must fit the layout, every website domain must be a valid domain
+        name, the crop of an uploaded image must fit the image, and a container of Google Tag Manager must be published.
+        A stored value that does not pass these checks has to be sent anew. The result holds the whole design after the
+        change, under the names that [BusinessDesignApi](/Wl/Business/Design/BusinessDesign.json) uses. The current user needs the privilege to edit the
+        design of the Client Web App in the business.
+      tags:
+        - Business
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business.'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                a_website_domains:
+                  type:
+                    - array
+                    - 'null'
+                  description: |-
+                    Website domains of the business, for example `example.com`.
+
+                    Each domain becomes an allowed origin over `http` and over `https` of the React applications, for example
+                    `https://example.com`. A domain that is removed from the list stays an allowed origin. A leading `*.` is removed
+                    from a domain, and a domain that comes twice is saved once. An empty list removes all the domains.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                  items:
+                    type: string
+                hide_past_days:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the clients see only the sessions of today and of the days to come.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                id_background_repeat:
+                  $ref: '#/components/schemas/AImageRepeatSid'
+                  description: |-
+                    How the background image is repeated. One of [AImageRepeatSid](#/components/schemas/AImageRepeatSid) constants.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                id_layout:
+                  $ref: '#/components/schemas/RsPageFrontendHeaderLayoutSid'
+                  description: |-
+                    Layout of the header. One of [RsPageFrontendHeaderLayoutSid](#/components/schemas/RsPageFrontendHeaderLayoutSid) constants.
+
+                    The logo may be in the center only in the layouts [RsPageFrontendHeaderLayoutSid::RIGHT](#/components/schemas/RsPageFrontendHeaderLayoutSid) and
+                    [RsPageFrontendHeaderLayoutSid::TOP](#/components/schemas/RsPageFrontendHeaderLayoutSid), see [BusinessDesignEditApi::$id_logo_position](/Wl/Business/Design/BusinessDesignEdit.json).
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                id_logo_position:
+                  $ref: '#/components/schemas/RsBusinessDesignLogoPositionSid'
+                  description: |-
+                    Position of the logo in the header. One of [RsBusinessDesignLogoPositionSid](#/components/schemas/RsBusinessDesignLogoPositionSid) constants.
+
+                    [RsBusinessDesignLogoPositionSid::CENTER](#/components/schemas/RsBusinessDesignLogoPositionSid) is refused with the layouts
+                    [RsPageFrontendHeaderLayoutSid::BOTTOM](#/components/schemas/RsPageFrontendHeaderLayoutSid) and [RsPageFrontendHeaderLayoutSid::LEFT](#/components/schemas/RsPageFrontendHeaderLayoutSid) of
+                    [BusinessDesignEditApi::$id_layout](/Wl/Business/Design/BusinessDesignEdit.json).
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                id_logo_style:
+                  $ref: '#/components/schemas/RsBusinessDesignLogoStyleSid'
+                  description: |-
+                    Style of the logo in the header. One of [RsBusinessDesignLogoStyleSid](#/components/schemas/RsBusinessDesignLogoStyleSid) constants.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                id_show_duration:
+                  $ref: '#/components/schemas/Wl.Schedule.ScheduleList.ShowDurationSid'
+                  description: |-
+                    How the duration of a service is shown on the schedule. One of [ShowDurationSid](#/components/schemas/Wl.Schedule.ScheduleList.ShowDurationSid) constants.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                id_show_staff_name:
+                  $ref: '#/components/schemas/Wl.Schedule.Design.StaffNameSid'
+                  description: |-
+                    How the name of a staff member is shown on the schedule. One of [StaffNameSid](#/components/schemas/Wl.Schedule.Design.StaffNameSid) constants.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                id_start_day:
+                  $ref: '#/components/schemas/Wl.Schedule.Design.WeekDaySid'
+                  description: |-
+                    The first day of the week of the schedule. One of [WeekDaySid](#/components/schemas/Wl.Schedule.Design.WeekDaySid) constants.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                is_appointment_capacity:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the capacity of an appointment and the number of the clients booked for it are shown.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                is_background_image:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the background image is shown.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                is_class_capacity:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the capacity of a class and the number of the clients booked for it are shown.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                is_class_quick:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the quick filter of the classes is shown.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                is_class_spot_only:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether only the available spots of a class are shown.
+
+                    `true` to show only the available spots, for example "3 spots left"; `false` to show the available spots and the
+                    capacity, for example "3 spots left of 10".
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                is_location_all:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether all the locations are selected on the schedule by default.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                is_share_facebook:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the clients may share a service on Facebook.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                is_share_twitter:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the clients may share a service on Twitter.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                is_show_lifetime_visit_totals:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the lifetime totals of the visits of a client are shown.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                is_show_name:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the name of the business is shown in the header.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                s_color_background:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: '^(?:transparent|[0-9a-fA-F]{6})?$'
+                  description: |-
+                    Background color of the page. Six hexadecimal digits without `#`, for example `302b63`.
+
+                    An empty string or `transparent` makes the color transparent; the result gives `transparent` then.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                s_color_header:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: '^(?:transparent|[0-9a-fA-F]{6})?$'
+                  description: |-
+                    Color of the header. Six hexadecimal digits without `#`, for example `053742`.
+
+                    An empty string or `transparent` makes the color transparent; the result gives `transparent` then.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                s_color_menu_border:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: '^(?:transparent|[0-9a-fA-F]{6})?$'
+                  description: |-
+                    Color of the border of the menu. Six hexadecimal digits without `#`, for example `02272f`.
+
+                    An empty string or `transparent` makes the color transparent; the result gives `transparent` then.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                s_color_menu_element:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: '^(?:transparent|[0-9a-fA-F]{6})?$'
+                  description: |-
+                    Color of an item of the menu. Six hexadecimal digits without `#`, for example `a2dbfa`.
+
+                    An empty string or `transparent` makes the color transparent; the result gives `transparent` then.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                s_color_menu_hover:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: '^(?:transparent|[0-9a-fA-F]{6})?$'
+                  description: |-
+                    Color of an item of the menu under the mouse pointer. Six hexadecimal digits without `#`, for example `053742`.
+
+                    An empty string or `transparent` makes the color transparent; the result gives `transparent` then.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                s_color_menu_hover_background:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: '^(?:transparent|[0-9a-fA-F]{6})?$'
+                  description: |-
+                    Background color of an item of the menu under the mouse pointer. Six hexadecimal digits without `#`, for example
+                    `a2dbfa`.
+
+                    An empty string or `transparent` makes the color transparent; the result gives `transparent` then.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                s_color_menu_press:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: '^(?:transparent|[0-9a-fA-F]{6})?$'
+                  description: |-
+                    Color of an item of the menu that is pressed. Six hexadecimal digits without `#`, for example `053742`.
+
+                    An empty string or `transparent` makes the color transparent; the result gives `transparent` then.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                s_color_name:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: '^(?:transparent|[0-9a-fA-F]{6})?$'
+                  description: |-
+                    Color of the name of the business in the header. Six hexadecimal digits without `#`, for example `ffffff`.
+
+                    An empty string or `transparent` makes the color transparent; the result gives `transparent` then.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                s_color_submenu:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: '^(?:transparent|[0-9a-fA-F]{6})?$'
+                  description: |-
+                    Color of the submenu. Six hexadecimal digits without `#`, for example `39a2db`.
+
+                    An empty string or `transparent` makes the color transparent; the result gives `transparent` then.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                s_color_submenu_element:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: '^(?:transparent|[0-9a-fA-F]{6})?$'
+                  description: |-
+                    Color of an item of the submenu. Six hexadecimal digits without `#`, for example `ffffff`.
+
+                    An empty string or `transparent` makes the color transparent; the result gives `transparent` then.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                s_color_submenu_hover:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: '^(?:transparent|[0-9a-fA-F]{6})?$'
+                  description: |-
+                    Color of an item of the submenu under the mouse pointer. Six hexadecimal digits without `#`, for example
+                    `ffffff`.
+
+                    An empty string or `transparent` makes the color transparent; the result gives `transparent` then.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                s_color_submenu_press:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: '^(?:transparent|[0-9a-fA-F]{6})?$'
+                  description: |-
+                    Color of an item of the submenu that is pressed. Six hexadecimal digits without `#`, for example `ffffff`.
+
+                    An empty string or `transparent` makes the color transparent; the result gives `transparent` then.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                s_command_background:
+                  type:
+                    - string
+                    - 'null'
+                  maxLength: 255
+                  pattern: '^(?:delete|upload(?: [^ ]+)*)$'
+                  description: |-
+                    Command for the background image.
+
+                    `delete` removes the image. `upload` with the parameters of the crop saves the image that was uploaded before by
+                    [ImageUploadTemporaryApi](/Core/Drive/ImageUpload/ImageUploadTemporary.json), with `s_class`=`RsBusinessDesignBackgroundLogo` and `k_id` equal to the key of
+                    the business, in the same session. The parameters are the left offset, the top offset, the width, the height
+                    and the angle of the rotation, separated by spaces, for example `upload 0 0 1200 400 0`.
+
+                    `null` keeps the image that the business has.
+                s_command_logo:
+                  type:
+                    - string
+                    - 'null'
+                  maxLength: 255
+                  pattern: '^(?:delete|upload(?: [^ ]+)*)$'
+                  description: |-
+                    Command for the logo shown in the header.
+
+                    `delete` removes the logo. `upload` with the parameters of the crop saves the image that was uploaded before by
+                    [ImageUploadTemporaryApi](/Core/Drive/ImageUpload/ImageUploadTemporary.json), with `s_class`=`RsBusinessDesignFrontendLogo` and `k_id` equal to the key of
+                    the business, in the same session. The parameters are the left offset, the top offset, the width, the height
+                    and the angle of the rotation, separated by spaces, for example `upload 0 0 300 300 0`.
+
+                    `null` keeps the logo that the business has.
+                s_fb_capi_access_token:
+                  type:
+                    - string
+                    - 'null'
+                  maxLength: 255
+                  description: |-
+                    Access token of the Meta Conversions API, 255 characters at most.
+
+                    The token is never returned: the result tells only whether the business has one, by
+                    [BusinessDesignEditApi::$is_fb_capi_access_token](/Wl/Business/Design/BusinessDesignEdit.json). An empty string removes the token.
+
+                    `null` keeps the token that the business has.
+                s_fb_capi_test_event_code:
+                  type:
+                    - string
+                    - 'null'
+                  maxLength: 255
+                  description: |-
+                    Test event code of the Meta Conversions API, 255 characters at most. It is used to check the events in the
+                    Events Manager of Meta. An empty string if it is not used.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                s_fb_pixel_id:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: '^(?:[0-9]{15,20})?$'
+                  description: |-
+                    ID of Meta Pixel: 15 to 20 digits, for example `123456789012345`. An empty string turns the tracking off.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                s_ga_tracking_id:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: '^(?:UA-[a-zA-Z0-9]{7,9}-[a-zA-Z0-9]|G-[a-zA-Z0-9]{10})?$'
+                  description: |-
+                    ID of Google Analytics: a measurement ID, for example `G-AB12CD34EF`, or an old tracking ID, for example
+                    `UA-1234567-1`. An empty string turns the tracking off.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                s_gtm_container_id:
+                  type:
+                    - string
+                    - 'null'
+                  pattern: '^(?:GTM-[a-zA-Z0-9]{6,11})?$'
+                  description: |-
+                    ID of the container of Google Tag Manager, for example `GTM-AB12CD3`. An empty string turns the tracking off.
+
+                    The container must be published: Google Tag Manager is asked for it at every save while the ID is not empty.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                show_days_no_services:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the days without services are shown on the schedule.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+      x-instance-get-key: k_business
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
   /Wl/Business/Type/BusinessTypeList.json:
     get:
       operationId: Wl.Business.Type.BusinessTypeList.get
@@ -65078,6 +66062,414 @@ paths:
           limit: 200000
           period: 3600
       security: []
+  /Wl/Staff/Role/StaffRoleElement.json:
+    get:
+      operationId: Wl.Staff.Role.StaffRoleElement.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_privilege:
+                    type: array
+                    description: |-
+                      The permissions of the role.
+
+                      In the result: every permission once, except the ones that [StaffRoleElementApi::$id_service_apply](/Wl/Staff/Role/StaffRoleElement.json) and
+                      [StaffRoleElementApi::$id_form_amend](/Wl/Staff/Role/StaffRoleElement.json) store.
+
+                      In a POST request: the permissions to change. A permission that is not sent keeps its value. A change of a
+                      permission that the user may not change on the staff role page is refused, and so is a permission turned on that
+                      the user does not have, unless the user is an administrator. The permissions that
+                      [StaffRoleElementApi::$id_service_apply](/Wl/Staff/Role/StaffRoleElement.json) and [StaffRoleElementApi::$id_form_amend](/Wl/Staff/Role/StaffRoleElement.json) store are refused
+                      here.
+
+                      Every item:
+                    items:
+                      type: object
+                      properties:
+                        id_privilege:
+                          $ref: '#/components/schemas/Wl.Privilege.PrivilegeSid'
+                          description: 'The permission. One of [PrivilegeSid](#/components/schemas/Wl.Privilege.PrivilegeSid) constants.'
+                        is_on:
+                          type: boolean
+                          description: '`true` if the role grants the permission, `false` if it does not.'
+                      required:
+                        - id_privilege
+                        - is_on
+                  a_report:
+                    type: array
+                    description: |-
+                      The reports that the role may open, for every report category.
+
+                      In the result: every category. A category of a permission that the role does not have still lists its reports.
+
+                      In a POST request: the categories to change. A category that is not sent keeps its reports. A category that is
+                      sent while the role has its permission must have at least one report of the category, unless the category has no
+                      report for the business; the reports that the category does not have are left out.
+
+                      Every item:
+                    items:
+                      type: object
+                      properties:
+                        a_report_id:
+                          type: array
+                          description: 'The IDs of the reports of the category that the role may open.'
+                          items:
+                            type: integer
+                            format: int32
+                        id_report_category:
+                          $ref: '#/components/schemas/RsReportCategorySid'
+                          description: 'The report category. One of [RsReportCategorySid](#/components/schemas/RsReportCategorySid) constants.'
+                      required:
+                        - a_report_id
+                        - id_report_category
+                  id_form_amend:
+                    $ref: '#/components/schemas/Wl.Privilege.ButtonTypeSid'
+                    description: |-
+                      The choice of Amending forms: which completed forms the staff of the role may amend.
+
+                      [ButtonTypeSid::MY](#/components/schemas/Wl.Privilege.ButtonTypeSid) - the forms of their own clients, [ButtonTypeSid::CUSTOM](#/components/schemas/Wl.Privilege.ButtonTypeSid) - the forms of the
+                      clients of their locations, [ButtonTypeSid::ALL](#/components/schemas/Wl.Privilege.ButtonTypeSid) - all the forms.
+
+                      In a POST request: `null` if it is not sent: the choice is kept.
+                  id_service_apply:
+                    $ref: '#/components/schemas/Wl.Privilege.ButtonTypeSid'
+                    description: |-
+                      The choice of Services and schedules: whose schedules the staff of the role work with.
+
+                      [ButtonTypeSid::MY](#/components/schemas/Wl.Privilege.ButtonTypeSid) - their own schedules, [ButtonTypeSid::ALL](#/components/schemas/Wl.Privilege.ButtonTypeSid) - all the schedules,
+                      [ButtonTypeSid::CUSTOM](#/components/schemas/Wl.Privilege.ButtonTypeSid) - the choice is made for every permission of the schedules apart.
+
+                      In a POST request: `null` if it is not sent: the choice is kept.
+                  is_active:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the role is active.
+
+                      `true` if the role is active, `false` if it is turned off. To turn off a role that staff members have, send also
+                      the role to move them to: [StaffRoleElementApi::$k_business_role_substitute](/Wl/Staff/Role/StaffRoleElement.json) or
+                      [StaffRoleElementApi::$id_privilege_role_substitute](/Wl/Staff/Role/StaffRoleElement.json).
+
+                      In a POST request: `null` if it is not sent: the value is kept, and a new role is active.
+                  text_description:
+                    type:
+                      - string
+                      - 'null'
+                    maxLength: 4128
+                    description: |-
+                      Description of the role.
+
+                      In a POST request: at most 4128 characters. `null` if it is not sent: the description is kept.
+                  text_title:
+                    type:
+                      - string
+                      - 'null'
+                    maxLength: 255
+                    description: |-
+                      Title of the role.
+
+                      In a POST request: at most 255 characters, the spaces around it are removed, and an empty title is refused.
+                      `null` if it is not sent: the title is kept; a new role must have a title.
+                required:
+                  - a_privilege
+                  - a_report
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Returns a staff role of a business.'
+      description: |-
+        Returns the title, the description, whether the role is active, every permission with its value, the choices of
+        Services and schedules and of Amending forms, and the reports of every report category that the role may open.
+        A default role that the business never changed is returned with its default values. The role is named by its key
+        or, for a default role, by its ID.
+      tags:
+        - Staff
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: id_privilege_role
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/RsPrivilegeRoleSid'
+          description: |-
+            ID of a default role that the business never changed.
+
+            When the business has a copy of this default role, the copy is the role. When it has none, a POST request makes
+            the copy. Ignored when [StaffRoleElementApi::$k_business_role](/Wl/Staff/Role/StaffRoleElement.json) is sent. `null` when a role is named by its
+            key, or a POST request creates a custom role.
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business.'
+        -
+          name: k_business_role
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+          description: |-
+            Key of the role.
+
+
+            `null` when a default role is named by [StaffRoleElementApi::$id_privilege_role](/Wl/Staff/Role/StaffRoleElement.json), or a POST request creates
+            a custom role.
+      x-instance-get-key: 'k_business,k_business_role,id_privilege_role'
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+    post:
+      operationId: Wl.Staff.Role.StaffRoleElement.post
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_staff_move:
+                    type: array
+                    description: |-
+                      The staff members who had the role and were moved to the role of
+                      [StaffRoleElementApi::$k_business_role_substitute](/Wl/Staff/Role/StaffRoleElement.json) or
+                      [StaffRoleElementApi::$id_privilege_role_substitute](/Wl/Staff/Role/StaffRoleElement.json), because the role is turned off.
+
+                      Empty when the role stays active, or nobody had the role. Every item:
+                    items:
+                      type: object
+                      properties:
+                        k_staff:
+                          type: string
+                          description: 'Key of the staff member.'
+                        text_name:
+                          type: string
+                          description: 'Name of the staff member.'
+                      required:
+                        - k_staff
+                        - text_name
+                  k_business_role_save:
+                    type: string
+                    description: |-
+                      Key of the saved role: the key of the new role when a POST request creates a role or makes the copy of a
+                      default role.
+                required:
+                  - a_staff_move
+                  - k_business_role_save
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Creates or changes a staff role of a business.'
+      description: |-
+        Without the key and the ID of a role, creates a custom role, which is active unless the request says otherwise
+        and must have a title. With the key, changes that role; with the ID of a default role, changes the copy of the
+        default role that the business has, or makes the copy when the business has none. Only the fields that are sent
+        are changed: a permission and a report category that are not sent keep their values. Nothing is saved if a check
+        fails. A role that staff members have is turned off only together with the role to move them to; the staff
+        members who are moved are returned. Returns the key of the saved role.
+      tags:
+        - Staff
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: id_privilege_role
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/RsPrivilegeRoleSid'
+          description: |-
+            ID of a default role that the business never changed.
+
+            When the business has a copy of this default role, the copy is the role. When it has none, a POST request makes
+            the copy. Ignored when [StaffRoleElementApi::$k_business_role](/Wl/Staff/Role/StaffRoleElement.json) is sent. `null` when a role is named by its
+            key, or a POST request creates a custom role.
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business.'
+        -
+          name: k_business_role
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+          description: |-
+            Key of the role.
+
+
+            `null` when a default role is named by [StaffRoleElementApi::$id_privilege_role](/Wl/Staff/Role/StaffRoleElement.json), or a POST request creates
+            a custom role.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                a_privilege:
+                  type: array
+                  description: |-
+                    The permissions of the role.
+
+                    In the result: every permission once, except the ones that [StaffRoleElementApi::$id_service_apply](/Wl/Staff/Role/StaffRoleElement.json) and
+                    [StaffRoleElementApi::$id_form_amend](/Wl/Staff/Role/StaffRoleElement.json) store.
+
+                    In a POST request: the permissions to change. A permission that is not sent keeps its value. A change of a
+                    permission that the user may not change on the staff role page is refused, and so is a permission turned on that
+                    the user does not have, unless the user is an administrator. The permissions that
+                    [StaffRoleElementApi::$id_service_apply](/Wl/Staff/Role/StaffRoleElement.json) and [StaffRoleElementApi::$id_form_amend](/Wl/Staff/Role/StaffRoleElement.json) store are refused
+                    here.
+
+                    Every item:
+                  items:
+                    type: object
+                    properties:
+                      id_privilege:
+                        $ref: '#/components/schemas/Wl.Privilege.PrivilegeSid'
+                        description: 'The permission. One of [PrivilegeSid](#/components/schemas/Wl.Privilege.PrivilegeSid) constants.'
+                      is_on:
+                        type: boolean
+                        description: '`true` if the role grants the permission, `false` if it does not.'
+                    required:
+                      - id_privilege
+                      - is_on
+                a_report:
+                  type: array
+                  description: |-
+                    The reports that the role may open, for every report category.
+
+                    In the result: every category. A category of a permission that the role does not have still lists its reports.
+
+                    In a POST request: the categories to change. A category that is not sent keeps its reports. A category that is
+                    sent while the role has its permission must have at least one report of the category, unless the category has no
+                    report for the business; the reports that the category does not have are left out.
+
+                    Every item:
+                  items:
+                    type: object
+                    properties:
+                      a_report_id:
+                        type: array
+                        description: 'The IDs of the reports of the category that the role may open.'
+                        items:
+                          type: integer
+                          format: int32
+                      id_report_category:
+                        $ref: '#/components/schemas/RsReportCategorySid'
+                        description: 'The report category. One of [RsReportCategorySid](#/components/schemas/RsReportCategorySid) constants.'
+                    required:
+                      - a_report_id
+                      - id_report_category
+                id_form_amend:
+                  $ref: '#/components/schemas/Wl.Privilege.ButtonTypeSid'
+                  description: |-
+                    The choice of Amending forms: which completed forms the staff of the role may amend.
+
+                    [ButtonTypeSid::MY](#/components/schemas/Wl.Privilege.ButtonTypeSid) - the forms of their own clients, [ButtonTypeSid::CUSTOM](#/components/schemas/Wl.Privilege.ButtonTypeSid) - the forms of the
+                    clients of their locations, [ButtonTypeSid::ALL](#/components/schemas/Wl.Privilege.ButtonTypeSid) - all the forms.
+
+                    In a POST request: `null` if it is not sent: the choice is kept.
+                id_privilege_role_substitute:
+                  $ref: '#/components/schemas/RsPrivilegeRoleSid'
+                  description: |-
+                    ID of the default role to move the staff members of the role to, when the role is turned off and that default
+                    role was never changed by the business.
+
+                    Ignored when [StaffRoleElementApi::$k_business_role_substitute](/Wl/Staff/Role/StaffRoleElement.json) is sent. `null` if it is not sent.
+                id_service_apply:
+                  $ref: '#/components/schemas/Wl.Privilege.ButtonTypeSid'
+                  description: |-
+                    The choice of Services and schedules: whose schedules the staff of the role work with.
+
+                    [ButtonTypeSid::MY](#/components/schemas/Wl.Privilege.ButtonTypeSid) - their own schedules, [ButtonTypeSid::ALL](#/components/schemas/Wl.Privilege.ButtonTypeSid) - all the schedules,
+                    [ButtonTypeSid::CUSTOM](#/components/schemas/Wl.Privilege.ButtonTypeSid) - the choice is made for every permission of the schedules apart.
+
+                    In a POST request: `null` if it is not sent: the choice is kept.
+                is_active:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the role is active.
+
+                    `true` if the role is active, `false` if it is turned off. To turn off a role that staff members have, send also
+                    the role to move them to: [StaffRoleElementApi::$k_business_role_substitute](/Wl/Staff/Role/StaffRoleElement.json) or
+                    [StaffRoleElementApi::$id_privilege_role_substitute](/Wl/Staff/Role/StaffRoleElement.json).
+
+                    In a POST request: `null` if it is not sent: the value is kept, and a new role is active.
+                k_business_role_substitute:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Key of the role to move the staff members of the role to, when the role is turned off.
+
+
+                    An active role of the business, not the role itself. `null` if it is not sent.
+                text_description:
+                  type:
+                    - string
+                    - 'null'
+                  maxLength: 4128
+                  description: |-
+                    Description of the role.
+
+                    In a POST request: at most 4128 characters. `null` if it is not sent: the description is kept.
+                text_title:
+                  type:
+                    - string
+                    - 'null'
+                  maxLength: 255
+                  description: |-
+                    Title of the role.
+
+                    In a POST request: at most 255 characters, the spaces around it are removed, and an empty title is refused.
+                    `null` if it is not sent: the title is kept; a new role must have a title.
+              required:
+                - a_privilege
+                - a_report
+      x-instance-get-key: 'k_business,k_business_role,id_privilege_role'
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
   /Wl/Staff/StaffList/StaffList.json:
     get:
       operationId: Wl.Staff.StaffList.StaffList.get
@@ -65348,6 +66740,115 @@ paths:
           schema:
             type: string
           description: 'Key of the business whose staff passkeys to list.'
+      x-instance-get-key: k_business
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Staff/Passkey/PasskeyActivity.json:
+    get:
+      operationId: Wl.Staff.Passkey.PasskeyActivity.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_activity:
+                    type: array
+                    description: 'Events of the requested page, the newest first.'
+                    items:
+                      type: object
+                      properties:
+                        dtu_date:
+                          type: string
+                          description: 'Date and time of the event, in UTC.'
+                        is_add:
+                          type: boolean
+                          description: '`true` if the passkey was added, `false` if it was removed.'
+                        k_passkey_credential:
+                          type: string
+                          description: 'Passkey key.'
+                        text_actor:
+                          type: string
+                          description: 'Full name of the user who made the change. An empty string if the user is not known any more.'
+                        text_device:
+                          type: string
+                          description: 'Name of the passkey at the moment of the event.'
+                        text_name:
+                          type: string
+                          description: 'Full name of the staff member whose passkey was changed.'
+                        uid:
+                          type: string
+                          description: 'Key of the staff member whose passkey was changed.'
+                        uid_actor:
+                          type: string
+                          description: 'Key of the user who made the change.'
+                      required:
+                        - dtu_date
+                        - is_add
+                        - k_passkey_credential
+                        - text_actor
+                        - text_device
+                        - text_name
+                        - uid
+                        - uid_actor
+                  i_count:
+                    type: integer
+                    format: int32
+                    description: |-
+                      Number of the events of the business, the page not applied.
+
+                      A client knows by it how many pages the list has, see `PAGE_SIZE`. `0` while the
+                      business has no events.
+                required:
+                  - a_activity
+                  - i_count
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Lists the additions and the removals of the passkeys of the business.'
+      description: |-
+        The list is paged: a page holds `PAGE_SIZE` events, and the page with the number
+        [PasskeyActivityApi::$i_page](/Wl/Staff/Passkey/PasskeyActivity.json) is returned, the newest events first. The events are those of the passkeys
+        that were registered in the business, whoever made the change and wherever it was made.
+      tags:
+        - Staff
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: i_page
+          in: query
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            default: 1
+          description: |-
+            Number of the page to return, `1` for the first one.
+
+            A page beyond the end of the list is empty, while [PasskeyActivityApi::$i_count](/Wl/Staff/Passkey/PasskeyActivity.json) still tells how many
+            events the business has.
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business whose passkey activity to list.'
       x-instance-get-key: k_business
       x-rate-limit:
         -
@@ -67554,6 +69055,305 @@ paths:
               required:
                 - text_title
       x-instance-get-key: k_business
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Shop/Category/CategoryElement.json:
+    delete:
+      operationId: Wl.Shop.Category.CategoryElement.delete
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_class:
+                    type: array
+                    description: |-
+                      Keys of the classes and the events that were in the removed category. With a substitute category they are in
+                      that category now, without it they are not in the removed category any more.
+                    items:
+                      type: string
+                  a_coupon:
+                    type: array
+                    description: |-
+                      Keys of the discount codes that were in the removed category. With a substitute category they are in that
+                      category now, without it they are not in the removed category any more.
+                    items:
+                      type: string
+                  a_promotion:
+                    type: array
+                    description: |-
+                      Keys of the Purchase Options that were in the removed category. With a substitute category they are in that
+                      category now, without it they are not in the removed category any more.
+                    items:
+                      type: string
+                  a_shop_product:
+                    type: array
+                    description: |-
+                      Keys of the products that were in the removed category. With a substitute category they are in that category
+                      now, without it they are not in the removed category any more.
+                    items:
+                      type: string
+                required:
+                  - a_class
+                  - a_coupon
+                  - a_promotion
+                  - a_shop_product
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Removes a store category.'
+      description: |-
+        With a substitute category, the products, the discount codes, the Purchase Options and the classes of the
+        removed category are moved to it. Without it, they are only taken out of the removed category. In both cases the
+        result lists the items that were in the removed category. The last category of the business that holds items
+        can not be removed.
+      tags:
+        - Shop
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business that the category belongs to.'
+        -
+          name: k_shop_category
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+          description: |-
+            Key of the category to edit or to remove. The result of an edit repeats it. 
+
+            `null` when the system "Unassigned" category is edited ([CategoryElementApi::$is_unassigned](/Wl/Shop/Category/CategoryElement.json)).
+        -
+          name: k_shop_category_substitute
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+          description: |-
+            Key of the category to move the items of the removed category to. An item that is in both categories stays in
+            this one. 
+
+            `null` to move nothing: the items are then only taken out of the removed category.
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+    post:
+      operationId: Wl.Shop.Category.CategoryElement.post
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  k_shop_category:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Key of the category to edit or to remove. The result of an edit repeats it. 
+
+                      `null` when the system "Unassigned" category is edited ([CategoryElementApi::$is_unassigned](/Wl/Shop/Category/CategoryElement.json)).
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Edits a store category.'
+      description: |-
+        Changes the title, the description, the default flag and the sort of the items of a category, or the default
+        flag and the sort of the system "Unassigned" category. Only the values that are sent change, the others are kept.
+        The title and the description are those of the language of the user. Every value is checked before anything is
+        saved.
+      tags:
+        - Shop
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: is_unassigned
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` to edit the system "Unassigned" category, the one that holds the items without a category. It has no key,
+            so [CategoryElementApi::$k_shop_category](/Wl/Shop/Category/CategoryElement.json) is not sent then, and only its default flag and its sort may be
+            changed. `false` to edit the category of [CategoryElementApi::$k_shop_category](/Wl/Shop/Category/CategoryElement.json).
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business that the category belongs to.'
+        -
+          name: k_shop_category
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+          description: |-
+            Key of the category to edit or to remove. The result of an edit repeats it. 
+
+            `null` when the system "Unassigned" category is edited ([CategoryElementApi::$is_unassigned](/Wl/Shop/Category/CategoryElement.json)).
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                a_order:
+                  type:
+                    - array
+                    - 'null'
+                  description: |-
+                    The custom order of the items of the category, the first item first. Sent only together with
+                    [CategoryElementApi::$id_sort](/Wl/Shop/Category/CategoryElement.json) equal to [ShopCategorySortSid::CUSTOM](#/components/schemas/Wl.Shop.Category.ShopCategorySortSid), and required then.
+
+                    Each element is the key of an item and the ID of its table, joined by a colon: `12345:776`. The tables are
+                    `776` for a product, `977` for a discount code, `239` for a Purchase Option and `224` for a class or an event
+                    . Every
+                    item belongs to the business, an item is given once, and the list holds 256 items at most
+                    . The items are not required to be in the category.
+
+                    `null` to keep the current sort of the items.
+                  items:
+                    $ref: '#/components/schemas/Wl.Shop.Category.ShopCategorySortSid'
+                id_order:
+                  $ref: '#/components/schemas/Core.Sid.SortOrderSid'
+                  description: |-
+                    The direction of the sort of the items of the category.
+
+                    Required with every [CategoryElementApi::$id_sort](/Wl/Shop/Category/CategoryElement.json) except the custom sort, where it may be sent or not and
+                    is kept as sent. Sent only together with [CategoryElementApi::$id_sort](/Wl/Shop/Category/CategoryElement.json).
+
+                    `null` to keep the current sort of the items.
+                id_sort:
+                  $ref: '#/components/schemas/Wl.Shop.Category.ShopCategorySortSid'
+                  description: |-
+                    How the items of the category are sorted.
+
+                    The custom sort needs [CategoryElementApi::$a_order](/Wl/Shop/Category/CategoryElement.json), the other sorts need
+                    [CategoryElementApi::$id_order](/Wl/Shop/Category/CategoryElement.json).
+
+                    `null` to keep the current sort of the items.
+                is_default:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the category is selected by default when a client opens the store.
+
+                    `null` to keep the current value.
+                text_description:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    New description of the category in the language of the user, 10240 characters at most. An empty string clears
+                    the description.
+
+                    `null` to keep the current description.
+                text_title:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    New title of the category in the language of the user, 100 characters at most. Leading and trailing spaces are
+                    removed, and the title may not be empty.
+
+                    `null` to keep the current title.
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Shop/Category/CategoryOrder.json:
+    post:
+      operationId: Wl.Shop.Category.CategoryOrder.post
+      responses:
+        '200':
+          description: 'Successful response.'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Sets the order of the store categories.'
+      description: |-
+        The given categories come first, in the given order. The categories of the business that are not given, the
+        inactive ones among them, follow in their current order, so a list of all the categories sets the whole order and
+        a shorter list moves the given categories to the top. The system "Unassigned" category is not ordered: it is
+        always the last one, and it has no key to give.
+      tags:
+        - Shop
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business whose store categories are ordered.'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                a_shop_category:
+                  type: array
+                  description: 'Keys of the store categories of the business in the new order, the first category first.'
+                  items:
+                    type: string
+              required:
+                - a_shop_category
       x-rate-limit:
         -
           limit: 200000
@@ -87004,6 +88804,119 @@ paths:
           limit: 200000
           period: 3600
   /Wl/Reward/Action/ActionWrite.json:
+    delete:
+      operationId: Wl.Reward.Action.ActionWrite.delete
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  i_client_remove:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      The number of the clients whose earned points DELETE removed with the deleted rule.
+
+                      `null` when DELETE turned off a type of the rules, which removes no earned points.
+                  i_reward_score_remove:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      The number of the records of the earned points that DELETE removed with the deleted rule.
+
+                      `null` when DELETE turned off a type of the rules, which removes no earned points.
+                  i_score_remove:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      The sum of the points that DELETE removed with the deleted rule: the points that the clients had earned by it.
+
+                      `null` when DELETE turned off a type of the rules, which removes no earned points.
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Deletes one rule of the points, or turns off a type of the rules.'
+      description: |-
+        With `k_reward_action`, deletes that rule together with the points that the clients earned by it, which can not
+        be undone, and returns how many records of the points, how many points and how many clients were removed. Only
+        a rule of a type that may have several rules is deleted.
+
+        With `id_reward_score`, turns off all the rules of that type (of the given category for a custom rule) and keeps
+        their settings and the earned points; PUT of the same type turns them on again.
+
+        Exactly one of `k_reward_action` and `id_reward_score` is sent.
+      tags:
+        - Rewards
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                id_reward_score:
+                  $ref: '#/components/schemas/RsRewardScoreSid'
+                  description: |-
+                    The type of the rules.
+
+                    PUT: the type to turn on. It is a custom rule or a type that has a category on the page of the rules. A type that
+                    belongs to a service, such as visits of classes, is refused when that service is turned off in the business.
+
+                    DELETE: the type to turn off, with all its rules. Its rules and their settings are kept, and PUT of the same type
+                    restores them. `null` to delete one rule by `k_reward_action` instead. Exactly one of the two is sent.
+                k_business:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Business key.
+
+                    `null` if not set yet.
+                k_reward_action:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Reward action ID.
+
+                    `null` if not set yet.
+
+                    DELETE: the rule to delete, with the points that the clients earned by it. Only a rule of a type that may have
+                    several rules is deleted. `null` to turn off a type of the rules by `id_reward_score` instead.
+                k_reward_action_category:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    The category of a custom rule.
+
+                    Required by PUT and DELETE of a custom rule: PUT creates the custom rule in this category, DELETE turns off the
+                    custom rules of this category. The category belongs to the business. Ignored for the other types.
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
     post:
       operationId: Wl.Reward.Action.ActionWrite.post
       responses:
@@ -87024,7 +88937,8 @@ paths:
       summary: 'Updates configuration fields for the specified reward action.'
       description: |-
         Accepts changes to fields such as auto-renewal flag, point cap, point value, and linked promotions, and
-        persists only the provided fields while logging the changes.
+        persists only the provided fields while logging the changes. The title of a custom rule and whether the clients
+        see it are changed for a custom rule alone.
       tags:
         - Rewards
       parameters:
@@ -87100,6 +89014,15 @@ paths:
                     - boolean
                     - 'null'
                   description: 'Whether auto-renewal is enabled for this reward action.'
+                is_public:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the clients see the custom rule.
+
+                    `true` if the clients see the rule, `false` if they do not. `null` leaves it unchanged. Only a custom rule takes
+                    it.
                 k_business:
                   type:
                     - string
@@ -87132,6 +89055,9 @@ paths:
                     Reward action ID.
 
                     `null` if not set yet.
+
+                    DELETE: the rule to delete, with the points that the clients earned by it. Only a rule of a type that may have
+                    several rules is deleted. `null` to turn off a type of the rules by `id_reward_score` instead.
                 k_service:
                   type:
                     - string
@@ -87148,6 +89074,97 @@ paths:
                     Shop product ID.
 
                     `null` if not set yet.
+                s_title:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    The title of the custom rule.
+
+                    The spaces around it are removed; it may not be empty and is at most 2048 characters long. `null` leaves it
+                    unchanged. Only a custom rule takes it.
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+    put:
+      operationId: Wl.Reward.Action.ActionWrite.put
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_reward_action:
+                    type: array
+                    description: |-
+                      The keys of the rules that PUT turned on.
+
+                      One key when a new rule is created. When the type of the rules was turned off before, the keys of all its old
+                      rules, which are restored with their settings.
+                    items:
+                      type: string
+                required:
+                  - a_reward_action
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Turns on a type of the rules of the points in the business.'
+      description: |-
+        Creates a rule of the type with its default settings. A type that was turned off before is restored with all
+        its old rules and their settings instead, and the keys of all of them are returned. A type that may have several
+        rules gets one more rule each time. A custom rule is created in the category that is sent. A type that belongs to
+        a service, such as visits of classes, is refused when that service is turned off in the business.
+      tags:
+        - Rewards
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                id_reward_score:
+                  $ref: '#/components/schemas/RsRewardScoreSid'
+                  description: |-
+                    The type of the rules.
+
+                    PUT: the type to turn on. It is a custom rule or a type that has a category on the page of the rules. A type that
+                    belongs to a service, such as visits of classes, is refused when that service is turned off in the business.
+
+                    DELETE: the type to turn off, with all its rules. Its rules and their settings are kept, and PUT of the same type
+                    restores them. `null` to delete one rule by `k_reward_action` instead. Exactly one of the two is sent.
+                k_business:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Business key.
+
+                    `null` if not set yet.
+                k_reward_action_category:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    The category of a custom rule.
+
+                    Required by PUT and DELETE of a custom rule: PUT creates the custom rule in this category, DELETE turns off the
+                    custom rules of this category. The category belongs to the business. Ignored for the other types.
       x-rate-limit:
         -
           limit: 200000
@@ -95656,6 +97673,268 @@ paths:
               required:
                 - a_field
       x-instance-get-key: k_business
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Skin/Edit/SkinEdit.json:
+    get:
+      operationId: Wl.Skin.Edit.SkinEdit.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_field:
+                    type:
+                      - object
+                      - 'null'
+                    description: |-
+                      The values of the skin elements.
+
+                      A key is the name of a skin value and the name of its element, separated by `/`: `filter-show/show_combo`. A
+                      value is the value of that element, a string.
+
+                      The result of `get()` lists every element of the skin with its stored value. To save, send
+                      only the elements to change: the elements that are not sent keep their values. `null` on
+                      `post()` means that no element is changed.
+                    additionalProperties:
+                      type: string
+                  id_skin:
+                    $ref: '#/components/schemas/RsSkinSid'
+                    description: |-
+                      Type of the skin. One of [RsSkinSid](#/components/schemas/RsSkinSid) constants.
+
+                      `null` until `get()` fills it.
+                  is_redirect_self:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the redirect after the form is made in the same tab: `true` in the same tab, `false` in a new one.
+
+                      Only for a skin that redirects after the form, the skin of the lead capture widget. `null` on
+                      `post()` keeps the stored value.
+                  k_location:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Key of the location of the skin. The location belongs to the business of the skin.
+
+
+
+                      In the result of `get()` `null` means that the skin has no location. On
+                      `post()` `null` keeps the stored location, and an empty string takes the location away. Not
+                      for the skin of the lead capture widget.
+                  s_less:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Custom LESS of the skin. At most 131072 bytes, and `@import` is not allowed.
+
+                      Only for a skin whose LESS may be edited. `null` on `post()` keeps the stored LESS.
+                  s_skin:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Name of the skin. Not blank, at most 32 characters.
+
+                      Only for a skin whose name may be edited. `null` on `post()` keeps the stored name.
+                  text_confirmation:
+                    type:
+                      - string
+                      - 'null'
+                    maxLength: 65535
+                    description: |-
+                      Thank-you text shown after the form.
+
+                      Only for a skin with a thank-you text, the skin of the lead capture widget. A blank text is the default text.
+                      A text longer than the limit of the skin, 250 characters for the lead capture widget, is refused when the skin
+                      does not redirect, and is not kept when it does. At most 65535 characters are accepted. An empty string in the
+                      result of `get()` means the default text. `null` on `post()` keeps the
+                      stored text.
+                  url_redirect:
+                    type:
+                      - string
+                      - 'null'
+                    maxLength: 65535
+                    description: |-
+                      URL of the redirect after the form, at most 65535 characters. An empty string for no redirect.
+
+                      Only for a skin that redirects after the form, the skin of the lead capture widget. `null` on
+                      `post()` keeps the stored URL.
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Gets the editable values of a widget skin of the business.'
+      description: |-
+        Returns the type of the skin, every element of the skin with its stored value under the key that
+        `post()` takes, and the stored name, custom LESS, location, redirect and thank-you text. The
+        staff members who may view or edit the widgets of the business have access.
+      tags:
+        - Skin
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business of the skin.'
+        -
+          name: k_skin
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the skin.'
+      x-instance-get-key: 'k_business,k_skin'
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+    post:
+      operationId: Wl.Skin.Edit.SkinEdit.post
+      responses:
+        '200':
+          description: 'Successful response.'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Saves a widget skin of the business.'
+      description: |-
+        Saves the sent values of the skin elements and the sent name, custom LESS, location, redirect and thank-you
+        text. Everything that is not sent keeps its stored value. A value that the type of the skin does not have is
+        refused. Fires the effects of the skin editor of the back office, and logs the change. The staff members who may
+        edit the widgets of the business have access.
+      tags:
+        - Skin
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business of the skin.'
+        -
+          name: k_skin
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the skin.'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                a_field:
+                  type:
+                    - object
+                    - 'null'
+                  description: |-
+                    The values of the skin elements.
+
+                    A key is the name of a skin value and the name of its element, separated by `/`: `filter-show/show_combo`. A
+                    value is the value of that element, a string.
+
+                    The result of `get()` lists every element of the skin with its stored value. To save, send
+                    only the elements to change: the elements that are not sent keep their values. `null` on
+                    `post()` means that no element is changed.
+                  additionalProperties:
+                    type: string
+                is_redirect_self:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the redirect after the form is made in the same tab: `true` in the same tab, `false` in a new one.
+
+                    Only for a skin that redirects after the form, the skin of the lead capture widget. `null` on
+                    `post()` keeps the stored value.
+                k_location:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Key of the location of the skin. The location belongs to the business of the skin.
+
+
+
+                    In the result of `get()` `null` means that the skin has no location. On
+                    `post()` `null` keeps the stored location, and an empty string takes the location away. Not
+                    for the skin of the lead capture widget.
+                s_less:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Custom LESS of the skin. At most 131072 bytes, and `@import` is not allowed.
+
+                    Only for a skin whose LESS may be edited. `null` on `post()` keeps the stored LESS.
+                s_skin:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Name of the skin. Not blank, at most 32 characters.
+
+                    Only for a skin whose name may be edited. `null` on `post()` keeps the stored name.
+                text_confirmation:
+                  type:
+                    - string
+                    - 'null'
+                  maxLength: 65535
+                  description: |-
+                    Thank-you text shown after the form.
+
+                    Only for a skin with a thank-you text, the skin of the lead capture widget. A blank text is the default text.
+                    A text longer than the limit of the skin, 250 characters for the lead capture widget, is refused when the skin
+                    does not redirect, and is not kept when it does. At most 65535 characters are accepted. An empty string in the
+                    result of `get()` means the default text. `null` on `post()` keeps the
+                    stored text.
+                url_redirect:
+                  type:
+                    - string
+                    - 'null'
+                  maxLength: 65535
+                  description: |-
+                    URL of the redirect after the form, at most 65535 characters. An empty string for no redirect.
+
+                    Only for a skin that redirects after the form, the skin of the lead capture widget. `null` on
+                    `post()` keeps the stored URL.
+      x-instance-get-key: 'k_business,k_skin'
       x-rate-limit:
         -
           limit: 200000
@@ -116408,6 +118687,421 @@ paths:
         -
           limit: 200000
           period: 3600
+  /Wl/Classes/Period/Edit/PeriodEdit.json:
+    delete:
+      operationId: Wl.Classes.Period.Edit.PeriodEdit.delete
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_class_period_remove:
+                    type: array
+                    description: 'Keys of the schedules of the removed instance.'
+                    items:
+                      type: string
+                  k_class_take:
+                    type:
+                      - string
+                      - 'null'
+                    description: 'Key of the instance of the event that took over the requirements of the visits of the removed instance.'
+                required:
+                  - a_class_period_remove
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Removes an instance of an event with all its sessions.'
+      description: |-
+        Removes an instance of an event whose enrollment block has another active instance, as the Remove button of the
+        list of the schedules of an event does. The requirements of the visits of the instance pass to another active
+        instance, which is returned. An instance with a visit that is not cancelled is refused with the error `visit-x`,
+        and a class that is not an event and the last active instance of an event with the error `instance-last`.
+        Requires the access to the backend of the business and the right to edit the class or the event.
+      tags:
+        - Classes
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business.'
+        -
+          name: k_class
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            Key of a class or of an event instance of the business.
+
+            On POST the schedules are added to it, or, with [PeriodEditApi::$is_block_new](/Wl/Classes/Period/Edit/PeriodEdit.json), it is the instance that
+            the new instance copies. On DELETE it is the instance to remove: an instance of an event whose block has another
+            active instance.
+      x-instance-get-key: k_business
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+    post:
+      operationId: Wl.Classes.Period.Edit.PeriodEdit.post
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_class_period:
+                    type: array
+                    description: |-
+                      The added schedules, one for every day of the week and every start time.
+
+                      Each schedule has the following structure:
+                    items:
+                      type: object
+                      properties:
+                        dt_time:
+                          type: string
+                          description: 'The start time of the sessions of the schedule, local, in MySQL format: `18:30:00`.'
+                        i_day:
+                          type: integer
+                          format: int32
+                          description: 'The day of the week of the sessions. One of [ADateWeekSid](#/components/schemas/ADateWeekSid) constants.'
+                        k_class_period:
+                          type: string
+                          description: 'Key of the schedule.'
+                      required:
+                        - dt_time
+                        - i_day
+                        - k_class_period
+                  is_postpone:
+                    type: boolean
+                    description: |-
+                      Whether the clients enrolled in the whole event are booked into the new sessions later, by a background task,
+                      because there are too many of them.
+                  is_tuition_fail:
+                    type: boolean
+                    description: |-
+                      Whether the new instance of the event is added, but it could not be linked to the tuition plan
+                      [PeriodEditApi::$text_tuition_id](/Wl/Classes/Period/Edit/PeriodEdit.json).
+                  k_class_new:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Key of the new instance of the event, with [PeriodEditApi::$is_block_new](/Wl/Classes/Period/Edit/PeriodEdit.json).
+
+
+                      `null` when no instance is added.
+                required:
+                  - a_class_period
+                  - is_postpone
+                  - is_tuition_fail
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Adds schedules of a class or of an event, with their sessions.'
+      description: |-
+        Adds a schedule for every day of the week and every start time, as the form that adds a schedule in the back
+        office does, with the same checks and the same effects: the clients enrolled in the whole event are booked into
+        the new sessions of a block event, and the new sessions are promoted by the automations of the business, unless
+        `is_notify_skip` is set. With `is_block_new` a new instance of the event is added, and the schedules are added
+        to it. A schedule of one date on a closed day of the location needs the confirmation `is_confirm`: without it
+        the request is refused with the error `holiday`. Requires the access to the backend of the business and the
+        right to schedule the class; during an import of the schedules the business is refused with the error `import`.
+        Returns the added schedules.
+      tags:
+        - Classes
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business.'
+        -
+          name: k_class
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            Key of a class or of an event instance of the business.
+
+            On POST the schedules are added to it, or, with [PeriodEditApi::$is_block_new](/Wl/Classes/Period/Edit/PeriodEdit.json), it is the instance that
+            the new instance copies. On DELETE it is the instance to remove: an instance of an event whose block has another
+            active instance.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                a_day:
+                  type: array
+                  description: |-
+                    Days of the week of the schedules. One of [ADateWeekSid](#/components/schemas/ADateWeekSid) constants each.
+
+                    A schedule is added for every day and every start time of [PeriodEditApi::$a_start](/Wl/Classes/Period/Edit/PeriodEdit.json). The days must fall
+                    between [PeriodEditApi::$dl_start](/Wl/Classes/Period/Edit/PeriodEdit.json) and [PeriodEditApi::$dl_end](/Wl/Classes/Period/Edit/PeriodEdit.json).
+                  items:
+                    $ref: '#/components/schemas/ADateWeekSid'
+                a_resource:
+                  type: array
+                  description: |-
+                    Keys of the assets that the sessions of the schedules take. Each asset is of the location of the schedules and of
+                    a kind that the class may take.
+                  items:
+                    type: string
+                a_staff:
+                  type: array
+                  description: |-
+                    Staff members who lead the sessions. At least one.
+
+                    Each staff member has the following structure:
+                  items:
+                    type: object
+                    properties:
+                      k_staff_pay:
+                        type: string
+                        description: 'Key of the pay rate of the staff member for the sessions. A pay rate of this staff member.'
+                      uid_staff:
+                        type: string
+                        description: 'Key of the staff member. A staff member of the business who may lead the classes, or the events for an event.'
+                    required:
+                      - uid_staff
+                a_start:
+                  type: array
+                  description: |-
+                    Start times of the sessions, with their durations. At least one.
+
+                    Each start time has the following structure:
+                  items:
+                    type: object
+                    properties:
+                      dt_time:
+                        type: string
+                        description: 'The start time of the sessions, local, in MySQL format with zero seconds: `18:30:00`.'
+                      i_duration:
+                        type: integer
+                        format: int32
+                        description: |-
+                          The duration of the sessions in minutes, from 1 to `DURATION_MAX`: the form offers
+                          whole hours from 0 to 12 and minutes from 0 to 59.
+                    required:
+                      - dt_time
+                      - i_duration
+                a_virtual_location:
+                  type: array
+                  description: |-
+                    Keys of the locations from which the clients may book the virtual sessions. Used for a virtual class with
+                    [PeriodEditApi::$has_virtual_location](/Wl/Classes/Period/Edit/PeriodEdit.json) set. Each is a location of the business.
+                  items:
+                    type: string
+                dl_end:
+                  type:
+                    - string
+                    - 'null'
+                  format: date
+                  description: |-
+                    The last date of the schedules, local, in MySQL format: `2026-06-30`.
+
+                    `null` for a schedule of a class without an end. An event always has an end date: for a single date it is equal
+                    to [PeriodEditApi::$dl_start](/Wl/Classes/Period/Edit/PeriodEdit.json).
+                dl_start:
+                  type: string
+                  format: date
+                  description: 'The first date of the schedules, local, in MySQL format: `2026-06-01`.'
+                dtl_publish:
+                  type:
+                    - string
+                    - 'null'
+                  format: date-time
+                  description: |-
+                    The date and the time when the sessions are shown to the clients, local, in MySQL format: `2026-05-25 09:00:00`.
+
+                    `null` to show them at once.
+                dtl_unpublish:
+                  type:
+                    - string
+                    - 'null'
+                  format: date-time
+                  description: |-
+                    The date and the time when the sessions are hidden from the clients, local, in MySQL format:
+                    `2026-07-01 00:00:00`.
+
+                    `null` to not hide them.
+                has_virtual_location:
+                  type: boolean
+                  description: |-
+                    Whether the clients of other locations, [PeriodEditApi::$a_virtual_location](/Wl/Classes/Period/Edit/PeriodEdit.json), may book the virtual
+                    sessions. Used for a virtual class.
+                html_staff_note:
+                  type: string
+                  minLength: 0
+                  maxLength: 16383
+                  description: |-
+                    The staff note of the schedules, which the staff sees on the attendance list. 600 visible characters at most.
+                    An event has no staff note, and this field is ignored for it.
+
+                    A longer HTML is refused before the sanitizer reads it, because the limit of the visible text is checked only
+                    after the cleaning. 16383 characters of 4 bytes of UTF-8 each fill the `blob` column of the note.
+                i_available:
+                  type: integer
+                  format: int32
+                  minimum: 0
+                  description: |-
+                    The number of the spots of the sessions that are offered through `WellnessLiving` Promote, with
+                    [PeriodEditApi::$is_prospect](/Wl/Classes/Period/Edit/PeriodEdit.json) set. It is not more than the capacity.
+                i_capacity:
+                  type:
+                    - integer
+                    - 'null'
+                  format: int32
+                  minimum: 0
+                  description: |-
+                    The capacity of the sessions.
+
+                    `null` to take the capacity of the class, or the capacity of the event that new sessions get.
+                i_repeat:
+                  type: integer
+                  format: int32
+                  minimum: 1
+                  description: |-
+                    How many periods of [PeriodEditApi::$id_repeat](/Wl/Classes/Period/Edit/PeriodEdit.json) the sessions repeat after: `2` with a week for every other
+                    week. A schedule of one date always takes the default.
+                  default: 1
+                id_repeat:
+                  $ref: '#/components/schemas/ADurationSid'
+                  description: 'The period that the sessions repeat by. One of [ADurationSid](#/components/schemas/ADurationSid) constants.'
+                is_block_new:
+                  type: boolean
+                  description: |-
+                    Whether a new instance of the event [PeriodEditApi::$k_class](/Wl/Classes/Period/Edit/PeriodEdit.json) is added, a copy of it, and the schedules
+                    are added to the new instance. Used for an event only.
+                is_class_pass:
+                  type: boolean
+                  description: 'Whether the sessions may be booked through `ClassPass`.'
+                is_confirm:
+                  type: boolean
+                  description: |-
+                    Whether a schedule of one date on a closed day of the location is confirmed.
+
+                    Without it such a schedule is refused with the error `holiday`, and its message asks whether to schedule.
+                is_gym_pass:
+                  type: boolean
+                  description: 'Whether the sessions may be booked through `GymPass`.'
+                is_notify_skip:
+                  type: boolean
+                  description: 'Whether the new sessions are not promoted to the clients by the automations of the business.'
+                is_prospect:
+                  type: boolean
+                  description: |-
+                    Whether a part of the spots of the sessions is offered through `WellnessLiving` Promote, see
+                    [PeriodEditApi::$i_available](/Wl/Classes/Period/Edit/PeriodEdit.json).
+                k_location:
+                  type: string
+                  description: 'Key of the location of the schedules. A location of the business.'
+                m_price:
+                  type:
+                    - string
+                    - 'null'
+                  minimum: 0.0
+                  maxLength: 31
+                  description: |-
+                    The price of a session for a drop-in.
+
+                    `null` to take the price of the class. The price of a block event is always the price of the event.
+                    The column of the price is `decimal(30,2)`, so a longer amount is refused.
+                m_revenue_class_pass:
+                  type: string
+                  minimum: 0.0
+                  maxLength: 31
+                  description: 'The amount that the business gets for a visit booked through `ClassPass`.'
+                m_revenue_gym_pass:
+                  type: string
+                  minimum: 0.0
+                  maxLength: 31
+                  description: 'The amount that the business gets for a visit booked through `GymPass`.'
+                s_room:
+                  type: string
+                  description: 'The room of the sessions. 1024 characters at most.'
+                s_special:
+                  type: string
+                  description: 'Special instructions for the clients of the sessions. 16384 characters at most.'
+                text_tuition_id:
+                  type: string
+                  maxLength: 255
+                  description: |-
+                    Key of the tuition plan that the new instance of the event is linked to, with
+                    [PeriodEditApi::$is_block_new](/Wl/Classes/Period/Edit/PeriodEdit.json). An active plan of the business.
+
+                    An empty string to not link the instance.
+                url_join:
+                  type: string
+                  description: |-
+                    The link to join the sessions of a virtual class of a service that is not integrated. 1024 characters at most.
+                    Another class refuses a link.
+              required:
+                - a_day
+                - a_resource
+                - a_staff
+                - a_start
+                - a_virtual_location
+                - dl_start
+                - has_virtual_location
+                - html_staff_note
+                - i_available
+                - i_repeat
+                - id_repeat
+                - is_block_new
+                - is_class_pass
+                - is_confirm
+                - is_gym_pass
+                - is_notify_skip
+                - is_prospect
+                - k_location
+                - m_revenue_class_pass
+                - m_revenue_gym_pass
+                - s_room
+                - s_special
+                - text_tuition_id
+                - url_join
+      x-instance-get-key: k_business
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
   /Wl/Classes/Period/Add/EventList.json:
     get:
       operationId: Wl.Classes.Period.Add.EventList.get
@@ -116659,6 +119353,11 @@ paths:
                         id_program:
                           $ref: '#/components/schemas/RsProgramSid'
                           description: 'The program of the Purchase Option. One of the [RsProgramSid](#/components/schemas/RsProgramSid) constants.'
+                        id_program_category:
+                          $ref: '#/components/schemas/RsProgramCategorySid'
+                          description: |-
+                            The service category of the program of the Purchase Option. One of the [RsProgramCategorySid](#/components/schemas/RsProgramCategorySid)
+                            constants.
                         id_program_type:
                           $ref: '#/components/schemas/RsProgramTypeSid'
                           description: 'The type of the Purchase Option. One of the [RsProgramTypeSid](#/components/schemas/RsProgramTypeSid) constants.'
@@ -116742,6 +119441,7 @@ paths:
                         - i_client
                         - i_quantity_limit
                         - id_program
+                        - id_program_category
                         - id_program_type
                         - is_active
                         - is_introductory
@@ -127554,6 +130254,25 @@ paths:
                         id_purchase_item:
                           $ref: '#/components/schemas/RsPurchaseItemSid'
                           description: 'Type of the purchase item. One of the [RsPurchaseItemSid](#/components/schemas/RsPurchaseItemSid) constants.'
+                        is_pay_now:
+                          type: boolean
+                          description: |-
+                            `true` if the staff member books and then pays for the booking in the store right after it (Quick Buy).
+                            Then a staff member without the privilege to book clients unpaid for a recurring booking gets the
+                            sessions of a series of less than 25 sessions that stay unpaid as requests, which are removed after an
+                            hour unless they are paid.
+                            `false` for a plain booking: then a staff member without the privilege to book clients unpaid for a
+                            recurring booking is refused a recurring series that would leave any session that is not free unpaid:
+                            with the `recurring-promotion-nx` error for a series of less than 25 sessions, and with the
+                            `recurring-visit-count` error for a series of 25 sessions or more, even when the Purchase Option would
+                            cover it in full, unless every session is free.
+                            For a series of 25 sessions or more only the first session, which is booked at once, can become such
+                            a request. 
+                            What happens when the field is not sent depends on the mode. In the Elevate staff app
+                            ([ModeSid::SPA_BACKEND](#/components/schemas/Wl.Mode.ModeSid)) it is the same as `true`. In the back office web mode
+                            ([ModeSid::WEB_BACKEND](#/components/schemas/Wl.Mode.ModeSid)) the privilege is not checked at all, and both `true` and `false` work as
+                            in the Elevate staff app only when the field is sent. In the other modes the field does not change the
+                            booking.
                         is_unpaid_force:
                           type: boolean
                           description: 'If `true`, the appointment is booked as unpaid. Otherwise, this will be `false` to select an available Purchase Option.'
@@ -127580,6 +130299,8 @@ paths:
                           description: |-
                             The user's Purchase Option.
                             Specify this if you want to use a specific Purchase Option to pay for the booking.
+                            For a recurring booking, the Purchase Option must cover the first session; it pays the sessions it
+                            covers, and the other sessions are booked unpaid.
                         k_resource:
                           type: string
                           description: 'The asset booking. Specify this for separate asset bookings only.'
@@ -139090,9 +141811,9 @@ paths:
         The user is given by [PassportOtpApi::$uid](/Wl/Passport/Login/Enter/PassportOtp.json) or by [PassportOtpApi::$text_mail](/Wl/Passport/Login/Enter/PassportOtp.json). With the email, the
         limit of the submits from the IP address is checked and spent first; only then the request is refused when no
         account uses the email (`mail-nx`), when the account is an admin (`user-admin`) or a staff member of the
-        business, active or not (`user-staff`). The account that `get()` sent the code to is signed
-        in, even if the email gives another account by now; where it is not kept (the cache lost it), the account is found
-        by the email again. No account is created.
+        business, active or not (`user-staff`). The account is found by the email again, as in
+        `get()`: if the email gives another account by now (the account was merged into another
+        one), the code is not found for it and is refused. No account is created.
       tags:
         - Authentication
       parameters:
@@ -145425,24 +148146,40 @@ paths:
                       Field measurement unit ID.
 
                       One of the [MeasurementSid](#/components/schemas/Wl.Member.Progress.Field.MeasurementSid) constants.
+
+                      When the field is saved, a unit that is not sent or is empty keeps the saved unit.
                   id_type:
                     $ref: '#/components/schemas/Wl.Member.Progress.Field.TypeSid'
                     description: |-
                       Field type ID.
 
                       One of the [TypeSid](#/components/schemas/Wl.Member.Progress.Field.TypeSid) constants.
+
+                      When the field is saved, a type that is not sent or is empty keeps the saved type.
                   is_active:
                     type: boolean
-                    description: 'Whether field is active and should be displayed on page.'
+                    description: |-
+                      Whether field is active and should be displayed on page.
+
+                      When the field is saved, a value that is not sent keeps the saved value.
                   is_public:
                     type: boolean
-                    description: 'Whether this field is public. If this field is set to `false`, this field is not visible to clients.'
+                    description: |-
+                      Whether this field is public. If this field is set to `false`, this field is not visible to clients.
+
+                      When the field is saved, a value that is not sent keeps the saved value.
                   is_require:
                     type: boolean
-                    description: 'Whether field value is required for clients.'
+                    description: |-
+                      Whether field value is required for clients.
+
+                      When the field is saved, a value that is not sent keeps the saved value.
                   is_require_staff:
                     type: boolean
-                    description: 'Whether field value is required for staffs.'
+                    description: |-
+                      Whether field value is required for staffs.
+
+                      When the field is saved, a value that is not sent keeps the saved value.
                   text_title:
                     type:
                       - string
@@ -145451,7 +148188,10 @@ paths:
                       Field title.
                       Only titles of the custom progress fields can be changed.
 
-                      `null` If default title should be used.
+                      When the field is saved and the title is sent for a custom field, it is required and must not be empty. A title
+                      sent for a standard measurement is ignored.
+
+                      `null` if the title is not sent: the saved title is kept.
                 required:
                   - a_measurement
                   - a_type
@@ -145517,7 +148257,10 @@ paths:
                       Field title.
                       Only titles of the custom progress fields can be changed.
 
-                      `null` If default title should be used.
+                      When the field is saved and the title is sent for a custom field, it is required and must not be empty. A title
+                      sent for a standard measurement is ignored.
+
+                      `null` if the title is not sent: the saved title is kept.
         '400':
           $ref: '#/components/responses/400'
         '401':
@@ -145534,6 +148277,9 @@ paths:
       description: |-
         Updates the configuration of the specified progress field, validating measurement unit, type, and title
         constraints before persisting the changes. Logs the change when the field data is modified.
+
+        This is a partial update: only the values that are sent change. A value that is not sent keeps the saved one,
+        so a flag is switched off only by sending `false`.
       tags:
         - Members
       parameters:
@@ -145566,24 +148312,40 @@ paths:
                     Field measurement unit ID.
 
                     One of the [MeasurementSid](#/components/schemas/Wl.Member.Progress.Field.MeasurementSid) constants.
+
+                    When the field is saved, a unit that is not sent or is empty keeps the saved unit.
                 id_type:
                   $ref: '#/components/schemas/Wl.Member.Progress.Field.TypeSid'
                   description: |-
                     Field type ID.
 
                     One of the [TypeSid](#/components/schemas/Wl.Member.Progress.Field.TypeSid) constants.
+
+                    When the field is saved, a type that is not sent or is empty keeps the saved type.
                 is_active:
                   type: boolean
-                  description: 'Whether field is active and should be displayed on page.'
+                  description: |-
+                    Whether field is active and should be displayed on page.
+
+                    When the field is saved, a value that is not sent keeps the saved value.
                 is_public:
                   type: boolean
-                  description: 'Whether this field is public. If this field is set to `false`, this field is not visible to clients.'
+                  description: |-
+                    Whether this field is public. If this field is set to `false`, this field is not visible to clients.
+
+                    When the field is saved, a value that is not sent keeps the saved value.
                 is_require:
                   type: boolean
-                  description: 'Whether field value is required for clients.'
+                  description: |-
+                    Whether field value is required for clients.
+
+                    When the field is saved, a value that is not sent keeps the saved value.
                 is_require_staff:
                   type: boolean
-                  description: 'Whether field value is required for staffs.'
+                  description: |-
+                    Whether field value is required for staffs.
+
+                    When the field is saved, a value that is not sent keeps the saved value.
                 text_title:
                   type:
                     - string
@@ -145592,7 +148354,10 @@ paths:
                     Field title.
                     Only titles of the custom progress fields can be changed.
 
-                    `null` If default title should be used.
+                    When the field is saved and the title is sent for a custom field, it is required and must not be empty. A title
+                    sent for a standard measurement is ignored.
+
+                    `null` if the title is not sent: the saved title is kept.
               required:
                 - id_type
                 - is_active
@@ -153205,7 +155970,7 @@ components:
 
         Pay attention that all `\MailPrioritySid` must start with backslash.
 
-        Last used ID: 235.
+        Last used ID: 236.
 
         Values:
         - 220 (`ABANDONED_CHECKOUT`): Sent when a client abandons a checkout (used in automations).
@@ -153532,6 +156297,13 @@ components:
           * When status of a recurrently paid transaction is changed to [RsPayTransactionStatusSid::PURCHASE_OK](#/components/schemas/RsPayTransactionStatusSid).
 
           Should be disabled by default according to the task (see link below).
+        - 236 (`PAY_BANK_FAIL_STUDIO`): A bank payment of a client to the studio failed.
+
+          Sent to the staff of the studio when a waiting bank payment of Stripe (the Canadian pre-authorized debit or the
+          US bank debit) fails after the purchase, so that the studio knows that the client owes the amount again.
+
+          The class of the email is `Thoth\WlPay\Bank\Fail\Studio\Mail` of SAL, see [RsMailSid::SAL_CLASS](#/components/schemas/RsMailSid). It is a
+          text and not a `@see` link for the reason told at [RsMailSid::PAY_DISPUTE_FUNDS_FAIL](#/components/schemas/RsMailSid).
         - 228 (`PAY_DISPUTE_FUNDS_FAIL`): Funds of a Stripe dispute must be moved by hand.
 
           Sent to Finance when the recovery of the amount from the studio (the transfer reversal) or the repayment to the
@@ -153842,6 +156614,7 @@ components:
         - 227
         - 85
         - 116
+        - 236
         - 228
         - 229
         - 230
@@ -154052,6 +156825,7 @@ components:
         - PASSPORT_PASSKEY_REMOVE
         - PAY_ACCOUNT_INVOICE
         - PAY_AUTOMATIC_SUCCESS
+        - PAY_BANK_FAIL_STUDIO
         - PAY_DISPUTE_FUNDS_FAIL
         - PAY_DISPUTE_STUDIO
         - PAY_DISPUTE_SUPPORT
@@ -154499,6 +157273,14 @@ components:
           * When status of a recurrently paid transaction is changed to {@link \RsPayTransactionStatusSid::PURCHASE_OK}.
 
           Should be disabled by default according to the task (see link below).
+        - |-
+          A bank payment of a client to the studio failed.
+
+          Sent to the staff of the studio when a waiting bank payment of Stripe (the Canadian pre-authorized debit or the
+          US bank debit) fails after the purchase, so that the studio knows that the client owes the amount again.
+
+          The class of the email is `Thoth\WlPay\Bank\Fail\Studio\Mail` of SAL, see {@link \RsMailSid::SAL_CLASS}. It is a
+          text and not a `@see` link for the reason told at {@link \RsMailSid::PAY_DISPUTE_FUNDS_FAIL}.
         - |-
           Funds of a Stripe dispute must be moved by hand.
 
@@ -155715,6 +158497,31 @@ components:
         - 'Client will be asked to complete the quiz every time they book a service or purchase item.'
         - 'Client will be asked to complete the quiz the first time they book a service or purchase item.'
         - 'Client will be asked to complete the quiz only one time when they book a service or purchase item.'
+    Wl.Ticket.TicketContractStatusEnum:
+      type: integer
+      format: int32
+      description: |-
+        Status of the contract of a ticket order: the decision on the terms and conditions of the event that the order was
+        sold with.
+
+        The status is read from the decision saved at the sale, see [TicketContractStatusEnum::fromTerms()](#/components/schemas/Wl.Ticket.TicketContractStatusEnum).
+
+        Values:
+        - 1 (`AGREE`): The buyer agreed to the terms and conditions of the event.
+        - 3 (`NOT_REQUIRED`): The event had no terms and conditions when the order was sold, so there was nothing to agree to.
+        - 2 (`SKIP`): The staff member who made the sale skipped the terms and conditions of the event.
+      enum:
+        - 1
+        - 3
+        - 2
+      x-enum-varnames:
+        - AGREE
+        - NOT_REQUIRED
+        - SKIP
+      x-enum-descriptions:
+        - 'The buyer agreed to the terms and conditions of the event.'
+        - 'The event had no terms and conditions when the order was sold, so there was nothing to agree to.'
+        - 'The staff member who made the sale skipped the terms and conditions of the event.'
     Wl.Event.DenyReasonSid:
       type: integer
       format: int32
@@ -159348,6 +162155,152 @@ components:
         - 'Logo is a rectangle.'
         - 'Logo is a round.'
         - 'Logo is a square.'
+    AImageRepeatSid:
+      type:
+        - integer
+        - 'null'
+      format: int32
+      description: |-
+        Class to work with image repeat types. See more:
+        http://www.w3.org/TR/css3-background/#the-background-repeat.
+
+        Values:
+        - 1 (`REPEAT`): The image is repeated in this direction as often as needed to cover the background painting area.
+        - 2 (`REPEAT_NO`): The image is placed once and not repeated in this direction.
+        - 3 (`REPEAT_X`): Computes to `repeat no-repeat`.
+        - 4 (`REPEAT_Y`): Computes to `no-repeat repeat`.
+        - 5 (`ROUND`): The image is repeated as often as will fit within the background positioning area.
+        - 6 (`SPACE`): The image is repeated as often as will fit within the background positioning area without being clipped
+          and then the images are spaced out to fill the area.
+      enum:
+        - 1
+        - 2
+        - 3
+        - 4
+        - 5
+        - 6
+      x-enum-varnames:
+        - REPEAT
+        - REPEAT_NO
+        - REPEAT_X
+        - REPEAT_Y
+        - ROUND
+        - SPACE
+      x-enum-descriptions:
+        - 'The image is repeated in this direction as often as needed to cover the background painting area.'
+        - 'The image is placed once and not repeated in this direction.'
+        - 'Computes to `repeat no-repeat`.'
+        - 'Computes to `no-repeat repeat`.'
+        - 'The image is repeated as often as will fit within the background positioning area.'
+        - |-
+          The image is repeated as often as will fit within the background positioning area without being clipped
+          and then the images are spaced out to fill the area.
+    Wl.Schedule.ScheduleList.ShowDurationSid:
+      type:
+        - integer
+        - 'null'
+      format: int32
+      description: |-
+        List of types to show duration.
+
+        Last used ID: 3
+
+        Values:
+        - 1 (`HOURS`): Duration will be showed in hours.
+        - 2 (`HOURS_MINUTES`): Duration will be showed in format hh:mm.
+        - 3 (`MINUTES`): Duration will be showed in minutes.
+      enum:
+        - 1
+        - 2
+        - 3
+      x-enum-varnames:
+        - HOURS
+        - HOURS_MINUTES
+        - MINUTES
+      x-enum-descriptions:
+        - 'Duration will be showed in hours.'
+        - 'Duration will be showed in format hh:mm.'
+        - 'Duration will be showed in minutes.'
+    Wl.Schedule.Design.StaffNameSid:
+      type:
+        - integer
+        - 'null'
+      format: int32
+      description: |-
+        Staff name display options.
+
+        Last used ID: 5
+
+        Values:
+        - 3 (`FULL_FIRST_INITIAL_LAST_NAME`): Show initial first name and full last name staff.
+        - 1 (`FULL_FIRST_LAST_NAME`): Show full first and last name staff.
+        - 2 (`INITIAL_FIRST_FULL_LAST_NAME`): Show initial first name and full last name staff.
+        - 4 (`ONLY_FIST_NAME`): Show only first name staff.
+        - 5 (`POSITION`): Display job title instead staff member's name.
+      enum:
+        - 3
+        - 1
+        - 2
+        - 4
+        - 5
+      x-enum-varnames:
+        - FULL_FIRST_INITIAL_LAST_NAME
+        - FULL_FIRST_LAST_NAME
+        - INITIAL_FIRST_FULL_LAST_NAME
+        - ONLY_FIST_NAME
+        - POSITION
+      x-enum-descriptions:
+        - 'Show initial first name and full last name staff.'
+        - 'Show full first and last name staff.'
+        - 'Show initial first name and full last name staff.'
+        - 'Show only first name staff.'
+        - "Display job title instead staff member's name."
+    Wl.Schedule.Design.WeekDaySid:
+      type:
+        - integer
+        - 'null'
+      format: int32
+      description: |-
+        Start day of the week on the schedule.
+
+        Last used ID: 8
+
+        Values:
+        - 8 (`CURRENT_DAY`): Current day.
+        - 5 (`FRIDAY`): Friday.
+        - 1 (`MONDAY`): Monday.
+        - 6 (`SATURDAY`): Saturday.
+        - 7 (`SUNDAY`): Sunday.
+        - 4 (`THURSDAY`): Thursday.
+        - 2 (`TUESDAY`): Tuesday.
+        - 3 (`WEDNESDAY`): Wednesday.
+      enum:
+        - 8
+        - 5
+        - 1
+        - 6
+        - 7
+        - 4
+        - 2
+        - 3
+      x-enum-varnames:
+        - CURRENT_DAY
+        - FRIDAY
+        - MONDAY
+        - SATURDAY
+        - SUNDAY
+        - THURSDAY
+        - TUESDAY
+        - WEDNESDAY
+      x-enum-descriptions:
+        - 'Current day.'
+        - Friday.
+        - Monday.
+        - Saturday.
+        - Sunday.
+        - Thursday.
+        - Tuesday.
+        - Wednesday.
     RsBusinessPanelSid:
       type:
         - integer
@@ -161430,6 +164383,87 @@ components:
         - 'Access to view visit notes.'
         - 'Access to WellnessLiving Academy.'
         - 'Allow access to manage integration with Zapier.'
+    RsReportCategorySid:
+      type: integer
+      format: int32
+      description: |-
+        A list of report categories.
+
+        Last ID: 9.
+
+        Values:
+        - 2 (`ATTENDANCE`): Category reports on attendance.
+        - 1 (`CLIENT`): Category reports on clients.
+        - 9 (`DASHBOARD`): Category on dashboards.
+        - 6 (`FRANCHISE`): Corporate reports.
+
+          The one business gets summary information from the all business which are related to it.
+
+          For example, the franchisor gets information from the all franchisees.
+        - 7 (`INSURANCE`): Insurance and reimbursements reports.
+        - 5 (`MAIL`): Category reports on mail.
+        - 8 (`METRIC`): Metrics category.
+        - 4 (`SALE`): Category reports on sales.
+        - 3 (`STAFF`): Category reports on staff.
+      enum:
+        - 2
+        - 1
+        - 9
+        - 6
+        - 7
+        - 5
+        - 8
+        - 4
+        - 3
+      x-enum-varnames:
+        - ATTENDANCE
+        - CLIENT
+        - DASHBOARD
+        - FRANCHISE
+        - INSURANCE
+        - MAIL
+        - METRIC
+        - SALE
+        - STAFF
+      x-enum-descriptions:
+        - 'Category reports on attendance.'
+        - 'Category reports on clients.'
+        - 'Category on dashboards.'
+        - |-
+          Corporate reports.
+
+          The one business gets summary information from the all business which are related to it.
+
+          For example, the franchisor gets information from the all franchisees.
+        - 'Insurance and reimbursements reports.'
+        - 'Category reports on mail.'
+        - 'Metrics category.'
+        - 'Category reports on sales.'
+        - 'Category reports on staff.'
+    Wl.Privilege.ButtonTypeSid:
+      type:
+        - integer
+        - 'null'
+      format: int32
+      description: |-
+        A list of buttons' apply to types.
+
+        Values:
+        - 2 (`ALL`): Apply to all schedules.
+        - 3 (`CUSTOM`): Custom possibility to set for classes, appointments, enrollments and assets.
+        - 1 (`MY`): Apply to my schedules.
+      enum:
+        - 2
+        - 3
+        - 1
+      x-enum-varnames:
+        - ALL
+        - CUSTOM
+        - MY
+      x-enum-descriptions:
+        - 'Apply to all schedules.'
+        - 'Custom possibility to set for classes, appointments, enrollments and assets.'
+        - 'Apply to my schedules.'
     Wl.Service.BookableSid:
       type: integer
       format: int32
@@ -161709,50 +164743,6 @@ components:
         - 'Appointment name in header.'
         - 'Client name in header.'
         - 'Staff name in header.'
-    Wl.Schedule.Design.WeekDaySid:
-      type: integer
-      format: int32
-      description: |-
-        Start day of the week on the schedule.
-
-        Last used ID: 8
-
-        Values:
-        - 8 (`CURRENT_DAY`): Current day.
-        - 5 (`FRIDAY`): Friday.
-        - 1 (`MONDAY`): Monday.
-        - 6 (`SATURDAY`): Saturday.
-        - 7 (`SUNDAY`): Sunday.
-        - 4 (`THURSDAY`): Thursday.
-        - 2 (`TUESDAY`): Tuesday.
-        - 3 (`WEDNESDAY`): Wednesday.
-      enum:
-        - 8
-        - 5
-        - 1
-        - 6
-        - 7
-        - 4
-        - 2
-        - 3
-      x-enum-varnames:
-        - CURRENT_DAY
-        - FRIDAY
-        - MONDAY
-        - SATURDAY
-        - SUNDAY
-        - THURSDAY
-        - TUESDAY
-        - WEDNESDAY
-      x-enum-descriptions:
-        - 'Current day.'
-        - Friday.
-        - Monday.
-        - Saturday.
-        - Sunday.
-        - Thursday.
-        - Tuesday.
-        - Wednesday.
     Wl.Resource.ResourceCategoryEnum:
       type: integer
       format: int32
@@ -163097,63 +166087,6 @@ components:
         - '"Batch Reconciliation Summary" report page.'
         - '"Sales Details by Location" report page.'
         - '"Sales Summary By Location" report page.'
-    RsReportCategorySid:
-      type: integer
-      format: int32
-      description: |-
-        A list of report categories.
-
-        Last ID: 9.
-
-        Values:
-        - 2 (`ATTENDANCE`): Category reports on attendance.
-        - 1 (`CLIENT`): Category reports on clients.
-        - 9 (`DASHBOARD`): Category on dashboards.
-        - 6 (`FRANCHISE`): Corporate reports.
-
-          The one business gets summary information from the all business which are related to it.
-
-          For example, the franchisor gets information from the all franchisees.
-        - 7 (`INSURANCE`): Insurance and reimbursements reports.
-        - 5 (`MAIL`): Category reports on mail.
-        - 8 (`METRIC`): Metrics category.
-        - 4 (`SALE`): Category reports on sales.
-        - 3 (`STAFF`): Category reports on staff.
-      enum:
-        - 2
-        - 1
-        - 9
-        - 6
-        - 7
-        - 5
-        - 8
-        - 4
-        - 3
-      x-enum-varnames:
-        - ATTENDANCE
-        - CLIENT
-        - DASHBOARD
-        - FRANCHISE
-        - INSURANCE
-        - MAIL
-        - METRIC
-        - SALE
-        - STAFF
-      x-enum-descriptions:
-        - 'Category reports on attendance.'
-        - 'Category reports on clients.'
-        - 'Category on dashboards.'
-        - |-
-          Corporate reports.
-
-          The one business gets summary information from the all business which are related to it.
-
-          For example, the franchisor gets information from the all franchisees.
-        - 'Insurance and reimbursements reports.'
-        - 'Category reports on mail.'
-        - 'Metrics category.'
-        - 'Category reports on sales.'
-        - 'Category reports on staff.'
     Wl.Business.Account.Subscription.Fitbuilder.FitbuilderSubscriptionSid:
       type: integer
       format: int32
