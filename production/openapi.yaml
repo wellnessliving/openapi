@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261202061156
+  version: 1.1.20261203035926
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -48256,7 +48256,9 @@ paths:
                               description: 'The total amount that will be charged for the tuition item when during purchase.'
                             m_deferred:
                               type: string
-                              description: 'The part of the tuition cost that is not charged during purchase.'
+                              description: |-
+                                The part of the tuition cost that is not charged during purchase. Always `0.00` for a tuition
+                                  billed as memberships: the days of the period that are gone are not billed at all.
                         k_login_prize:
                           type: string
                           description: 'Key of login prize used on item.'
@@ -48370,9 +48372,10 @@ paths:
                       The amount that has to be charged right now for the cart.
 
                       Equals [CartApi::$m_total](/Wl/Catalog/Cart/Cart.json) for everything that is paid for in full at once. A tuition
-                      defers a part of its cost to an installment plan or to a membership schedule, and `m_total`
-                      covers the full cost regardless, so this is the amount to put into the payment form. It is
-                      `m_total` minus `a_config.m_deferred` of every tuition item in [CartApi::$a_item](/Wl/Catalog/Cart/Cart.json).
+                      defers a part of its cost to an installment plan, and `m_total` covers the full cost
+                      regardless, so this is the amount to put into the payment form. A tuition billed as memberships
+                      defers nothing: its part of `m_total` is the prorated first payment. It is `m_total` minus
+                      `a_config.m_deferred` of every tuition item in [CartApi::$a_item](/Wl/Catalog/Cart/Cart.json).
                     default: '0.00'
                   m_discount:
                     type:
@@ -48565,7 +48568,9 @@ paths:
                       description: 'The total amount that will be charged for the tuition item when during purchase.'
                     m_deferred:
                       type: string
-                      description: 'The part of the tuition cost that is not charged during purchase.'
+                      description: |-
+                        The part of the tuition cost that is not charged during purchase. Always `0.00` for a tuition
+                          billed as memberships: the days of the period that are gone are not billed at all.
                 k_login_prize:
                   type: string
                   description: 'Key of login prize used on item.'
@@ -48910,6 +48915,11 @@ paths:
                                   Discount applied to the event price.
                                   Staff-only: ignored when sent by a client.
                                 properties:
+                                  f_discount_percent:
+                                    type: string
+                                    description: |-
+                                      Discount in percents of the event price, more than `0` and not more than `100`.
+                                        When set, `m_discount` is ignored and calculated from the price.
                                   is_recurrent:
                                     type: boolean
                                     description: 'Whether the discount should also apply to the recurring membership payments.'
@@ -87785,11 +87795,27 @@ paths:
         When a search string is provided, returns clients whose name or email matches the query within the specified
         business. When the search string is empty, returns recently viewed clients. Each result includes the client's
         name, email, phone, member ID, and user key.
+
+        At a business with Dynamic ID the live dynamic barcode of a client is still matched first. While QUICK Auto
+        Check-In of the current staff member is on, nothing else is matched, unless
+        [ListApi::$is_auto_check_in_ignore](/Wl/Login/Search/StaffApp/List.json) is `true`.
       tags:
         - Login
       parameters:
         -
           $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: is_auto_check_in_ignore
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` - the search ignores the setting of QUICK Auto Check-In of the current staff member, so at a business with
+            Dynamic ID clients are found by name, email, phone or client ID, and not only by the live dynamic barcode.
+
+            `false` - the setting is followed: while QUICK Auto Check-In is on, a business with Dynamic ID finds a client by
+            the live dynamic barcode only.
         -
           name: is_franchisee_search_wide
           in: query
@@ -87810,7 +87836,11 @@ paths:
           required: true
           schema:
             type: string
-          description: 'The search string. Clients can be matched by name or email.'
+          description: |-
+            The search string. Clients can be matched by name or email.
+
+            At a business with Dynamic ID the live dynamic barcode of a client is still matched first, see
+            [ListApi::$is_auto_check_in_ignore](/Wl/Login/Search/StaffApp/List.json).
       x-instance-get-key: 'text_search,k_business,is_franchisee_search_wide'
       x-rate-limit:
         -
@@ -88048,7 +88078,8 @@ paths:
                             type: string
                             description: |-
                               The part of the event cost that is not charged right now, including tax. Goes to the
-                              installment plan or to the membership schedule, depending on the tuition billing mode.
+                              installment plan. Always `0.00` for a tuition billed as memberships: the days of the period that
+                              are gone are not billed at all, and the amounts of the cart are the prorated first payment.
                           m_discount:
                             type: string
                             description: 'Total discount amount applied to the event, `0.00` if there is none.'
@@ -88150,9 +88181,10 @@ paths:
                       The amount that has to be charged right now for the given purchase options.
 
                       Equals [PurchaseElementGroupApi::$m_cost](/Wl/Book/Process/Purchase/PurchaseElementGroup.json) for everything that is paid for in full at
-                      once. A tuition defers a part of its cost to an installment plan or to a membership schedule,
-                      and `m_cost` covers the full cost regardless, so this is the amount to put into the payment
-                      form. It is `m_cost` minus `a_config.m_deferred` of every tuition item in
+                      once. A tuition defers a part of its cost to an installment plan, and `m_cost` covers the full
+                      cost regardless, so this is the amount to put into the payment form (a tuition billed as
+                      memberships defers nothing, its `m_cost` is the prorated first payment). It is `m_cost` minus
+                      `a_config.m_deferred` of every tuition item in
                       [PurchaseElementGroupApi::$a_purchase_item](/Wl/Book/Process/Purchase/PurchaseElementGroup.json).
                   m_checkout_tax:
                     type: string
@@ -88167,8 +88199,8 @@ paths:
                     description: |-
                       The total cost of the given purchase options.
 
-                      For a tuition this is the full cost, including whatever is deferred to an installment plan or
-                      to a membership schedule.
+                      For a tuition this is the full cost, including whatever is deferred to an installment plan; for
+                      a tuition billed as memberships it is the prorated first payment.
                   m_discount:
                     type: string
                     description: 'The amount of the whole discount for the given purchase options.'
@@ -88289,7 +88321,8 @@ paths:
                     type: string
                     description: |-
                       The part of the event cost that is not charged right now, including tax. Goes to the
-                      installment plan or to the membership schedule, depending on the tuition billing mode.
+                      installment plan. Always `0.00` for a tuition billed as memberships: the days of the period that
+                      are gone are not billed at all, and the amounts of the cart are the prorated first payment.
                   m_discount:
                     type: string
                     description: 'Total discount amount applied to the event, `0.00` if there is none.'
@@ -88594,8 +88627,8 @@ paths:
                                   type: string
                                   description: |-
                                     The part of the event cost that is not charged right now, including tax. Goes
-                                         to the installment plan or to the membership schedule, depending on the
-                                         tuition billing mode.
+                                         to the installment plan. Always `0.00` for a tuition billed as memberships: the
+                                         days of the period that are gone are not billed at all.
                                 m_discount:
                                   type: string
                                   description: 'Total discount amount applied to the event, `0.00` if there is none.'
@@ -88742,9 +88775,10 @@ paths:
                       The amount that has to be charged right now for the given purchase options.
 
                       Equals [PurchaseElementGroupApi::$m_cost](/Wl/Book/Process/Purchase/PurchaseElementGroup.json) for everything that is paid for in full at
-                      once. A tuition defers a part of its cost to an installment plan or to a membership schedule,
-                      and `m_cost` covers the full cost regardless, so this is the amount to put into the payment
-                      form. It is `m_cost` minus `a_config.m_deferred` of every tuition item in
+                      once. A tuition defers a part of its cost to an installment plan, and `m_cost` covers the full
+                      cost regardless, so this is the amount to put into the payment form (a tuition billed as
+                      memberships defers nothing, its `m_cost` is the prorated first payment). It is `m_cost` minus
+                      `a_config.m_deferred` of every tuition item in
                       [PurchaseElementGroupApi::$a_purchase_item](/Wl/Book/Process/Purchase/PurchaseElementGroup.json).
                   m_checkout_tax:
                     type: string
@@ -88759,8 +88793,8 @@ paths:
                     description: |-
                       The total cost of the given purchase options.
 
-                      For a tuition this is the full cost, including whatever is deferred to an installment plan or
-                      to a membership schedule.
+                      For a tuition this is the full cost, including whatever is deferred to an installment plan; for
+                      a tuition billed as memberships it is the prorated first payment.
                   m_discount:
                     type: string
                     description: 'The amount of the whole discount for the given purchase options.'
@@ -88808,8 +88842,9 @@ paths:
         Validates each item in `a_purchase_item` (type, key, installment eligibility, and prize applicability),
         applies discount codes, login-type discounts, and installment adjustments, then accumulates price, subtotal,
         discount, tax, and cost totals across all items and returns them as result fields. For tuition
-        items the totals cover the full cost, so the amount that has to be charged right now, and the
-        tax portion of it, are reported separately in [PurchaseElementGroupApi::$m_checkout](/Wl/Book/Process/Purchase/PurchaseElementGroup.json) and
+        items the totals cover the full cost (the prorated first payment for a tuition billed as memberships),
+        so the amount that has to be charged right now, and the tax portion of it, are reported separately in
+        [PurchaseElementGroupApi::$m_checkout](/Wl/Book/Process/Purchase/PurchaseElementGroup.json) and
         [PurchaseElementGroupApi::$m_checkout_tax](/Wl/Book/Process/Purchase/PurchaseElementGroup.json), and the per-component split is written back
         into `a_config` of the item it belongs to.
       tags:
@@ -88902,8 +88937,8 @@ paths:
                           type: string
                           description: |-
                             The part of the event cost that is not charged right now, including tax. Goes
-                                 to the installment plan or to the membership schedule, depending on the
-                                 tuition billing mode.
+                                 to the installment plan. Always `0.00` for a tuition billed as memberships: the
+                                 days of the period that are gone are not billed at all.
                         m_discount:
                           type: string
                           description: 'Total discount amount applied to the event, `0.00` if there is none.'
@@ -89166,7 +89201,8 @@ paths:
                               type: string
                               description: |-
                                 The part of the event cost that is not charged right now, including tax. Goes to the
-                                installment plan or to the membership schedule, depending on the tuition billing mode.
+                                installment plan. Always `0.00` for a tuition billed as memberships: the days of the period that
+                                are gone are not billed at all, and the amounts of the row are the prorated first payment.
                             m_discount:
                               type: string
                               description: 'Total discount amount applied to the event, `0.00` if there is none.'
@@ -89257,7 +89293,7 @@ paths:
                           description: |-
                             The amount that has to be charged for the tuition right now, including tax. The other
                             amounts of this row cover the full cost, including whatever is deferred to an installment
-                            plan or to a membership schedule.
+                            plan. For a tuition billed as memberships they are the prorated first payment, as this one.
                         m_deferred:
                           type: string
                           description: |-
@@ -89308,8 +89344,8 @@ paths:
         Validates the business, location, and user, then for each item in `a_purchase_item_request` computes the price,
         applicable discount code reduction, login-type discount, and taxes, and returns per-item cost, discount,
         price, tax, and subtotal amounts in `a_purchase_item_result`. For a tuition the amounts cover the
-        full cost, and the split between what is charged right now and what is deferred is added to the
-        same row.
+        full cost (the prorated first payment for a tuition billed as memberships), and the split between what is
+        charged right now and what is deferred is added to the same row.
       tags:
         - Booking
       parameters:
@@ -97174,6 +97210,14 @@ paths:
                     description: |-
                       Shows, whether client was registered in the business: `true` if user was added to the business,
                       `false` if staff only received temporary access, because mandatory fields must be specified first.
+                  is_business_foreign:
+                    type: boolean
+                    description: |-
+                      If `true`, the user who has the specified email is a client or a staff member of a business other than
+                      [EditEmailApi::$k_business](/Wl/Profile/Edit/Email/EditEmail.json), `false` - otherwise.
+
+                      The password of such a user can not be set when the user is added as a staff member of
+                      [EditEmailApi::$k_business](/Wl/Profile/Edit/Email/EditEmail.json).
                   is_current_member:
                     type: boolean
                     description: 'If `true`, user is already a member of current business, `false` - otherwise.'
@@ -97201,6 +97245,7 @@ paths:
                   - a_business_member_key
                   - a_user
                   - is_added
+                  - is_business_foreign
                   - is_current_member
                   - is_limit
                   - is_password_set
@@ -97371,6 +97416,14 @@ paths:
                     description: |-
                       Shows, whether client was registered in the business: `true` if user was added to the business,
                       `false` if staff only received temporary access, because mandatory fields must be specified first.
+                  is_business_foreign:
+                    type: boolean
+                    description: |-
+                      If `true`, the user who has the specified email is a client or a staff member of a business other than
+                      [EditEmailApi::$k_business](/Wl/Profile/Edit/Email/EditEmail.json), `false` - otherwise.
+
+                      The password of such a user can not be set when the user is added as a staff member of
+                      [EditEmailApi::$k_business](/Wl/Profile/Edit/Email/EditEmail.json).
                   is_current_member:
                     type: boolean
                     description: 'If `true`, user is already a member of current business, `false` - otherwise.'
@@ -97398,6 +97451,7 @@ paths:
                   - a_business_member_key
                   - a_user
                   - is_added
+                  - is_business_foreign
                   - is_current_member
                   - is_limit
                   - is_password_set
@@ -97713,6 +97767,12 @@ paths:
                                   type: object
                                   description: 'Discount applied to the event price:'
                                   properties:
+                                    f_discount_percent:
+                                      type: string
+                                      description: |-
+                                        Discount in percents of the event price, more than `0` and not more than `100`. When it is
+                                             set, `m_discount` that comes with the request is ignored and the amount is calculated from
+                                             the price.
                                     m_discount:
                                       type: string
                                       description: 'Discount amount of the full event price.'
@@ -97941,9 +98001,10 @@ paths:
                       The amount that has to be charged right now for the cart.
 
                       Equals [CatalogCartApi::$m_total](/Wl/Catalog/StaffApp/CatalogCart/CatalogCart.json) for everything that is paid for in full at once. A
-                      tuition defers a part of its cost to an installment plan or to a membership schedule, and
-                      `m_total` covers the full cost regardless, so this is the amount to put into the payment form.
-                      It is `m_total` minus `a_config.m_deferred` of every tuition item in
+                      tuition defers a part of its cost to an installment plan, and `m_total` covers the full cost
+                      regardless, so this is the amount to put into the payment form. A tuition billed as memberships
+                      defers nothing: its part of `m_total` is the prorated first payment. It is `m_total` minus
+                      `a_config.m_deferred` of every tuition item in
                       [CatalogCartApi::$a_item](/Wl/Catalog/StaffApp/CatalogCart/CatalogCart.json).
                     default: '0.00'
                   m_discount:
@@ -98091,6 +98152,12 @@ paths:
                           type: object
                           description: 'Discount applied to the event price:'
                           properties:
+                            f_discount_percent:
+                              type: string
+                              description: |-
+                                Discount in percents of the event price, more than `0` and not more than `100`. When it is
+                                     set, `m_discount` that comes with the request is ignored and the amount is calculated from
+                                     the price.
                             m_discount:
                               type: string
                               description: 'Discount amount of the full event price.'
@@ -100329,6 +100396,8 @@ paths:
       description: |-
         Used in the backend settings editor to show the current enabled or disabled state of the reward
         program before the staff member makes a change. Always reads live data, bypassing the cache.
+
+        Anybody may read the state, a guest included: whether a business has a reward program is public information.
       tags:
         - Business
       parameters:
@@ -103076,6 +103145,21 @@ paths:
                         id_purchase_item:
                           $ref: '#/components/schemas/RsPurchaseItemSid'
                           description: 'Type of the purchase item. One of the [RsPurchaseItemSid](#/components/schemas/RsPurchaseItemSid) constants.'
+                        is_pay_now:
+                          type: boolean
+                          description: |-
+                            `true` or not sent if the staff member books and then pays for the booking in the store right after it.
+                            Then a staff member without the privilege to book clients unpaid for a recurring booking gets the
+                            sessions of a series of less than 25 sessions that stay unpaid as requests, which are removed after an
+                            hour unless they are paid.
+                            `false` for a plain booking: then a staff member without the privilege to book clients unpaid for a
+                            recurring booking is refused, in the Elevate staff app, a recurring series that would leave any session
+                            that is not free unpaid: with the `recurring-promotion-nx` error for a series of less than 25 sessions,
+                            and with the `recurring-visit-count` error for a series of 25 sessions or more, even when the Purchase
+                            Option would cover it in full, unless every session is free.
+                            For a series of 25 sessions or more only the first session, which is booked at once, can become such
+                            a request. 
+                            Default value is `true`.
                         is_unpaid_force:
                           type: boolean
                           description: 'If `true`, the appointment is booked as unpaid. Otherwise, this will be `false` to select an available Purchase Option.'
@@ -103102,6 +103186,8 @@ paths:
                           description: |-
                             The user's Purchase Option.
                             Specify this if you want to use a specific Purchase Option to pay for the booking.
+                            For a recurring booking, the Purchase Option must cover the first session; it pays the sessions it
+                            covers, and the other sessions are booked unpaid.
                         k_resource:
                           type: string
                           description: 'The asset booking. Specify this for separate asset bookings only.'
@@ -103409,6 +103495,9 @@ paths:
         Returns available time slots for the specified service, location, staff member, and date range.
          Each slot includes the start time, duration, available capacity, and staff information. Supports
          both frontend and backend modes, as well as asset bookings and back-to-back scheduling.
+
+        On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
+         own confirmed bookings of the same service are excluded.
       tags:
         - Appointments
       parameters:
@@ -103976,6 +104065,9 @@ paths:
         Returns each day in the requested month marked as available or unavailable for booking the given
          service at the given location. Availability is determined by the business schedule, holidays,
          and staff availability for the selected date range.
+
+        On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
+         own confirmed bookings of the same service are excluded.
       tags:
         - Appointments
       parameters:
@@ -104313,6 +104405,9 @@ paths:
         Returns available time slots for the specified service, location, staff member, and date range.
          Each slot includes the start time, duration, available capacity, and staff information. Supports
          both frontend and backend modes, as well as asset bookings and back-to-back scheduling.
+
+        On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
+         own confirmed bookings of the same service are excluded.
       tags:
         - Appointments
       parameters:
@@ -104766,6 +104861,9 @@ paths:
         Returns each day in the requested month marked as available or unavailable for booking the given
          service at the given location. Availability is determined by the business schedule, holidays,
          and staff availability for the selected date range.
+
+        On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
+         own confirmed bookings of the same service are excluded.
       tags:
         - Appointments
       parameters:
@@ -105065,6 +105163,9 @@ paths:
          time slot for the given service, location, and optional staff member. Returns the first available
          date so the client side can pre-select it in the booking calendar. This request may take longer
          than usual on production and uses an extended execution time limit.
+
+        On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
+         own confirmed bookings of the same service are excluded.
       tags:
         - Appointments
       parameters:
@@ -120292,10 +120393,16 @@ paths:
                       type:
                         - string
                         - 'null'
-                      description: 'Business key.'
+                      description: |-
+                        Business key. 
+
+                        The value is not trusted: the business of the request, [PatternApi::$k_business](/Wl/Mail/Pattern/AutomatedMarketing/CustomTemplate/Pattern.json), is saved instead.
                     k_mail_pattern:
                       type: string
-                      description: 'Mail pattern key.'
+                      description: |-
+                        Mail pattern key. 
+
+                        Empty to create a new pattern. Otherwise it must be equal to [PatternApi::$k_mail_pattern](/Wl/Mail/Pattern/AutomatedMarketing/CustomTemplate/Pattern.json).
                     text_html:
                       type: string
                       description: 'HTML content of the email.'
