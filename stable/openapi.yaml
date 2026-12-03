@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261202184632
+  version: 1.1.20261202205415
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -73594,6 +73594,115 @@ paths:
           schema:
             type: string
           description: 'Key of the business whose staff passkeys to list.'
+      x-instance-get-key: k_business
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Staff/Passkey/PasskeyActivity.json:
+    get:
+      operationId: Wl.Staff.Passkey.PasskeyActivity.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_activity:
+                    type: array
+                    description: 'Events of the requested page, the newest first.'
+                    items:
+                      type: object
+                      properties:
+                        dtu_date:
+                          type: string
+                          description: 'Date and time of the event, in UTC.'
+                        is_add:
+                          type: boolean
+                          description: '`true` if the passkey was added, `false` if it was removed.'
+                        k_passkey_credential:
+                          type: string
+                          description: 'Passkey key.'
+                        text_actor:
+                          type: string
+                          description: 'Full name of the user who made the change. An empty string if the user is not known any more.'
+                        text_device:
+                          type: string
+                          description: 'Name of the passkey at the moment of the event.'
+                        text_name:
+                          type: string
+                          description: 'Full name of the staff member whose passkey was changed.'
+                        uid:
+                          type: string
+                          description: 'Key of the staff member whose passkey was changed.'
+                        uid_actor:
+                          type: string
+                          description: 'Key of the user who made the change.'
+                      required:
+                        - dtu_date
+                        - is_add
+                        - k_passkey_credential
+                        - text_actor
+                        - text_device
+                        - text_name
+                        - uid
+                        - uid_actor
+                  i_count:
+                    type: integer
+                    format: int32
+                    description: |-
+                      Number of the events of the business, the page not applied.
+
+                      A client knows by it how many pages the list has, see `PAGE_SIZE`. `0` while the
+                      business has no events.
+                required:
+                  - a_activity
+                  - i_count
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Lists the additions and the removals of the passkeys of the business.'
+      description: |-
+        The list is paged: a page holds `PAGE_SIZE` events, and the page with the number
+        [PasskeyActivityApi::$i_page](/Wl/Staff/Passkey/PasskeyActivity.json) is returned, the newest events first. The events are those of the passkeys
+        that were registered in the business, whoever made the change and wherever it was made.
+      tags:
+        - Staff
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: i_page
+          in: query
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            default: 1
+          description: |-
+            Number of the page to return, `1` for the first one.
+
+            A page beyond the end of the list is empty, while [PasskeyActivityApi::$i_count](/Wl/Staff/Passkey/PasskeyActivity.json) still tells how many
+            events the business has.
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business whose passkey activity to list.'
       x-instance-get-key: k_business
       x-rate-limit:
         -
