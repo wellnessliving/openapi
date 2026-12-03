@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261203074552
+  version: 1.1.20261203090136
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -50925,10 +50925,10 @@ paths:
                               description: 'No background task exists. Either all sessions were booked synchronously, or the background task has completed.'
                             pending:
                               type: string
-                              description: 'A background task is queued and waiting to be processed.'
+                              description: 'A background task is queued, waiting to be processed, or is being processed now.'
                             failed:
                               type: string
-                              description: 'A background task exists but has no scheduled date, indicating a failure.'
+                              description: 'A background task has stopped with an error and is not being processed.'
                           required:
                             - none
                             - pending
@@ -51560,10 +51560,10 @@ paths:
                               description: 'No background task exists. Either all sessions were booked synchronously, or the background task has completed.'
                             pending:
                               type: string
-                              description: 'A background task is queued and waiting to be processed.'
+                              description: 'A background task is queued, waiting to be processed, or is being processed now.'
                             failed:
                               type: string
-                              description: 'A background task exists but has no scheduled date, indicating a failure.'
+                              description: 'A background task has stopped with an error and is not being processed.'
                           required:
                             - none
                             - pending
@@ -52195,10 +52195,10 @@ paths:
                               description: 'No background task exists. Either all sessions were booked synchronously, or the background task has completed.'
                             pending:
                               type: string
-                              description: 'A background task is queued and waiting to be processed.'
+                              description: 'A background task is queued, waiting to be processed, or is being processed now.'
                             failed:
                               type: string
-                              description: 'A background task exists but has no scheduled date, indicating a failure.'
+                              description: 'A background task has stopped with an error and is not being processed.'
                           required:
                             - none
                             - pending
@@ -52939,10 +52939,10 @@ paths:
                               description: 'No background task exists. Either all sessions were booked synchronously, or the background task has completed.'
                             pending:
                               type: string
-                              description: 'A background task is queued and waiting to be processed.'
+                              description: 'A background task is queued, waiting to be processed, or is being processed now.'
                             failed:
                               type: string
-                              description: 'A background task exists but has no scheduled date, indicating a failure.'
+                              description: 'A background task has stopped with an error and is not being processed.'
                           required:
                             - none
                             - pending
@@ -53574,10 +53574,10 @@ paths:
                               description: 'No background task exists. Either all sessions were booked synchronously, or the background task has completed.'
                             pending:
                               type: string
-                              description: 'A background task is queued and waiting to be processed.'
+                              description: 'A background task is queued, waiting to be processed, or is being processed now.'
                             failed:
                               type: string
-                              description: 'A background task exists but has no scheduled date, indicating a failure.'
+                              description: 'A background task has stopped with an error and is not being processed.'
                           required:
                             - none
                             - pending
@@ -54209,10 +54209,10 @@ paths:
                               description: 'No background task exists. Either all sessions were booked synchronously, or the background task has completed.'
                             pending:
                               type: string
-                              description: 'A background task is queued and waiting to be processed.'
+                              description: 'A background task is queued, waiting to be processed, or is being processed now.'
                             failed:
                               type: string
-                              description: 'A background task exists but has no scheduled date, indicating a failure.'
+                              description: 'A background task has stopped with an error and is not being processed.'
                           required:
                             - none
                             - pending
@@ -64575,8 +64575,8 @@ paths:
         tickets and their QR codes to the buyer, or to `text_mail` if it is given. The email is not sent if the pattern
         is turned off in the business, or if the buyer has turned it off in the notification settings and no address is
         given. A guest, who is not signed in, gets the email at the address of the order.
-         The codes of the errors are listed in the description of
-        the class.
+         Staff also need access to the sales report of the business
+        of the purchase. The codes of the errors are listed in the description of the class.
       tags:
         - Tickets
       parameters:
@@ -75184,6 +75184,15 @@ paths:
         Validates the business, optional location, and notification ID, then either dispatches the notification
         immediately or schedules it at the UTC date and time provided in `$dtu_send` (must be within 7 days).
         Optionally restricts recipients to specific UIDs via `$s_uid`. Requires the `rs.profile` privilege.
+
+        <p>Besides, API returns an error (`sid_exception`) when:</p>
+        <ul>
+          <li>`uid-conflict`: `s_uid` is empty, but `a_data` has `uid`;</li>
+          <li>`notification-unavailable`: the notification cannot be sent for the business (it is disabled, the business
+            is a lost customer, or no delivery channel works);</li>
+          <li>`recipient-empty`: `s_uid` is empty and the business or location has no active clients;</li>
+          <li>`recipient-invalid`: a UID of `s_uid` is not an active client of the business.</li>
+        </ul>
       tags:
         - Notifications
       parameters:
@@ -75202,6 +75211,8 @@ paths:
                     Custom array with information which can be used to generate notification.
 
                     Use [NotificationInfoApi](/Wl/Notification/Send/NotificationInfo.json) for more information about available fields.
+
+                    The field `uid` must be empty when [NotificationSendApi::$s_uid](/Wl/Notification/Send/NotificationSend.json) is empty: recipients are set by `s_uid`.
                 dtu_send:
                   type: string
                   format: date-time
@@ -75231,6 +75242,8 @@ paths:
                   description: |-
                     List of UIDs joined with comma, if notification should be sent to certain recipients.
                     Empty string means to send to all clients of the business or location with proper subscription level.
+
+                    Every UID must be an active client of the business, otherwise API returns an error.
               required:
                 - a_data
                 - dtu_send
