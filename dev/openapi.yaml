@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261203115700
+  version: 1.1.20261203122418
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -96799,6 +96799,26 @@ paths:
                   items:
                     type: object
                     properties:
+                      a_label:
+                        type: object
+                        description: |-
+                          The words that the values of the field are shown by. The key is the key of a word: lowercase Latin letters,
+                          digits and underscores, begins with a letter, 64 characters at most. The value is: 
+                          The words are stored for the field and merged by the key: a word is added or overwritten, and never removed.
+                          The keys that a type takes: `on` and `off` for [LogServiceTypeEnum::BOOL](#/components/schemas/Wl.Log.Service.LogServiceTypeEnum) ("On" and "Off" without them),
+                          `empty` for [LogServiceTypeEnum::TEXT_LIST](#/components/schemas/Wl.Log.Service.LogServiceTypeEnum) (the text of an empty list, nothing without it), and any key
+                          for [LogServiceTypeEnum::OPTION](#/components/schemas/Wl.Log.Service.LogServiceTypeEnum), one for each option; the other types take none.
+                        properties:
+                          a_title_translation:
+                            type: object
+                            description: 'Translations of the word, as `a_title_translation` of the request describes them.'
+                            additionalProperties:
+                              type: string
+                          text_label:
+                            type: string
+                            description: 'The word in English, 1 to 255 characters.'
+                        required:
+                          - text_label
                       a_title_translation:
                         type: object
                         description: 'Translations of the title of the field, as `a_title_translation` of the request describes them.'
@@ -96844,6 +96864,19 @@ paths:
                 cid_log:
                   $ref: '#/components/schemas/Wl.Log.Service.LogServiceAbstract'
                   description: 'CID of the log class of the entity. It is the CID of a subclass of [LogServiceAbstract](#/components/schemas/Wl.Log.Service.LogServiceAbstract).'
+                id_mode:
+                  $ref: '#/components/schemas/Wl.Mode.ModeSid'
+                  description: |-
+                    The source of the change, one of [ModeSid](#/components/schemas/Wl.Mode.ModeSid) cases: the Source column of Edit Log shows it.
+
+                    `0` (the default): [ModeSid::API](#/components/schemas/Wl.Mode.ModeSid) for a change of a user, [ModeSid::SYSTEM](#/components/schemas/Wl.Mode.ModeSid) for a change without an
+                    actor.
+                ip_actor:
+                  type: string
+                  description: |-
+                    The IP address, IPv4 or IPv6, of the person who made the change: the IP column of Edit Log shows it.
+
+                    Empty (the default): the address of the server that sends the request.
                 k_business:
                   type: string
                   description: 'Key of the business whose entity has changed.'
@@ -96861,6 +96894,8 @@ paths:
                 - a_value_new
                 - a_value_old
                 - cid_log
+                - id_mode
+                - ip_actor
                 - k_business
                 - text_title
                 - uid_actor
@@ -166255,39 +166290,68 @@ components:
         A type decides how the value of a field of [LogServiceAbstract](#/components/schemas/Wl.Log.Service.LogServiceAbstract) is checked and which class shows it. A
         microservice that needs anything else sends it as [LogServiceTypeEnum::TEXT](#/components/schemas/Wl.Log.Service.LogServiceTypeEnum).
 
+        Last used ID: 11.
+
         Values:
         - 3 (`AMOUNT`): An amount of money, always in the currency of the business. The value is a decimal string, for example `10.00`.
         - 4 (`BOOL`): A boolean value.
+        - 9 (`CHANGED`): A value that only says that it changed, for example a hash of an image or of a style sheet. The value is any text,
+          and the log shows the word "Changed" instead of it.
+        - 8 (`COLOR`): A colour. The value is six hexadecimal digits with or without `#` before them, for example `#ff0000`, or
+          `transparent`; the log shows a swatch of the colour.
         - 5 (`DATE`): A date without a time, always local. The value is a date in the MySQL format, for example `2026-12-01`.
         - 6 (`DATETIME`): A date and a time, always in UTC. The value is a date and a time in the MySQL format, for example
           `2026-12-01 10:00:00`.
         - 2 (`NUMBER`): A number. The value is a numeric string, for example `5`.
+        - 11 (`OPTION`): One of the options of a choice. The value is the key of the option, lowercase Latin letters, digits and
+          underscores that begin with a letter, for example `all_day`; the log shows the word of the key from `a_label` of
+          the field.
+        - 10 (`PERCENT`): A percent from 0 to 100. The value is a numeric string, for example `55.5`, and the log shows it with `%`.
         - 1 (`TEXT`): A text. Any other value is sent as a text.
         - 7 (`TEXT_LIST`): A list of plain strings.
       enum:
         - 3
         - 4
+        - 9
+        - 8
         - 5
         - 6
         - 2
+        - 11
+        - 10
         - 1
         - 7
       x-enum-varnames:
         - AMOUNT
         - BOOL
+        - CHANGED
+        - COLOR
         - DATE
         - DATETIME
         - NUMBER
+        - OPTION
+        - PERCENT
         - TEXT
         - TEXT_LIST
       x-enum-descriptions:
         - 'An amount of money, always in the currency of the business. The value is a decimal string, for example `10.00`.'
         - 'A boolean value.'
+        - |-
+          A value that only says that it changed, for example a hash of an image or of a style sheet. The value is any text,
+          and the log shows the word "Changed" instead of it.
+        - |-
+          A colour. The value is six hexadecimal digits with or without `#` before them, for example `#ff0000`, or
+          `transparent`; the log shows a swatch of the colour.
         - 'A date without a time, always local. The value is a date in the MySQL format, for example `2026-12-01`.'
         - |-
           A date and a time, always in UTC. The value is a date and a time in the MySQL format, for example
           `2026-12-01 10:00:00`.
         - 'A number. The value is a numeric string, for example `5`.'
+        - |-
+          One of the options of a choice. The value is the key of the option, lowercase Latin letters, digits and
+          underscores that begin with a letter, for example `all_day`; the log shows the word of the key from `a_label` of
+          the field.
+        - 'A percent from 0 to 100. The value is a numeric string, for example `55.5`, and the log shows it with `%`.'
         - 'A text. Any other value is sent as a text.'
         - 'A list of plain strings.'
     Wl.Log.Service.LogServiceAbstract:
@@ -166311,10 +166375,18 @@ components:
           The class holds nothing but its CID: the title, the fields and the values of an entry come from the microservice
           ([LogServiceElementApi](/Wl/Log/Service/LogServiceElement.json)). The CID makes one option of the Activity filter, `Tuition Plans`,
           whose title is the translation of the name of this class in the context `wl.report.filter.log.class`.
+        - 2582 (`Wl\Skin\Widget\Log\SkinWidgetServiceLog`): Log of the skins of the React widgets (Schedule, Appointments, Store, Lead Capture, Events, Assets, Forms).
+
+          The skins of the React widgets are kept by the widget service, outside the monolith, and the widget service writes
+          the entries of this log itself through [LogServiceElementApi](/Wl/Log/Service/LogServiceElement.json): the monolith keeps only the
+          CID. The entries are searched by the checkbox of [SkinWidgetLog](#/components/schemas/Wl.Log.LogBusinessAbstract) in the Activity filter of Edit Log, so that
+          the changes of the legacy and of the React widget skins are one option there.
       enum:
         - 2568
+        - 2582
       x-enum-varnames:
         - Wl\Log\Service\Tuition\TuitionPlanLog
+        - Wl\Skin\Widget\Log\SkinWidgetServiceLog
       x-enum-descriptions:
         - |-
           Log of the changes of the tuition plans, which the Tuitions microservice writes to Edit Log.
@@ -166322,6 +166394,13 @@ components:
           The class holds nothing but its CID: the title, the fields and the values of an entry come from the microservice
           ({@link \Wl\Log\Service\LogServiceElementApi}). The CID makes one option of the Activity filter, `Tuition Plans`,
           whose title is the translation of the name of this class in the context `wl.report.filter.log.class`.
+        - |-
+          Log of the skins of the React widgets (Schedule, Appointments, Store, Lead Capture, Events, Assets, Forms).
+
+          The skins of the React widgets are kept by the widget service, outside the monolith, and the widget service writes
+          the entries of this log itself through {@link \Wl\Log\Service\LogServiceElementApi}: the monolith keeps only the
+          CID. The entries are searched by the checkbox of {@link \Wl\Skin\Widget\Log\SkinWidgetLog} in the Activity filter of Edit Log, so that
+          the changes of the legacy and of the React widget skins are one option there.
     Wl.Integration.Autymate.AutymateStatusSid:
       type: integer
       format: int32
