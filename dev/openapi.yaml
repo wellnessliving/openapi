@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261203122418
+  version: 1.1.20261203142227
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -3598,6 +3598,271 @@ paths:
                 - is_sing_in
                 - is_sing_in_force
                 - s_captcha
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Lead/LeadPage.json:
+    get:
+      operationId: Wl.Lead.LeadPage.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_lead_field:
+                    type: array
+                    description: |-
+                      List of lead fields: the profile fields of the form of a new lead.
+
+                      The GET returns all of them. The POST saves the rows that are sent; an empty list leaves the lead fields
+                      unchanged. Saving the lead fields needs the privilege to manage the lead sources and the Advanced plan or higher.
+                      Every element has the following keys:
+                    items:
+                      type: object
+                      properties:
+                        html_title:
+                          type: string
+                          description: 'Title of the field. Set in the answer of the GET; the POST ignores it.'
+                        i_sort:
+                          type: integer
+                          format: int32
+                          description: 'Field position on the lead page.'
+                        is_active:
+                          type: boolean
+                          description: '`true` if the field is active and should be displayed on the lead form, `false` otherwise.'
+                        is_require:
+                          type: boolean
+                          description: '`true` if the field is required, `false` otherwise.'
+                        k_field:
+                          type: string
+                          description: 'Field key.'
+                      required:
+                        - i_sort
+                        - is_active
+                        - is_require
+                        - k_field
+                  o_lead_setting:
+                    oneOf:
+                      -
+                        type: object
+                        properties:
+                          is_promotion:
+                            type: boolean
+                            description: '`true` if a promotion is associated with the lead settings, `false` otherwise.'
+                          is_welcome_email:
+                            type: boolean
+                            description: '`true` if a welcome email should be sent after a new lead submits the form, `false` otherwise.'
+                          k_promotion:
+                            type:
+                              - string
+                              - 'null'
+                            description: |-
+                              Promotion key associated with the widget that can be given to the registered user.
+                              `null` when no promotion is associated.
+                        required:
+                          - is_promotion
+                          - is_welcome_email
+                      -
+                        type: array
+                      -
+                        type: 'null'
+                    description: |-
+                      Settings for added leads.
+
+                      The GET always returns them: the default ones when the business has not saved them yet (the welcome email is
+                      sent and no promotion is given). The POST saves them when they are sent; `null` (not sent) leaves them
+                      unchanged. Saving them needs the privilege to manage the lead creation settings and the Advanced plan or higher.
+                required:
+                  - a_lead_field
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Gets the lead creation settings and the lead fields of a business.'
+      description: |-
+        Returns the settings applied to a new lead (the welcome email and the promotion given to the lead) and the
+        profile fields of the form of a new lead, with their order and whether they are active and required. The values
+        are returned whatever the plan of the business is. The business is taken from
+        [LeadPageApi::$k_business_get](/Wl/Lead/LeadPage.json).
+      tags:
+        - Leads
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business_get
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            Business key, taken by the GET from the URL.
+
+            The POST takes the business from [LeadPageApi::$k_business](/Wl/Lead/LeadPage.json) instead.
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+    post:
+      operationId: Wl.Lead.LeadPage.post
+      responses:
+        '200':
+          description: 'Successful response.'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Saves the lead creation settings, the lead fields and the lead sources of a business.'
+      description: |-
+        Saves only the parts that are sent; each part needs its own privilege of the Leads section. The lead creation
+        settings and the lead fields need the Advanced plan or higher: a request with them for a business below it is
+        refused, and nothing of the request is saved. The lead sources are saved only when Marketing Suite is active for
+        the business, and are skipped otherwise.
+      tags:
+        - Leads
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                a_lead_field:
+                  type: array
+                  description: |-
+                    List of lead fields: the profile fields of the form of a new lead.
+
+                    The GET returns all of them. The POST saves the rows that are sent; an empty list leaves the lead fields
+                    unchanged. Saving the lead fields needs the privilege to manage the lead sources and the Advanced plan or higher.
+                    Every element has the following keys:
+                  items:
+                    type: object
+                    properties:
+                      html_title:
+                        type: string
+                        description: 'Title of the field. Set in the answer of the GET; the POST ignores it.'
+                      i_sort:
+                        type: integer
+                        format: int32
+                        description: 'Field position on the lead page.'
+                      is_active:
+                        type: boolean
+                        description: '`true` if the field is active and should be displayed on the lead form, `false` otherwise.'
+                      is_require:
+                        type: boolean
+                        description: '`true` if the field is required, `false` otherwise.'
+                      k_field:
+                        type: string
+                        description: 'Field key.'
+                    required:
+                      - i_sort
+                      - is_active
+                      - is_require
+                      - k_field
+                a_lead_source:
+                  type: array
+                  description: |-
+                    List of Lead Sources.
+
+                    The POST saves them only when Marketing Suite is active for the business, and skips them otherwise. Saving them
+                    needs the privilege to manage the lead sources.
+                  items:
+                    type: object
+                    properties:
+                      i_sort:
+                        type: integer
+                        format: int32
+                        description: 'Sorting order. A positive number.'
+                      id_lead_source:
+                        $ref: '#/components/schemas/Wl.Mode.ModeSid'
+                        description: |-
+                          System-defined Lead Source ID. One of the [ModeSid](#/components/schemas/Wl.Mode.ModeSid) constants.
+                          `null` if it is a custom Lead Source.
+                      k_lead_source:
+                        type: string
+                        description: 'Key of the lead source. Empty for a new lead source.'
+                      k_skin:
+                        type:
+                          - string
+                          - 'null'
+                        description: |-
+                          Key of the skin of the lead capture widget. Required for a new lead source whose `id_lead_source` is
+                          [ModeSid::WIDGET](#/components/schemas/Wl.Mode.ModeSid). Empty or `null` for other lead sources.
+                      s_id:
+                        type: string
+                        description: 'Identifier of the row on the client side. An error of the row names the field `[s_id]-text_title`.'
+                      text_title:
+                        type: string
+                        description: 'Name of a custom Lead Source. Empty for a system-defined Lead Source, which can not be renamed.'
+                    required:
+                      - i_sort
+                      - id_lead_source
+                      - k_lead_source
+                      - text_title
+                k_business:
+                  type: string
+                  description: |-
+                    Business key, taken by the POST from the request body.
+
+                    The GET takes the business from [LeadPageApi::$k_business_get](/Wl/Lead/LeadPage.json) instead.
+                o_lead_setting:
+                  oneOf:
+                    -
+                      type: object
+                      properties:
+                        is_promotion:
+                          type: boolean
+                          description: '`true` if a promotion is associated with the lead settings, `false` otherwise.'
+                        is_welcome_email:
+                          type: boolean
+                          description: '`true` if a welcome email should be sent after a new lead submits the form, `false` otherwise.'
+                        k_promotion:
+                          type:
+                            - string
+                            - 'null'
+                          description: |-
+                            Promotion key associated with the widget that can be given to the registered user.
+                            `null` when no promotion is associated.
+                      required:
+                        - is_promotion
+                        - is_welcome_email
+                    -
+                      type: array
+                    -
+                      type: 'null'
+                  description: |-
+                    Settings for added leads.
+
+                    The GET always returns them: the default ones when the business has not saved them yet (the welcome email is
+                    sent and no promotion is given). The POST saves them when they are sent; `null` (not sent) leaves them
+                    unchanged. Saving them needs the privilege to manage the lead creation settings and the Advanced plan or higher.
+              required:
+                - a_lead_field
+                - a_lead_source
+                - k_business
       x-rate-limit:
         -
           limit: 200000
@@ -41487,10 +41752,10 @@ paths:
                               description: 'No background task exists. Either all sessions were booked synchronously, or the background task has completed.'
                             pending:
                               type: string
-                              description: 'A background task is queued and waiting to be processed.'
+                              description: 'A background task is queued, waiting to be processed, or is being processed now.'
                             failed:
                               type: string
-                              description: 'A background task exists but has no scheduled date, indicating a failure.'
+                              description: 'A background task has stopped with an error and is not being processed.'
                           required:
                             - none
                             - pending
@@ -42182,10 +42447,10 @@ paths:
                               description: 'No background task exists. Either all sessions were booked synchronously, or the background task has completed.'
                             pending:
                               type: string
-                              description: 'A background task is queued and waiting to be processed.'
+                              description: 'A background task is queued, waiting to be processed, or is being processed now.'
                             failed:
                               type: string
-                              description: 'A background task exists but has no scheduled date, indicating a failure.'
+                              description: 'A background task has stopped with an error and is not being processed.'
                           required:
                             - none
                             - pending
@@ -42877,10 +43142,10 @@ paths:
                               description: 'No background task exists. Either all sessions were booked synchronously, or the background task has completed.'
                             pending:
                               type: string
-                              description: 'A background task is queued and waiting to be processed.'
+                              description: 'A background task is queued, waiting to be processed, or is being processed now.'
                             failed:
                               type: string
-                              description: 'A background task exists but has no scheduled date, indicating a failure.'
+                              description: 'A background task has stopped with an error and is not being processed.'
                           required:
                             - none
                             - pending
@@ -43681,10 +43946,10 @@ paths:
                               description: 'No background task exists. Either all sessions were booked synchronously, or the background task has completed.'
                             pending:
                               type: string
-                              description: 'A background task is queued and waiting to be processed.'
+                              description: 'A background task is queued, waiting to be processed, or is being processed now.'
                             failed:
                               type: string
-                              description: 'A background task exists but has no scheduled date, indicating a failure.'
+                              description: 'A background task has stopped with an error and is not being processed.'
                           required:
                             - none
                             - pending
@@ -44376,10 +44641,10 @@ paths:
                               description: 'No background task exists. Either all sessions were booked synchronously, or the background task has completed.'
                             pending:
                               type: string
-                              description: 'A background task is queued and waiting to be processed.'
+                              description: 'A background task is queued, waiting to be processed, or is being processed now.'
                             failed:
                               type: string
-                              description: 'A background task exists but has no scheduled date, indicating a failure.'
+                              description: 'A background task has stopped with an error and is not being processed.'
                           required:
                             - none
                             - pending
@@ -45071,10 +45336,10 @@ paths:
                               description: 'No background task exists. Either all sessions were booked synchronously, or the background task has completed.'
                             pending:
                               type: string
-                              description: 'A background task is queued and waiting to be processed.'
+                              description: 'A background task is queued, waiting to be processed, or is being processed now.'
                             failed:
                               type: string
-                              description: 'A background task exists but has no scheduled date, indicating a failure.'
+                              description: 'A background task has stopped with an error and is not being processed.'
                           required:
                             - none
                             - pending
@@ -58973,6 +59238,15 @@ paths:
         Validates the business, optional location, and notification ID, then either dispatches the notification
         immediately or schedules it at the UTC date and time provided in `$dtu_send` (must be within 7 days).
         Optionally restricts recipients to specific UIDs via `$s_uid`. Requires the `rs.profile` privilege.
+
+        <p>Besides, API returns an error (`sid_exception`) when:</p>
+        <ul>
+          <li>`uid-conflict`: `s_uid` is empty, but `a_data` has `uid`;</li>
+          <li>`notification-unavailable`: the notification cannot be sent for the business (it is disabled, the business
+            is a lost customer, or no delivery channel works);</li>
+          <li>`recipient-empty`: `s_uid` is empty and the business or location has no active clients;</li>
+          <li>`recipient-invalid`: a UID of `s_uid` is not an active client of the business.</li>
+        </ul>
       tags:
         - Notifications
       parameters:
@@ -58991,6 +59265,8 @@ paths:
                     Custom array with information which can be used to generate notification.
 
                     Use [NotificationInfoApi](/Wl/Notification/Send/NotificationInfo.json) for more information about available fields.
+
+                    The field `uid` must be empty when [NotificationSendApi::$s_uid](/Wl/Notification/Send/NotificationSend.json) is empty: recipients are set by `s_uid`.
                 dtu_send:
                   type: string
                   format: date-time
@@ -59020,6 +59296,8 @@ paths:
                   description: |-
                     List of UIDs joined with comma, if notification should be sent to certain recipients.
                     Empty string means to send to all clients of the business or location with proper subscription level.
+
+                    Every UID must be an active client of the business, otherwise API returns an error.
               required:
                 - a_data
                 - dtu_send
@@ -64210,6 +64488,15 @@ paths:
                   html_receipt:
                     type: string
                     description: 'HTML representation of the purchase receipt.'
+                  is_wait_bank:
+                    type: boolean
+                    description: |-
+                      Whether the payment of the purchase is a bank payment that the bank has not confirmed yet.
+
+                      `true` if the purchase is paid by a bank transfer (EFT) that waits for the confirmation of the bank, which can
+                      take up to 5 business days. The money is not collected yet, so the receipt is not a proof of payment: a client
+                      that draws the receipt by itself from the properties of this API shows a note about it. The same note is already
+                      at the top of [PurchaseReceiptApi::$html_receipt](/Wl/Purchase/Receipt/PurchaseReceipt.json). `false` for every other purchase.
                   text_purchase_id:
                     type: string
                     description: 'The normalized purchase ID.'
@@ -64241,6 +64528,7 @@ paths:
                   - dtl_purchase
                   - has_signature
                   - html_receipt
+                  - is_wait_bank
                   - text_purchase_id
                   - text_receipt
                   - uid_payor
@@ -92502,8 +92790,8 @@ paths:
         tickets and their QR codes to the buyer, or to `text_mail` if it is given. The email is not sent if the pattern
         is turned off in the business, or if the buyer has turned it off in the notification settings and no address is
         given. A guest, who is not signed in, gets the email at the address of the order.
-         The codes of the errors are listed in the description of
-        the class.
+         Staff also need access to the sales report of the business
+        of the purchase. The codes of the errors are listed in the description of the class.
       tags:
         - Tickets
       parameters:
@@ -100827,6 +101115,13 @@ paths:
               schema:
                 type: object
                 properties:
+                  is_wait_bank:
+                    type: boolean
+                    description: |-
+                      Whether the refill waits for a payment by a Stripe bank account (EFT) that the bank has not confirmed yet.
+
+                      The client is told that the refill is pending: the bank can take several business days to confirm it.
+                      Always `false` for a card, for the ACH of other processors and for a manual credit or debit.
                   k_purchase:
                     type: string
                     description: |-
@@ -100834,6 +101129,7 @@ paths:
                       This value is only returned in cases where a purchase was created.
                       A new purchase is created when [ChargeApi::$id_pay_account_charge](/Thoth/WlPay/Account/Charge/Charge.json) equals [RsPayAccountChargeSid::AUTO](#/components/schemas/RsPayAccountChargeSid).
                 required:
+                  - is_wait_bank
                   - k_purchase
         '400':
           $ref: '#/components/responses/400'
@@ -107423,6 +107719,515 @@ paths:
                     kept.
 
                     In the result: the saved signature. An empty string if the business has no signature.
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Business/Edit/General/General.json:
+    get:
+      operationId: Wl.Business.Edit.General.General.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id_language:
+                    $ref: '#/components/schemas/Core.Locale.Language.LocaleLanguageSid'
+                    description: |-
+                      Default language of the business. One of [LocaleLanguageSid](#/components/schemas/Core.Locale.Language.LocaleLanguageSid) constants.
+
+                      In a POST request: the new default language, one of the languages that a business may choose. `0` removes the
+                      default language: the language of the region of the business is used then. `null` if it is not sent: the default
+                      language is kept.
+
+                      In the result: the saved default language. `0` if the business has no default language: the language of the
+                      region of the business is used.
+                  is_ship_address:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the business has a shipping address of its own, different from its legal address.
+
+                      In a POST request: `true` to use the shipping address; the shipping street, postal code and city must be set
+                      then, sent in this request or saved before. `false` to stop using it: the shipping street, postal code and city
+                      are removed, also when they are sent in this request. `null` if it is not sent: the value is kept.
+
+                      In the result: the saved value.
+                  k_business_type:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Key of the business type.
+
+
+                      In a POST request: the key of an existing business type. `null` if it is not sent: the business type is kept.
+
+                      In the result: the saved business type.
+                  k_office_city:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Key of the city of the legal address of the business. The region and the country of the address are taken from
+                      the city.
+
+
+                      In a POST request: the key of an existing city. `null` if it is not sent: the city is kept.
+
+                      In the result: the saved city. `null` if the legal address of the business has no city.
+                  k_ship_city:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Key of the city of the shipping address of the business. The region and the country of the shipping address are
+                      taken from the city.
+
+
+                      In a POST request: the key of an existing city. Removed if the business does not use the shipping address, see
+                      [GeneralApi::$is_ship_address](/Wl/Business/Edit/General/General.json). `null` if it is not sent: the city is kept.
+
+                      In the result: the saved city. `null` if the shipping address of the business has no city.
+                  text_mail:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Copy email address of the business. This is the address of the business itself, not the email address of one of
+                      its locations.
+
+                      In a POST request: the new address, at most 255 characters. A valid email address, or an empty string to remove
+                      the address. `null` if it is not sent: the address is kept.
+
+                      In the result: the saved address. An empty string if the business has no copy email address.
+                  text_office_address:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Street of the legal address of the business, in the current language.
+
+                      In a POST request: the new street, not empty, at most 1024 characters. `null` if it is not sent: the street is
+                      kept.
+
+                      In the result: the saved street. An empty string if the business has none.
+                  text_office_postal:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Postal code of the legal address of the business.
+
+                      In a POST request: the new postal code, not empty, at most 255 characters. `null` if it is not sent: the postal
+                      code is kept.
+
+                      In the result: the saved postal code. An empty string if the business has none.
+                  text_phone:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Phone number of the business.
+
+                      In a POST request: the new phone number, not empty, at most 25 characters: digits, spaces, `+` and `-`. `null`
+                      if it is not sent: the phone number is kept.
+
+                      In the result: the saved phone number.
+                  text_ship_address:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Street of the shipping address of the business, in the current language.
+
+                      In a POST request: the new street, at most 1024 characters, not empty if the business uses the shipping address.
+                      Removed if the business does not use the shipping address, see [GeneralApi::$is_ship_address](/Wl/Business/Edit/General/General.json). `null` if it
+                      is not sent: the street is kept.
+
+                      In the result: the saved street. An empty string if the business has none.
+                  text_ship_postal:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Postal code of the shipping address of the business.
+
+                      In a POST request: the new postal code, at most 255 characters, not empty if the business uses the shipping
+                      address. Removed if the business does not use the shipping address, see [GeneralApi::$is_ship_address](/Wl/Business/Edit/General/General.json).
+                      `null` if it is not sent: the postal code is kept.
+
+                      In the result: the saved postal code. An empty string if the business has none.
+                  text_title:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Legal name of the business, in the current language.
+
+                      In a POST request: the new name, not empty, at most 2048 characters. `null` if it is not sent: the name is kept.
+
+                      In the result: the saved name. An empty string if the business has none.
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Returns the general information of a business.'
+      description: |-
+        Returns the legal name, the business type, the phone number, the copy email address, the legal address, the
+        shipping address and the default language, as they are saved. The name and the streets are given in the current
+        language.
+      tags:
+        - Business
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business.'
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+    post:
+      operationId: Wl.Business.Edit.General.General.post
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id_language:
+                    $ref: '#/components/schemas/Core.Locale.Language.LocaleLanguageSid'
+                    description: |-
+                      Default language of the business. One of [LocaleLanguageSid](#/components/schemas/Core.Locale.Language.LocaleLanguageSid) constants.
+
+                      In a POST request: the new default language, one of the languages that a business may choose. `0` removes the
+                      default language: the language of the region of the business is used then. `null` if it is not sent: the default
+                      language is kept.
+
+                      In the result: the saved default language. `0` if the business has no default language: the language of the
+                      region of the business is used.
+                  is_ship_address:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the business has a shipping address of its own, different from its legal address.
+
+                      In a POST request: `true` to use the shipping address; the shipping street, postal code and city must be set
+                      then, sent in this request or saved before. `false` to stop using it: the shipping street, postal code and city
+                      are removed, also when they are sent in this request. `null` if it is not sent: the value is kept.
+
+                      In the result: the saved value.
+                  k_business_type:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Key of the business type.
+
+
+                      In a POST request: the key of an existing business type. `null` if it is not sent: the business type is kept.
+
+                      In the result: the saved business type.
+                  k_office_city:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Key of the city of the legal address of the business. The region and the country of the address are taken from
+                      the city.
+
+
+                      In a POST request: the key of an existing city. `null` if it is not sent: the city is kept.
+
+                      In the result: the saved city. `null` if the legal address of the business has no city.
+                  k_ship_city:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Key of the city of the shipping address of the business. The region and the country of the shipping address are
+                      taken from the city.
+
+
+                      In a POST request: the key of an existing city. Removed if the business does not use the shipping address, see
+                      [GeneralApi::$is_ship_address](/Wl/Business/Edit/General/General.json). `null` if it is not sent: the city is kept.
+
+                      In the result: the saved city. `null` if the shipping address of the business has no city.
+                  text_mail:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Copy email address of the business. This is the address of the business itself, not the email address of one of
+                      its locations.
+
+                      In a POST request: the new address, at most 255 characters. A valid email address, or an empty string to remove
+                      the address. `null` if it is not sent: the address is kept.
+
+                      In the result: the saved address. An empty string if the business has no copy email address.
+                  text_office_address:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Street of the legal address of the business, in the current language.
+
+                      In a POST request: the new street, not empty, at most 1024 characters. `null` if it is not sent: the street is
+                      kept.
+
+                      In the result: the saved street. An empty string if the business has none.
+                  text_office_postal:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Postal code of the legal address of the business.
+
+                      In a POST request: the new postal code, not empty, at most 255 characters. `null` if it is not sent: the postal
+                      code is kept.
+
+                      In the result: the saved postal code. An empty string if the business has none.
+                  text_phone:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Phone number of the business.
+
+                      In a POST request: the new phone number, not empty, at most 25 characters: digits, spaces, `+` and `-`. `null`
+                      if it is not sent: the phone number is kept.
+
+                      In the result: the saved phone number.
+                  text_ship_address:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Street of the shipping address of the business, in the current language.
+
+                      In a POST request: the new street, at most 1024 characters, not empty if the business uses the shipping address.
+                      Removed if the business does not use the shipping address, see [GeneralApi::$is_ship_address](/Wl/Business/Edit/General/General.json). `null` if it
+                      is not sent: the street is kept.
+
+                      In the result: the saved street. An empty string if the business has none.
+                  text_ship_postal:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Postal code of the shipping address of the business.
+
+                      In a POST request: the new postal code, at most 255 characters, not empty if the business uses the shipping
+                      address. Removed if the business does not use the shipping address, see [GeneralApi::$is_ship_address](/Wl/Business/Edit/General/General.json).
+                      `null` if it is not sent: the postal code is kept.
+
+                      In the result: the saved postal code. An empty string if the business has none.
+                  text_title:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Legal name of the business, in the current language.
+
+                      In a POST request: the new name, not empty, at most 2048 characters. `null` if it is not sent: the name is kept.
+
+                      In the result: the saved name. An empty string if the business has none.
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Saves the general information of a business.'
+      description: |-
+        Saves only the fields that are sent: a field that is not sent keeps its value. Nothing is saved if any of the
+        sent fields is invalid, or if the business uses the shipping address after the request and its street, postal
+        code or city, sent or saved, is invalid. A business that is being split from its franchise is not changed.
+        Returns the saved values, as the GET request does.
+      tags:
+        - Business
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business.'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                id_language:
+                  $ref: '#/components/schemas/Core.Locale.Language.LocaleLanguageSid'
+                  description: |-
+                    Default language of the business. One of [LocaleLanguageSid](#/components/schemas/Core.Locale.Language.LocaleLanguageSid) constants.
+
+                    In a POST request: the new default language, one of the languages that a business may choose. `0` removes the
+                    default language: the language of the region of the business is used then. `null` if it is not sent: the default
+                    language is kept.
+
+                    In the result: the saved default language. `0` if the business has no default language: the language of the
+                    region of the business is used.
+                is_ship_address:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the business has a shipping address of its own, different from its legal address.
+
+                    In a POST request: `true` to use the shipping address; the shipping street, postal code and city must be set
+                    then, sent in this request or saved before. `false` to stop using it: the shipping street, postal code and city
+                    are removed, also when they are sent in this request. `null` if it is not sent: the value is kept.
+
+                    In the result: the saved value.
+                k_business_type:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Key of the business type.
+
+
+                    In a POST request: the key of an existing business type. `null` if it is not sent: the business type is kept.
+
+                    In the result: the saved business type.
+                k_office_city:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Key of the city of the legal address of the business. The region and the country of the address are taken from
+                    the city.
+
+
+                    In a POST request: the key of an existing city. `null` if it is not sent: the city is kept.
+
+                    In the result: the saved city. `null` if the legal address of the business has no city.
+                k_ship_city:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Key of the city of the shipping address of the business. The region and the country of the shipping address are
+                    taken from the city.
+
+
+                    In a POST request: the key of an existing city. Removed if the business does not use the shipping address, see
+                    [GeneralApi::$is_ship_address](/Wl/Business/Edit/General/General.json). `null` if it is not sent: the city is kept.
+
+                    In the result: the saved city. `null` if the shipping address of the business has no city.
+                text_mail:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Copy email address of the business. This is the address of the business itself, not the email address of one of
+                    its locations.
+
+                    In a POST request: the new address, at most 255 characters. A valid email address, or an empty string to remove
+                    the address. `null` if it is not sent: the address is kept.
+
+                    In the result: the saved address. An empty string if the business has no copy email address.
+                text_office_address:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Street of the legal address of the business, in the current language.
+
+                    In a POST request: the new street, not empty, at most 1024 characters. `null` if it is not sent: the street is
+                    kept.
+
+                    In the result: the saved street. An empty string if the business has none.
+                text_office_postal:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Postal code of the legal address of the business.
+
+                    In a POST request: the new postal code, not empty, at most 255 characters. `null` if it is not sent: the postal
+                    code is kept.
+
+                    In the result: the saved postal code. An empty string if the business has none.
+                text_phone:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Phone number of the business.
+
+                    In a POST request: the new phone number, not empty, at most 25 characters: digits, spaces, `+` and `-`. `null`
+                    if it is not sent: the phone number is kept.
+
+                    In the result: the saved phone number.
+                text_ship_address:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Street of the shipping address of the business, in the current language.
+
+                    In a POST request: the new street, at most 1024 characters, not empty if the business uses the shipping address.
+                    Removed if the business does not use the shipping address, see [GeneralApi::$is_ship_address](/Wl/Business/Edit/General/General.json). `null` if it
+                    is not sent: the street is kept.
+
+                    In the result: the saved street. An empty string if the business has none.
+                text_ship_postal:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Postal code of the shipping address of the business.
+
+                    In a POST request: the new postal code, at most 255 characters, not empty if the business uses the shipping
+                    address. Removed if the business does not use the shipping address, see [GeneralApi::$is_ship_address](/Wl/Business/Edit/General/General.json).
+                    `null` if it is not sent: the postal code is kept.
+
+                    In the result: the saved postal code. An empty string if the business has none.
+                text_title:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Legal name of the business, in the current language.
+
+                    In a POST request: the new name, not empty, at most 2048 characters. `null` if it is not sent: the name is kept.
+
+                    In the result: the saved name. An empty string if the business has none.
       x-rate-limit:
         -
           limit: 200000
@@ -151968,6 +152773,13 @@ components:
 
           Payer authentication is performed, for example, as a part of 3D Secure protocol.
           This error may mean, for example, that SMS code that user has entered is invalid.
+        - 11 (`PAYMENT_NOT_STOPPED`): The payment of a pre-authorized debit that waits for the bank was not stopped.
+
+          Staff voided or refunded a pending Stripe EFT payment and Stripe refused both the cancel of the payment and the
+          refund, so the debit may still go through. The transaction stays in its waiting status. The text of the code for
+          staff and for a client is a translatable message of this code, entered in the translation admin. The staff text is
+          approved by Product; the client text is only proposed by Product, and the sign-off of the Technical Writer for both
+          is pending (SAL-1434).
         - 174 (`PAYMENT_UPDATE_LOCK`): There is other process currently running to update payment. Failed to wait until it ends.
         - 107 (`PHONE_EMPTY`): Phone number is not specified on user account.
 
@@ -152284,6 +153096,7 @@ components:
         - 4
         - 165
         - 167
+        - 11
         - 174
         - 107
         - 178
@@ -152536,6 +153349,7 @@ components:
         - PARAMETER
         - PASSIVE
         - PAYER_AUTHENTICATION
+        - PAYMENT_NOT_STOPPED
         - PAYMENT_UPDATE_LOCK
         - PHONE_EMPTY
         - PHONE_INVALID
@@ -152981,6 +153795,14 @@ components:
 
           Payer authentication is performed, for example, as a part of 3D Secure protocol.
           This error may mean, for example, that SMS code that user has entered is invalid.
+        - |-
+          The payment of a pre-authorized debit that waits for the bank was not stopped.
+
+          Staff voided or refunded a pending Stripe EFT payment and Stripe refused both the cancel of the payment and the
+          refund, so the debit may still go through. The transaction stays in its waiting status. The text of the code for
+          staff and for a client is a translatable message of this code, entered in the translation admin. The staff text is
+          approved by Product; the client text is only proposed by Product, and the sign-off of the Technical Writer for both
+          is pending (SAL-1434).
         - 'There is other process currently running to update payment. Failed to wait until it ends.'
         - |-
           Phone number is not specified on user account.
@@ -154737,6 +155559,13 @@ components:
 
           Payer authentication is performed, for example, as a part of 3D Secure protocol.
           This error may mean, for example, that SMS code that user has entered is invalid.
+        - 11 (`PAYMENT_NOT_STOPPED`): The payment of a pre-authorized debit that waits for the bank was not stopped.
+
+          Staff voided or refunded a pending Stripe EFT payment and Stripe refused both the cancel of the payment and the
+          refund, so the debit may still go through. The transaction stays in its waiting status. The text of the code for
+          staff and for a client is a translatable message of this code, entered in the translation admin. The staff text is
+          approved by Product; the client text is only proposed by Product, and the sign-off of the Technical Writer for both
+          is pending (SAL-1434).
         - 174 (`PAYMENT_UPDATE_LOCK`): There is other process currently running to update payment. Failed to wait until it ends.
         - 107 (`PHONE_EMPTY`): Phone number is not specified on user account.
 
@@ -155053,6 +155882,7 @@ components:
         - 4
         - 165
         - 167
+        - 11
         - 174
         - 107
         - 178
@@ -155305,6 +156135,7 @@ components:
         - PARAMETER
         - PASSIVE
         - PAYER_AUTHENTICATION
+        - PAYMENT_NOT_STOPPED
         - PAYMENT_UPDATE_LOCK
         - PHONE_EMPTY
         - PHONE_INVALID
@@ -155750,6 +156581,14 @@ components:
 
           Payer authentication is performed, for example, as a part of 3D Secure protocol.
           This error may mean, for example, that SMS code that user has entered is invalid.
+        - |-
+          The payment of a pre-authorized debit that waits for the bank was not stopped.
+
+          Staff voided or refunded a pending Stripe EFT payment and Stripe refused both the cancel of the payment and the
+          refund, so the debit may still go through. The transaction stays in its waiting status. The text of the code for
+          staff and for a client is a translatable message of this code, entered in the translation admin. The staff text is
+          approved by Product; the client text is only proposed by Product, and the sign-off of the Technical Writer for both
+          is pending (SAL-1434).
         - 'There is other process currently running to update payment. Failed to wait until it ends.'
         - |-
           Phone number is not specified on user account.
