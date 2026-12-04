@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261204090548
+  version: 1.1.20261204111924
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -3694,8 +3694,8 @@ paths:
       description: |-
         Returns the settings applied to a new lead (the welcome email and the promotion given to the lead) and the
         profile fields of the form of a new lead, with their order and whether they are active and required. The values
-        are returned whatever the plan of the business is. The business is taken from
-        [LeadPageApi::$k_business_get](/Wl/Lead/LeadPage.json).
+        are returned only for a business on the Advanced plan or higher, the same as the POST saves them. The business
+        is taken from [LeadPageApi::$k_business_get](/Wl/Lead/LeadPage.json).
       tags:
         - Leads
       parameters:
@@ -33194,7 +33194,7 @@ paths:
                     type: boolean
                     description: |-
                       `true` if the server did not confirm the payment of a saved card, because the surcharge that it decided is above the
-                      surcharge that the form posted (SAL-1411).
+                      surcharge that the form posted .
 
                       Nothing is charged then, and no payment can be continued: the payment is canceled. The amount and the surcharge of the
                       answer (`m_amount` and `m_surcharge`) are the total and the surcharge that the server decided. The form shows them to
@@ -35540,12 +35540,11 @@ paths:
                   text_surcharge_disclosure:
                     type: string
                     description: |-
-                      The disclosure that the payer sees at the checkout next to the surcharge line (SAL-1411).
+                      The disclosure that the payer sees at the checkout next to the surcharge line .
 
                       It is set only for a business that has the card surcharge on and is under the rule of the surcharge of Stripe (the
                       country of the business and the switch of the feature decide). An empty string for any other business and any other
-                      processor: nothing is shown for them. The wording comes from WL-95032, which is not built, so for now it is a
-                      placeholder text. It is a plain text, the widget escapes it.
+                      processor: nothing is shown for them.  It is a plain text, the widget escapes it.
                 required:
                   - a_card_system
                   - a_method_staff
@@ -36121,12 +36120,11 @@ paths:
                   text_surcharge_disclosure:
                     type: string
                     description: |-
-                      The disclosure that the payer sees at the checkout next to the surcharge line (SAL-1411).
+                      The disclosure that the payer sees at the checkout next to the surcharge line .
 
                       It is set only for a business that has the card surcharge on and is under the rule of the surcharge of Stripe (the
                       country of the business and the switch of the feature decide). An empty string for any other business and any other
-                      processor: nothing is shown for them. The wording comes from WL-95032, which is not built, so for now it is a
-                      placeholder text. It is a plain text, the widget escapes it.
+                      processor: nothing is shown for them.  It is a plain text, the widget escapes it.
                 required:
                   - a_card_system
                   - a_method_staff
@@ -169656,6 +169654,27 @@ components:
         - 1146 (`Wl\Login\Search\SearchCriteria\VisitMilestoneCriteria`): Client`s "Milestones visit" search criteria.
         - 76 (`Wl\Login\Search\SearchCriteria\WorkPhoneCriteria`): Client`s "Work Phone" search criteria.
         - 80 (`Wl\Login\Search\SearchCriteria\ZipCriteria`): Client`s "Zip" search criteria.
+        - 2594 (`Wl\Login\Search\SearchCriteria\AchieveAgeCriteria`): Client's "Achieve eligibility age" search criteria, for selecting an Achieve health-offer audience (WL-95593, the
+          bulk path).
+
+          It filters by the effective (youngest) age across the client's global Achieve date of birth and every business
+          profile ([LoginAchieveBirthSearchWord](#/components/schemas/Wl.Login.Search.SearchIndexWord.LoginBusinessWordDataRange)), so it matches the real-time age rule's cross-business backstop
+          (variant 2). The only operation is "at least": a client is kept when their effective age is at least the given
+          minimum, which is the eligibility question. A client with no usable Achieve date of birth has no indexed birth
+          date and so is never kept, as the age rule treats them as age-unknown.
+        - 2593 (`Wl\Login\Search\SearchCriteria\AchievePromoConsentCriteria`): Client's "granted promotional-push consent" search criteria, for selecting an Achieve health-offer audience
+          for a promotional send (WL-95593, the bulk path).
+        - 2595 (`Wl\Login\Search\SearchCriteria\AchieveStateCriteria`): Client's "Achieve eligibility state" search criteria, for selecting an Achieve health-offer audience (WL-95593, the
+          bulk path).
+
+          It applies the state rule's strict form (variant 2): a client is kept only when they are recorded in at least one
+          of the operating states, in no US state outside them, and at no address outside the United States. The operating
+          states are the value, two-letter codes separated by commas (for example `KS,TX`), because the Power Search data
+          types are single-valued and there is no list type. The set of US states to exclude the non-operating ones from is
+          read from the geo tree (the regions under the United States, DbGeo). The words are
+          [LoginAchieveStateSearchWord](#/components/schemas/Wl.Login.Search.SearchIndexWord.LoginWordDataTerm) and [LoginAchieveOutsideUsSearchWord](#/components/schemas/Wl.Login.Search.SearchIndexWord.LoginWordDataTerm).
+        - 2592 (`Wl\Login\Search\SearchCriteria\AchieveTermsCriteria`): Client's "accepted the Achieve terms of use" search criteria, for selecting an Achieve health-offer audience
+          (WL-95593, the bulk path).
         - 1150 (`Wl\Login\Attendance\Search\AttendanceCriteria`): Client`s "Service Visits" search criteria.
       enum:
         - 42
@@ -169721,6 +169740,10 @@ components:
         - 1146
         - 76
         - 80
+        - 2594
+        - 2593
+        - 2595
+        - 2592
         - 1150
       x-enum-varnames:
         - Wl\Search\SearchTestACriteria
@@ -169786,6 +169809,10 @@ components:
         - Wl\Login\Search\SearchCriteria\VisitMilestoneCriteria
         - Wl\Login\Search\SearchCriteria\WorkPhoneCriteria
         - Wl\Login\Search\SearchCriteria\ZipCriteria
+        - Wl\Login\Search\SearchCriteria\AchieveAgeCriteria
+        - Wl\Login\Search\SearchCriteria\AchievePromoConsentCriteria
+        - Wl\Login\Search\SearchCriteria\AchieveStateCriteria
+        - Wl\Login\Search\SearchCriteria\AchieveTermsCriteria
         - Wl\Login\Attendance\Search\AttendanceCriteria
       x-enum-descriptions:
         - 'Test criteria A.'
@@ -169870,6 +169897,31 @@ components:
         - 'Client`s "Milestones visit" search criteria.'
         - 'Client`s "Work Phone" search criteria.'
         - 'Client`s "Zip" search criteria.'
+        - |-
+          Client's "Achieve eligibility age" search criteria, for selecting an Achieve health-offer audience (WL-95593, the
+          bulk path).
+
+          It filters by the effective (youngest) age across the client's global Achieve date of birth and every business
+          profile ({@link \Wl\Login\Search\SearchIndexWord\LoginAchieve\LoginAchieveBirthSearchWord}), so it matches the real-time age rule's cross-business backstop
+          (variant 2). The only operation is "at least": a client is kept when their effective age is at least the given
+          minimum, which is the eligibility question. A client with no usable Achieve date of birth has no indexed birth
+          date and so is never kept, as the age rule treats them as age-unknown.
+        - |-
+          Client's "granted promotional-push consent" search criteria, for selecting an Achieve health-offer audience
+          for a promotional send (WL-95593, the bulk path).
+        - |-
+          Client's "Achieve eligibility state" search criteria, for selecting an Achieve health-offer audience (WL-95593, the
+          bulk path).
+
+          It applies the state rule's strict form (variant 2): a client is kept only when they are recorded in at least one
+          of the operating states, in no US state outside them, and at no address outside the United States. The operating
+          states are the value, two-letter codes separated by commas (for example `KS,TX`), because the Power Search data
+          types are single-valued and there is no list type. The set of US states to exclude the non-operating ones from is
+          read from the geo tree (the regions under the United States, {@link \Core\Db\DbGeo}). The words are
+          {@link \Wl\Login\Search\SearchIndexWord\LoginAchieve\LoginAchieveStateSearchWord} and {@link \Wl\Login\Search\SearchIndexWord\LoginAchieve\LoginAchieveOutsideUsSearchWord}.
+        - |-
+          Client's "accepted the Achieve terms of use" search criteria, for selecting an Achieve health-offer audience
+          (WL-95593, the bulk path).
         - 'Client`s "Service Visits" search criteria.'
     Wl.Search.SearchOperationSid:
       type: integer
