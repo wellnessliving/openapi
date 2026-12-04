@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261204094142
+  version: 1.1.20261204101337
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -34756,6 +34756,70 @@ paths:
       parameters:
         -
           $ref: '#/components/parameters/X-Error-Rules'
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Core/Passport/FusionAuth/SignInUrl.json:
+    get:
+      operationId: Core.Passport.FusionAuth.SignInUrl.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url_sign_in:
+                    type: string
+                    description: |-
+                      The address to which the browser must be redirected to sign in.
+
+                      Empty string if the form of the application signs in itself: the sign-in through `FusionAuth` is switched off
+                      for this form, or the business has no page.
+                required:
+                  - url_sign_in
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Makes the address of the sign-in on `FusionAuth`.'
+      tags:
+        - Authentication
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+          description: |-
+            The key of the business whose sign-in form the application shows.
+
+            `null` if the form does not belong to a business: the user signs in on the form of the main page.
+        -
+          name: url_return
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            The URL to which the user must return after the sign-in: the address of the view that has asked for it.
+
+            Must lead to this site. Empty string for the page that the user came from, or the top page.
       x-rate-limit:
         -
           limit: 200000
@@ -93454,6 +93518,19 @@ paths:
       responses:
         '200':
           description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url_sign_out:
+                    type: string
+                    description: |-
+                      The address to which the whole window must be redirected to sign the user out of the site and of `FusionAuth`.
+
+                      Empty string if the user has been signed out by this request.
+                required:
+                  - url_sign_out
         '400':
           $ref: '#/components/responses/400'
         '401':
@@ -93471,11 +93548,38 @@ paths:
         Requires the user to be signed in, fires a before-logout event allowing listeners to intercept or
         handle the logout, then clears the current session. Throws an error if the user is authenticated
         via SAML SSO, as API-based logout is not supported in that case.
+
+        A user who has signed in through `FusionAuth` is not signed out here when the client can redirect the window
+        ([SignOutApi::$is_redirect](/Core/Passport/Login/SignOut/SignOut.json)): the sign-out is done by the controller, to which the address is returned.
       tags:
         - Authentication
       parameters:
         -
           $ref: '#/components/parameters/X-Error-Rules'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                is_redirect:
+                  type: boolean
+                  description: |-
+                    Whether the client can redirect the whole window to the address from [SignOutApi::$url_sign_out](/Core/Passport/Login/SignOut/SignOut.json).
+
+                    A user who has signed in through `FusionAuth` can be signed out of it only by the browser that goes to the sign-out
+                    controller. If this is `true` and the user has signed in so, the API does not sign the user out itself, and returns
+                    the address of the controller. If it is `false`, the user is signed out of the site only, as before.
+                url_return:
+                  type: string
+                  description: |-
+                    The URL to which the user returns after the sign-out through the controller. Must lead to this site.
+
+                    Empty string for the sign-in page. It is used only when [SignOutApi::$is_redirect](/Core/Passport/Login/SignOut/SignOut.json) is `true`.
+              required:
+                - is_redirect
+                - url_return
       x-rate-limit:
         -
           limit: 200000
