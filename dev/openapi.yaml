@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261203193428
+  version: 1.1.20261204090548
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -13300,6 +13300,13 @@ paths:
                           description: |-
                             The duration type. Possible duration types can be 'Without End', 'Expires on a certain date', 'Period'.
                             For more information, see [RsDurationTypeSid](#/components/schemas/RsDurationTypeSid).
+                        id_hold:
+                          $ref: '#/components/schemas/Wl.Promotion.Pay.PromotionPayHoldSid'
+                          description: |-
+                            The scheme of processing of on-hold periods of the purchases of this Purchase Option.
+                            One of [PromotionPayHoldSid](#/components/schemas/Wl.Promotion.Pay.PromotionPayHoldSid) constants for a membership, `0` for the other types that can be put on
+                            hold. Present only for a user with access to the backend of the business and only for a Purchase Option
+                            that can be put on hold; for a type other than a membership, only when its hold settings were saved.
                         id_program:
                           $ref: '#/components/schemas/RsProgramSid'
                           description: 'The Purchase Option type. For more information, see [RsProgramSid](#/components/schemas/RsProgramSid).'
@@ -13312,6 +13319,12 @@ paths:
                         is_business_wide:
                           type: boolean
                           description: 'Whether this promotion is available for all locations of the business.'
+                        is_hold:
+                          type: boolean
+                          description: |-
+                            `true` if new holds can be added to the purchases of this Purchase Option, `false` otherwise.
+                            Present only for a user with access to the backend of the business and only for a Purchase Option that can
+                            be put on hold: a membership, a pass, a limited pass or a duration pass.
                         is_introductory:
                           type: boolean
                           description: 'If `true`, this promotion is for introductory clients. Otherwise, this will be `false`.'
@@ -13692,6 +13705,13 @@ paths:
                         description: |-
                           The duration type. Possible duration types can be 'Without End', 'Expires on a certain date', 'Period'.
                           For more information, see [RsDurationTypeSid](#/components/schemas/RsDurationTypeSid).
+                      id_hold:
+                        $ref: '#/components/schemas/Wl.Promotion.Pay.PromotionPayHoldSid'
+                        description: |-
+                          The scheme of processing of on-hold periods of the purchases of this Purchase Option.
+                          One of [PromotionPayHoldSid](#/components/schemas/Wl.Promotion.Pay.PromotionPayHoldSid) constants for a membership, `0` for the other types that can be put on
+                          hold. Present only for a user with access to the backend of the business and only for a Purchase Option
+                          that can be put on hold; for a type other than a membership, only when its hold settings were saved.
                       id_program:
                         $ref: '#/components/schemas/RsProgramSid'
                         description: 'The Purchase Option type. For more information, see [RsProgramSid](#/components/schemas/RsProgramSid).'
@@ -13704,6 +13724,12 @@ paths:
                       is_business_wide:
                         type: boolean
                         description: 'Whether this promotion is available for all locations of the business.'
+                      is_hold:
+                        type: boolean
+                        description: |-
+                          `true` if new holds can be added to the purchases of this Purchase Option, `false` otherwise.
+                          Present only for a user with access to the backend of the business and only for a Purchase Option that can
+                          be put on hold: a membership, a pass, a limited pass or a duration pass.
                       is_introductory:
                         type: boolean
                         description: 'If `true`, this promotion is for introductory clients. Otherwise, this will be `false`.'
@@ -40689,6 +40715,22 @@ paths:
                         k_staff:
                           type: string
                           description: 'deprecated Legacy staff key. Returned only for applications from allow-list.'
+                        k_staff_pay:
+                          type:
+                            - string
+                            - 'null'
+                          description: |-
+                            Key of the pay rate that pays the staff member for the session: the pay rate of the staff member in the
+                            session, otherwise the default pay rate of the staff member in the business.
+
+                            `null` if the staff member has neither, or if the pay rate is not found in the business.
+                            Returned only for a class session and only when the current user has the
+                            [PrivilegeSid::STAFF_PAY_ALL](#/components/schemas/Wl.Privilege.PrivilegeSid) privilege in the business.
+                        text_staff_pay:
+                          type: string
+                          description: |-
+                            Title of the pay rate `k_staff_pay`. An empty string if `k_staff_pay` is `null`.
+                            Returned only together with `k_staff_pay`.
                         uid_staff:
                           type: string
                           description: 'Staff user key.'
@@ -41021,6 +41063,22 @@ paths:
                         k_staff:
                           type: string
                           description: 'deprecated Legacy staff key. Returned only for applications from allow-list.'
+                        k_staff_pay:
+                          type:
+                            - string
+                            - 'null'
+                          description: |-
+                            Key of the pay rate that pays the staff member for the session: the pay rate of the staff member in the
+                            session, otherwise the default pay rate of the staff member in the business.
+
+                            `null` if the staff member has neither, or if the pay rate is not found in the business.
+                            Returned only for a class session and only when the current user has the
+                            [PrivilegeSid::STAFF_PAY_ALL](#/components/schemas/Wl.Privilege.PrivilegeSid) privilege in the business.
+                        text_staff_pay:
+                          type: string
+                          description: |-
+                            Title of the pay rate `k_staff_pay`. An empty string if `k_staff_pay` is `null`.
+                            Returned only together with `k_staff_pay`.
                         uid_staff:
                           type: string
                           description: 'Staff user key.'
@@ -65019,6 +65077,82 @@ paths:
                     items:
                       type: object
                       properties:
+                        a_data:
+                          type: object
+                          description: |-
+                            The settings of the pay rate, as they were saved with the pay rate.
+                            Returned only when the current user has the [PrivilegeSid::STAFF_PAY_ALL](#/components/schemas/Wl.Privilege.PrivilegeSid) privilege in the business.
+                            An empty array if the pay rate is not found any more.
+                            The keys depend on `id_staff_pay`: each key below is present only for the types of pay rates that use it,
+                            and the settings may also hold other keys that were sent when the pay rate was saved:
+                          properties:
+                            a_range:
+                              type: object
+                              description: 'The ranges of the count of clients of a range pay rate. Each range:'
+                              properties:
+                                f_rate:
+                                  type: string
+                                  description: 'Sum to pay per client in this range.'
+                                i_from:
+                                  type: integer
+                                  format: int32
+                                  description: 'The first count of clients of the range.'
+                                i_to:
+                                  type: integer
+                                  format: int32
+                                  description: 'The last count of clients of the range.'
+                              required:
+                                - f_rate
+                                - i_from
+                                - i_to
+                            f_bonus:
+                              type: string
+                              description: 'Bonus per client above `i_client` clients. Paid when `is_bonus` is set.'
+                            f_cap:
+                              type: string
+                              description: 'The maximum amount paid for a session. Applied when `is_cap` is set.'
+                            f_cap_day:
+                              type: string
+                              description: 'The maximum amount paid per day. Applied when `is_cap_day` is set.'
+                            f_client:
+                              type: string
+                              description: 'Base rate per client.'
+                            f_empty:
+                              type: string
+                              description: 'Rate for a session without clients. Paid when `is_empty` is set.'
+                            f_rate:
+                              type: string
+                              description: 'Base rate: per session, per hour or the commission, depending on `id_staff_pay`.'
+                            i_client:
+                              type: integer
+                              format: int32
+                              description: 'The count of clients above which `f_bonus` is paid.'
+                            id_commission_type:
+                              $ref: '#/components/schemas/RsCommissionTypeSid'
+                              description: 'Type of the commission. One of [RsCommissionTypeSid](#/components/schemas/RsCommissionTypeSid) constants.'
+                            is_bonus:
+                              type: boolean
+                              description: 'Whether the bonus `f_bonus` is paid.'
+                            is_cap:
+                              type: boolean
+                              description: 'Whether the cap `f_cap` is applied.'
+                            is_cap_day:
+                              type: boolean
+                              description: 'Whether the cap per day `f_cap_day` is applied.'
+                            is_empty:
+                              type: boolean
+                              description: 'Whether a session without clients is paid by `f_empty`.'
+                            is_rate:
+                              type: boolean
+                              description: 'Whether the base rate `f_rate` is paid.'
+                        a_service:
+                          type: array
+                          description: |-
+                            Keys of the services that are assigned this pay rate. 
+                            Returned only when the current user has the [PrivilegeSid::STAFF_PAY_ALL](#/components/schemas/Wl.Privilege.PrivilegeSid) privilege in the business.
+                            A service is listed only where this pay rate is set for the staff member in the settings of the service.
+                          items:
+                            type: string
                         id_staff_pay:
                           $ref: '#/components/schemas/RsStaffPaySid'
                           description: 'Pay rate type, one of [RsStaffPaySid](#/components/schemas/RsStaffPaySid) constants.'
@@ -65086,7 +65220,8 @@ paths:
         When both `uid_staff` and `id_staff_pay` are given, returns the pay rates of that type
          available to the specified staff member at the given location. Otherwise, returns the
          full business pay-rate list. Applications outside the legacy allow-list do not receive
-         the `k_staff` field in the result.
+         the `k_staff` field in the result. A user with the [PrivilegeSid::STAFF_PAY_ALL](#/components/schemas/Wl.Privilege.PrivilegeSid) privilege in the
+         business also gets the settings of each pay rate and the services that are assigned it.
       tags:
         - Staff
       parameters:
@@ -65228,6 +65363,14 @@ paths:
                     description: 'List of privileges, if the given user is a staff member in the give business.'
                     items:
                       $ref: '#/components/schemas/Wl.Privilege.PrivilegeSid'
+                  id_privilege_role:
+                    $ref: '#/components/schemas/RsPrivilegeRoleSid'
+                    description: |-
+                      ID of the default staff role of the user in the business.
+
+
+
+                      `null` if the user has no staff role in the business, or no default role is set for it.
                   is_admin:
                     type: boolean
                     description: |-
@@ -65237,6 +65380,26 @@ paths:
                       Super administrators have all privileges.
 
                       `false` if this is an ordinary user.
+                  k_business_role:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Key of the staff role that the business set for the user.
+
+
+
+                      `null` if the user has no staff role in the business, or has a default role that the business has not changed.
+                  text_business_role:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Title of the staff role of the user in the business.
+
+                      The title that the business set for the role, or the title of the default role if the business set none.
+
+                      `null` if the user has no staff role in the business, or the role has no title.
                 required:
                   - a_privilege_passport
                   - a_privilege_staff
@@ -65253,11 +65416,20 @@ paths:
           $ref: '#/components/responses/422'
         '500':
           $ref: '#/components/responses/500'
-      summary: 'Returns the list of privileges for the current user in the given business.'
+      summary: 'Returns the list of privileges and the staff role of the user in the given business.'
       description: |-
-        Returns the complete access profile of the signed-in user for the given business: staff
-        privileges by ID, named admin privileges, and a flag indicating super-admin status. Can
-        only be called for the currently authenticated user, not on behalf of another user.
+        Returns the access profile of the user for the given business: staff privileges by ID, named admin
+        privileges, a flag indicating super-admin status, and the staff role of the user in the business.
+
+        The API can be called:
+        * by the signed-in user, to check their own privileges;
+        * by a `WellnessLiving` administrator , to check
+          the privileges of any user;
+        * by a staff member with the [PrivilegeSid::STAFF_ROLE_EDIT](#/components/schemas/Wl.Privilege.PrivilegeSid) privilege in the business, to check the
+          privileges of another active staff member of the same business.
+
+        The named admin privileges are returned only when the user checks their own privileges, and are empty
+        otherwise.
       tags:
         - Staff
       parameters:
@@ -67769,6 +67941,26 @@ paths:
                           required:
                             - a_family_relation
                             - a_family_relation_login_allow
+                        a_login_type_restriction:
+                          type: object
+                          description: |-
+                            Keys are client type keys. 
+                            Values are the titles of the client types.
+                            The active client types that can book the class online when `id_bookable` is
+                            [BookableSid::CUSTOM](#/components/schemas/Wl.Service.BookableSid). Empty otherwise.
+                            Returned only to staff members with backend access to the business, absent for other users.
+                          additionalProperties:
+                            type: string
+                        a_member_group_restriction:
+                          type: object
+                          description: |-
+                            Keys are client group keys. 
+                            Values are the titles of the client groups.
+                            The client groups that can book the class online when `id_bookable` is [BookableSid::CUSTOM](#/components/schemas/Wl.Service.BookableSid).
+                            Empty otherwise.
+                            Returned only to staff members with backend access to the business, absent for other users.
+                          additionalProperties:
+                            type: string
                         a_search_tag:
                           type: object
                           description: 'Tags for quick search.'
@@ -67844,6 +68036,11 @@ paths:
                           type: integer
                           format: int32
                           description: 'The maximum age restriction (years).'
+                        id_bookable:
+                          $ref: '#/components/schemas/Wl.Service.BookableSid'
+                          description: |-
+                            How the class can be booked online by clients. One of [BookableSid](#/components/schemas/Wl.Service.BookableSid) constants.
+                            Returned only to staff members with backend access to the business, absent for other users.
                         is_age_public:
                           type: boolean
                           description: 'Determines whether age restriction exist and should be taken into account prior to booking this class/event.'
@@ -69239,6 +69436,98 @@ paths:
           schema:
             type: string
           description: 'The location key.'
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Promotion/Staff/PromotionStaffList.json:
+    get:
+      operationId: Wl.Promotion.Staff.PromotionStaffList.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_staff:
+                    type: array
+                    description: |-
+                      The automatic commissions that the Purchase Option gives the staff members: one element for each staff member,
+                      sorted by the full name of the staff member, then by the key of the user of the staff member. Empty when the
+                      business does not give automatic commissions for the products, and when the Purchase Option gives none.
+                    items:
+                      type: object
+                      properties:
+                        f_rate:
+                          type: string
+                          description: |-
+                            The rate of the commission: an amount of money when `id_commission_type` is the flat type, a percent of the
+                            price when it is the percent type.
+                        id_commission_type:
+                          $ref: '#/components/schemas/RsCommissionTypeSid'
+                          description: 'The type of the commission. One of [RsCommissionTypeSid](#/components/schemas/RsCommissionTypeSid) constants.'
+                        k_staff_pay:
+                          type: string
+                          description: 'The key of the pay rate.'
+                        text_full_name:
+                          type: string
+                          description: 'The full name of the staff member, as plain text.'
+                        text_title:
+                          type: string
+                          description: 'The title of the pay rate, as plain text.'
+                        uid_staff:
+                          type: string
+                          description: 'The key of the user of the staff member.'
+                      required:
+                        - f_rate
+                        - id_commission_type
+                        - k_staff_pay
+                        - text_full_name
+                        - text_title
+                        - uid_staff
+                required:
+                  - a_staff
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Returns the automatic commissions that the Purchase Option gives the staff members.'
+      description: |-
+        The result has the same staff members and commissions that the page of the Purchase Option shows: the active
+        staff members whose commission is for the online store. The caller must be a staff member of the business with
+        the privilege to modify the commission rates of the products and the privilege to manage the Purchase Option
+        (for a Daily Deal, the privilege of the Daily Deals). The list is empty when the business does not give automatic
+        commissions for the products. Nothing is saved.
+      tags:
+        - Promotions
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'The key of the business.'
+        -
+          name: k_promotion
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'The key of the Purchase Option. The Purchase Option must belong to the business `k_business`.'
+      x-instance-get-key: 'k_business,k_promotion'
       x-rate-limit:
         -
           limit: 200000
@@ -97121,23 +97410,26 @@ paths:
                       a_label:
                         type: object
                         description: |-
-                          The words that the values of the field are shown by. The key is the key of a word: lowercase Latin letters,
-                          digits and underscores, begins with a letter, 64 characters at most. The value is: 
-                          The words are stored for the field and merged by the key: a word is added or overwritten, and never removed.
-                          The keys that a type takes: `on` and `off` for [LogServiceTypeEnum::BOOL](#/components/schemas/Wl.Log.Service.LogServiceTypeEnum) ("On" and "Off" without them),
-                          `empty` for [LogServiceTypeEnum::TEXT_LIST](#/components/schemas/Wl.Log.Service.LogServiceTypeEnum) (the text of an empty list, nothing without it), and any key
-                          for [LogServiceTypeEnum::OPTION](#/components/schemas/Wl.Log.Service.LogServiceTypeEnum), one for each option; the other types take none.
-                        properties:
-                          a_title_translation:
-                            type: object
-                            description: 'Translations of the word, as `a_title_translation` of the request describes them.'
-                            additionalProperties:
+                          The words that the values of the field are shown by. The key is the identifier of a word: lowercase Latin
+                          letters, digits and underscores, begins with a letter, 64 characters at most. The value is: 
+                          The words are stored for the field and merged by the identifier: a word is added or overwritten, and never
+                          removed. The identifiers that a type takes: `on` and `off` for [LogServiceTypeEnum::BOOL](#/components/schemas/Wl.Log.Service.LogServiceTypeEnum) ("On" and
+                          "Off" without them), `empty` for [LogServiceTypeEnum::TEXT_LIST](#/components/schemas/Wl.Log.Service.LogServiceTypeEnum) (the text of an empty list, nothing
+                          without it), and any identifier for [LogServiceTypeEnum::OPTION](#/components/schemas/Wl.Log.Service.LogServiceTypeEnum), one for each option; the other types
+                          take none.
+                        additionalProperties:
+                          type: object
+                          properties:
+                            a_title_translation:
+                              type: object
+                              description: 'Translations of the word, as `a_title_translation` of the request describes them.'
+                              additionalProperties:
+                                type: string
+                            text_label:
                               type: string
-                          text_label:
-                            type: string
-                            description: 'The word in English, 1 to 255 characters.'
-                        required:
-                          - text_label
+                              description: 'The word in English, 1 to 255 characters.'
+                          required:
+                            - text_label
                       a_title_translation:
                         type: object
                         description: 'Translations of the title of the field, as `a_title_translation` of the request describes them.'
@@ -97186,7 +97478,7 @@ paths:
                 id_mode:
                   $ref: '#/components/schemas/Wl.Mode.ModeSid'
                   description: |-
-                    The source of the change, one of [ModeSid](#/components/schemas/Wl.Mode.ModeSid) cases: the Source column of Edit Log shows it.
+                    The source of the change. One of [ModeSid](#/components/schemas/Wl.Mode.ModeSid) constants: the Source column of Edit Log shows it.
 
                     `0` (the default): [ModeSid::API](#/components/schemas/Wl.Mode.ModeSid) for a change of a user, [ModeSid::SYSTEM](#/components/schemas/Wl.Mode.ModeSid) for a change without an
                     actor.
@@ -103298,6 +103590,11 @@ paths:
                     items:
                       type: object
                       properties:
+                        is_active:
+                          type: boolean
+                          description: |-
+                            `true` if the client is an active client of the business, `false` if the client is deactivated there or is
+                            not a member of the business.
                         text_mail:
                           type: string
                           description: "Client's email."
@@ -103317,6 +103614,7 @@ paths:
                           type: string
                           description: 'The client key.'
                       required:
+                        - is_active
                         - text_mail
                         - text_name_first
                         - text_name_last
@@ -103343,9 +103641,13 @@ paths:
           $ref: '#/components/responses/500'
       summary: 'Performs access checks and returns a list of users, depending on the search query.'
       description: |-
-        When a search string is provided, returns clients whose name or email matches the query within the specified
-        business. When the search string is empty, returns recently viewed clients. Each result includes the client's
-        name, email, phone, member ID, and user key.
+        When a search string is provided, returns clients whose name, email or phone matches the query within the
+        specified business. Only active clients are found, unless [ListApi::$is_inactive](/Wl/Login/Search/StaffApp/List.json) is `true`: then
+        deactivated clients are found too. When the search string is empty, returns recently viewed clients. Each
+        result includes the client's name, email, phone, member ID, user key, and whether the client is active.
+
+        The search settings of the request are not saved in the session, so they do not change the client search of
+        the back office.
 
         At a business with Dynamic ID the live dynamic barcode of a client is still matched first. While QUICK Auto
         Check-In of the current staff member is on, nothing else is matched, unless
@@ -103375,6 +103677,16 @@ paths:
             type: boolean
           description: '`true` - search among whole franchise; `false` - search in specified business only.'
         -
+          name: is_inactive
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` - deactivated clients of the business are found together with the active ones.
+
+            `false` - only active clients of the business are found.
+        -
           name: k_business
           in: query
           required: true
@@ -103388,7 +103700,7 @@ paths:
           schema:
             type: string
           description: |-
-            The search string. Clients can be matched by name or email.
+            The search string. Clients can be matched by name, email or phone.
 
             At a business with Dynamic ID the live dynamic barcode of a client is still matched first, see
             [ListApi::$is_auto_check_in_ignore](/Wl/Login/Search/StaffApp/List.json).
@@ -157382,14 +157694,14 @@ components:
 
           Sent to the owners of the studio when a client's bank takes back a payment (a chargeback).
 
-          The class of the email is `Thoth\WlPay\Dispute\Studio\Mail` of SAL, see [RsMailSid::SAL_CLASS](#/components/schemas/RsMailSid). TODO WL-96921:
+          The class of the email is `Thoth\WlPay\Dispute\Studio\Mail` of SAL, see [RsMailSid::SAL_CLASS](#/components/schemas/RsMailSid). TODO wl-86945:
           replace the text with the links when SAL is on every production, as in [RsMailSid::PAY_DISPUTE_FUNDS_FAIL](#/components/schemas/RsMailSid).
         - 230 (`PAY_DISPUTE_SUPPORT`): A chargeback that Smart Disputes does not take must be contested by Support.
 
           Sent to the group mailbox of Support when a client's bank takes back a payment and Stripe does not submit the
           evidence itself, with the response deadline. The mail to the studio says that Support contests such a dispute.
 
-          The class of the email is `Thoth\WlPay\Dispute\Support\Mail` of SAL, see [RsMailSid::SAL_CLASS](#/components/schemas/RsMailSid). TODO WL-96921:
+          The class of the email is `Thoth\WlPay\Dispute\Support\Mail` of SAL, see [RsMailSid::SAL_CLASS](#/components/schemas/RsMailSid). TODO wl-86945:
           replace the text with the links when SAL is on every production, as in [RsMailSid::PAY_DISPUTE_FUNDS_FAIL](#/components/schemas/RsMailSid).
         - 181 (`PAY_TRANSACTION_FAIL`): Transaction failed.
 
@@ -158361,7 +158673,7 @@ components:
 
           Sent to the owners of the studio when a client's bank takes back a payment (a chargeback).
 
-          The class of the email is `Thoth\WlPay\Dispute\Studio\Mail` of SAL, see {@link \RsMailSid::SAL_CLASS}. TODO WL-96921:
+          The class of the email is `Thoth\WlPay\Dispute\Studio\Mail` of SAL, see {@link \RsMailSid::SAL_CLASS}. TODO wl-86945:
           replace the text with the links when SAL is on every production, as in {@link \RsMailSid::PAY_DISPUTE_FUNDS_FAIL}.
         - |-
           A chargeback that Smart Disputes does not take must be contested by Support.
@@ -158369,7 +158681,7 @@ components:
           Sent to the group mailbox of Support when a client's bank takes back a payment and Stripe does not submit the
           evidence itself, with the response deadline. The mail to the studio says that Support contests such a dispute.
 
-          The class of the email is `Thoth\WlPay\Dispute\Support\Mail` of SAL, see {@link \RsMailSid::SAL_CLASS}. TODO WL-96921:
+          The class of the email is `Thoth\WlPay\Dispute\Support\Mail` of SAL, see {@link \RsMailSid::SAL_CLASS}. TODO wl-86945:
           replace the text with the links when SAL is on every production, as in {@link \RsMailSid::PAY_DISPUTE_FUNDS_FAIL}.
         - |-
           Transaction failed.
@@ -159314,6 +159626,68 @@ components:
         - 'Specific date. Example, 2013-12-24.'
         - 'No ending date.'
         - 'Examples: 12 days, 2 months, 2 hours etc.'
+    Wl.Promotion.Pay.PromotionPayHoldSid:
+      type: integer
+      format: int32
+      description: |-
+        Contains a list of schemes of processing of on-hold periods.
+
+
+
+        Last used ID: 4
+
+        Values:
+        - 2 (`MINDBODY`): Mindbody scheme.
+
+          Payment amounts for all payment periods are the same.
+
+          Periods containing on-hold days are extended. Payment dates of future periods are moved forward.
+        - 1 (`WL`): WellnessLiving scheme (default).
+
+          Payments happen on the same date.
+
+          Price of periods containing on-hold dates is prorated.
+
+          Payments fall on an on-hold date are skipped. Skipped payment amount is added to the next payment.
+        - 3 (`WL_STICK`): WellnessLiving scheme in which payments that fall on a suspended day, are not skipped.
+          Instead, they are moved to the first active day.
+        - 4 (`WL_STRICT_SCHEDULE`): Scheme in which payments continue on schedule with standard amount regardless of pauses.
+
+          Periods containing hold days remain the same length except for the last period before renewal.
+          Hold days are added to the last period before renewal.
+      enum:
+        - 2
+        - 1
+        - 3
+        - 4
+      x-enum-varnames:
+        - MINDBODY
+        - WL
+        - WL_STICK
+        - WL_STRICT_SCHEDULE
+      x-enum-descriptions:
+        - |-
+          Mindbody scheme.
+
+          Payment amounts for all payment periods are the same.
+
+          Periods containing on-hold days are extended. Payment dates of future periods are moved forward.
+        - |-
+          WellnessLiving scheme (default).
+
+          Payments happen on the same date.
+
+          Price of periods containing on-hold dates is prorated.
+
+          Payments fall on an on-hold date are skipped. Skipped payment amount is added to the next payment.
+        - |-
+          WellnessLiving scheme in which payments that fall on a suspended day, are not skipped.
+          Instead, they are moved to the first active day.
+        - |-
+          Scheme in which payments continue on schedule with standard amount regardless of pauses.
+
+          Periods containing hold days remain the same length except for the last period before renewal.
+          Hold days are added to the last period before renewal.
     Wl.Promotion.PurchaseRestrictionSid:
       type: integer
       format: int32
@@ -161697,68 +162071,6 @@ components:
           Token is valid but score is risky.
 
           Used by {@link \Core\Google\Captcha\CaptchaVersionSid::V3} only.
-    Wl.Promotion.Pay.PromotionPayHoldSid:
-      type: integer
-      format: int32
-      description: |-
-        Contains a list of schemes of processing of on-hold periods.
-
-
-
-        Last used ID: 4
-
-        Values:
-        - 2 (`MINDBODY`): Mindbody scheme.
-
-          Payment amounts for all payment periods are the same.
-
-          Periods containing on-hold days are extended. Payment dates of future periods are moved forward.
-        - 1 (`WL`): WellnessLiving scheme (default).
-
-          Payments happen on the same date.
-
-          Price of periods containing on-hold dates is prorated.
-
-          Payments fall on an on-hold date are skipped. Skipped payment amount is added to the next payment.
-        - 3 (`WL_STICK`): WellnessLiving scheme in which payments that fall on a suspended day, are not skipped.
-          Instead, they are moved to the first active day.
-        - 4 (`WL_STRICT_SCHEDULE`): Scheme in which payments continue on schedule with standard amount regardless of pauses.
-
-          Periods containing hold days remain the same length except for the last period before renewal.
-          Hold days are added to the last period before renewal.
-      enum:
-        - 2
-        - 1
-        - 3
-        - 4
-      x-enum-varnames:
-        - MINDBODY
-        - WL
-        - WL_STICK
-        - WL_STRICT_SCHEDULE
-      x-enum-descriptions:
-        - |-
-          Mindbody scheme.
-
-          Payment amounts for all payment periods are the same.
-
-          Periods containing on-hold days are extended. Payment dates of future periods are moved forward.
-        - |-
-          WellnessLiving scheme (default).
-
-          Payments happen on the same date.
-
-          Price of periods containing on-hold dates is prorated.
-
-          Payments fall on an on-hold date are skipped. Skipped payment amount is added to the next payment.
-        - |-
-          WellnessLiving scheme in which payments that fall on a suspended day, are not skipped.
-          Instead, they are moved to the first active day.
-        - |-
-          Scheme in which payments continue on schedule with standard amount regardless of pauses.
-
-          Periods containing hold days remain the same length except for the last period before renewal.
-          Hold days are added to the last period before renewal.
     RsSaleSid:
       type:
         - integer
@@ -167340,17 +167652,18 @@ components:
         Values:
         - 3 (`AMOUNT`): An amount of money, always in the currency of the business. The value is a decimal string, for example `10.00`.
         - 4 (`BOOL`): A boolean value.
-        - 9 (`CHANGED`): A value that only says that it changed, for example a hash of an image or of a style sheet. The value is any text,
-          and the log shows the word "Changed" instead of it.
+        - 9 (`CHANGED`): A value that only says that it changed, for example a hash of an image or of a style sheet. The value is any text:
+          the page of Edit Log shows the word "Changed" instead of it, and the text export shows the value as it is, so a
+          hash is sent, never the content itself.
         - 8 (`COLOR`): A colour. The value is six hexadecimal digits with or without `#` before them, for example `#ff0000`, or
           `transparent`; the log shows a swatch of the colour.
         - 5 (`DATE`): A date without a time, always local. The value is a date in the MySQL format, for example `2026-12-01`.
         - 6 (`DATETIME`): A date and a time, always in UTC. The value is a date and a time in the MySQL format, for example
           `2026-12-01 10:00:00`.
         - 2 (`NUMBER`): A number. The value is a numeric string, for example `5`.
-        - 11 (`OPTION`): One of the options of a choice. The value is the key of the option, lowercase Latin letters, digits and
-          underscores that begin with a letter, for example `all_day`; the log shows the word of the key from `a_label` of
-          the field.
+        - 11 (`OPTION`): One of the options of a choice. The value is the identifier of the option, lowercase Latin letters, digits and
+          underscores that begin with a letter, for example `all_day`; the log shows the word of the identifier from
+          `a_label` of the field.
         - 10 (`PERCENT`): A percent from 0 to 100. The value is a numeric string, for example `55.5`, and the log shows it with `%`.
         - 1 (`TEXT`): A text. Any other value is sent as a text.
         - 7 (`TEXT_LIST`): A list of plain strings.
@@ -167382,8 +167695,9 @@ components:
         - 'An amount of money, always in the currency of the business. The value is a decimal string, for example `10.00`.'
         - 'A boolean value.'
         - |-
-          A value that only says that it changed, for example a hash of an image or of a style sheet. The value is any text,
-          and the log shows the word "Changed" instead of it.
+          A value that only says that it changed, for example a hash of an image or of a style sheet. The value is any text:
+          the page of Edit Log shows the word "Changed" instead of it, and the text export shows the value as it is, so a
+          hash is sent, never the content itself.
         - |-
           A colour. The value is six hexadecimal digits with or without `#` before them, for example `#ff0000`, or
           `transparent`; the log shows a swatch of the colour.
@@ -167393,9 +167707,9 @@ components:
           `2026-12-01 10:00:00`.
         - 'A number. The value is a numeric string, for example `5`.'
         - |-
-          One of the options of a choice. The value is the key of the option, lowercase Latin letters, digits and
-          underscores that begin with a letter, for example `all_day`; the log shows the word of the key from `a_label` of
-          the field.
+          One of the options of a choice. The value is the identifier of the option, lowercase Latin letters, digits and
+          underscores that begin with a letter, for example `all_day`; the log shows the word of the identifier from
+          `a_label` of the field.
         - 'A percent from 0 to 100. The value is a numeric string, for example `55.5`, and the log shows it with `%`.'
         - 'A text. Any other value is sent as a text.'
         - 'A list of plain strings.'
