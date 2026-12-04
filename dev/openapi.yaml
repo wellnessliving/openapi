@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261204142337
+  version: 1.1.20261204162351
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -37560,6 +37560,73 @@ paths:
         -
           limit: 200000
           period: 3600
+  /Core/Passport/FusionAuth/SignInUrl.json:
+    get:
+      operationId: Core.Passport.FusionAuth.SignInUrl.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url_sign_in:
+                    type: string
+                    description: |-
+                      The address to which the browser must be redirected to sign in.
+
+                      Empty string if the form of the application signs in itself: the sign-in through `FusionAuth` is switched off
+                      for this form, or the business has no page.
+                required:
+                  - url_sign_in
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Makes the address of the sign-in on `FusionAuth`.'
+      description: |-
+        Signs the return URL, so that the sign-in page of `FusionAuth` accepts it, and gives the address of the page that
+        starts the sign-in. The address is empty if the application must show its own sign-in form.
+      tags:
+        - Authentication
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+          description: |-
+            The key of the business whose sign-in form the application shows.
+
+            `null` if the form does not belong to a business: the user signs in on the form of the main page.
+        -
+          name: url_return
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            The URL to which the user must return after the sign-in: the address of the view that has asked for it.
+
+            Must lead to this site. Empty string for the page that the user came from, or the top page.
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
   /Core/Drive/ImageUpload/ImageUploadTemporary.json:
     post:
       operationId: Core.Drive.ImageUpload.ImageUploadTemporary.post
@@ -73854,6 +73921,9 @@ paths:
                     type: array
                     description: |-
                       A list of staff members involved in the visit.
+
+                      For an appointment of several staff members, the main staff member comes first, then the others in their order.
+
                       Each element is an array with the following elements:
                     items:
                       type: object
@@ -76846,7 +76916,8 @@ paths:
       summary: 'Replaces the add-ons for the appointment with the provided list, optionally updating the appointment duration.'
       description: |-
         Removes all existing add-ons from the appointment and attaches the provided set in their place.
-         When add-ons with a duration are included, the appointment end time is recalculated accordingly.
+         When add-ons with a duration are included, the appointment end time is recalculated accordingly, and every staff
+         member of the appointment is busy for the new time.
          The operation runs inside a database transaction to ensure consistency.
       tags:
         - Appointments
@@ -77090,6 +77161,38 @@ paths:
                       - id_period
                       - is_month
                       - s_time
+                  a_request_answer:
+                    type:
+                      - object
+                      - 'null'
+                    description: |-
+                      How the request of the appointment was answered and who answered it, or `null` if the appointment was not
+                      requested or its request is not answered yet: 
+
+                      The first answer counts for every staff member of an appointment of several staff members, so this tells a
+                      staff member who answers later that the request was answered already, by whom and how.
+                    properties:
+                      id_request_status:
+                        $ref: '#/components/schemas/RsAppointmentRequestSid'
+                        description: |-
+                          How the request was answered: accepted or denied. One of [RsAppointmentRequestSid](#/components/schemas/RsAppointmentRequestSid) constants,
+                          `APPROVE` or `DENY`.
+                      text_name:
+                        type:
+                          - string
+                          - 'null'
+                        description: 'Full name of the user who answered, `null` if the answer came without a user.'
+                      uid_answer:
+                        type:
+                          - string
+                          - 'null'
+                        description: |-
+                          Key of the user who answered, a staff member of the appointment as a rule, `null` if the answer came
+                          without a user.
+                    required:
+                      - id_request_status
+                      - text_name
+                      - uid_answer
                   a_resource:
                     type: array
                     description: 'List of assets used by this appointment. Each element contains:'
@@ -77169,6 +77272,13 @@ paths:
                         - k_shop_product
                         - k_shop_product_option
                         - m_amount
+                  a_uid_staff_list:
+                    type: array
+                    description: |-
+                      Staff members who conduct this appointment: the main staff member first (the one of `uid_staff`), then the
+                      others in their order. Empty if no staff member conducts it (an asset is booked).
+                    items:
+                      type: string
                   dt_date_local:
                     type: string
                     format: date-time
@@ -77291,6 +77401,7 @@ paths:
                   - a_repeat
                   - a_resource
                   - a_shop_product_option
+                  - a_uid_staff_list
                   - dt_date_local
                   - i_color_background
                   - i_color_border
@@ -102709,6 +102820,19 @@ paths:
       responses:
         '200':
           description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url_sign_out:
+                    type: string
+                    description: |-
+                      The address to which the whole window must be redirected to sign the user out of the site and of `FusionAuth`.
+
+                      Empty string if the user has been signed out by this request.
+                required:
+                  - url_sign_out
         '400':
           $ref: '#/components/responses/400'
         '401':
@@ -102726,11 +102850,38 @@ paths:
         Requires the user to be signed in, fires a before-logout event allowing listeners to intercept or
         handle the logout, then clears the current session. Throws an error if the user is authenticated
         via SAML SSO, as API-based logout is not supported in that case.
+
+        A user who has signed in through `FusionAuth` is not signed out here when the client can redirect the window
+        ([SignOutApi::$is_redirect](/Core/Passport/Login/SignOut/SignOut.json)): the sign-out is done by the controller, to which the address is returned.
       tags:
         - Authentication
       parameters:
         -
           $ref: '#/components/parameters/X-Error-Rules'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                is_redirect:
+                  type: boolean
+                  description: |-
+                    Whether the client can redirect the whole window to the address from [SignOutApi::$url_sign_out](/Core/Passport/Login/SignOut/SignOut.json).
+
+                    A user who has signed in through `FusionAuth` can be signed out of it only by the browser that goes to the sign-out
+                    controller. If this is `true` and the user has signed in so, the API does not sign the user out itself, and returns
+                    the address of the controller. If it is `false`, the user is signed out of the site only, as before.
+                url_return:
+                  type: string
+                  description: |-
+                    The URL to which the user returns after the sign-out through the controller. Must lead to this site.
+
+                    Empty string for the sign-in page. It is used only when [SignOutApi::$is_redirect](/Core/Passport/Login/SignOut/SignOut.json) is `true`.
+              required:
+                - is_redirect
+                - url_return
       x-rate-limit:
         -
           limit: 200000
@@ -105826,6 +105977,14 @@ paths:
                               - text_price
                               - text_title
                               - text_title_remain
+                          a_uid_staff_list:
+                            type: array
+                            description: |-
+                              The staff members of the appointment, the main one first, for the tip rows of a shared appointment
+                              (WL-27036): one tip row for each. One element for an appointment of one staff member and while the feature
+                              [AppointmentStaffFeatureFlag](#/components/schemas/Wl.FeatureFlag.BusinessFeatureFlagAbstract) is off for the business, empty for an asset.
+                            items:
+                              type: string
                           has_unpaid_addon:
                             type: boolean
                             description: '`true` if appointment has unpaid add-ons, otherwise `false`.'
@@ -105862,6 +106021,7 @@ paths:
                           - a_addon
                           - a_promotion_applicable
                           - a_promotion_owned
+                          - a_uid_staff_list
                           - has_unpaid_addon
                           - is_pay_need
                           - is_required
@@ -106088,6 +106248,25 @@ paths:
                   description: 'Selected for payment products options keys.'
                   items:
                     type: string
+                a_tip_share:
+                  type: object
+                  description: |-
+                    Shares of the tip of a shared appointment, one for each staff member of
+                    `a_uid_staff_list` of the service (Unpaid services, WL-27036). The tip is one item, and each staff
+                    member gets the share. No staff member gets two shares, and the shares sum to `m_tip`. Absent for a
+                    tip of one staff member, given by `uid_staff`. Each element:
+                  properties:
+                    m_amount:
+                      type: string
+                      description: 'Amount of the share.'
+                    uid_staff:
+                      type: string
+                      description: |-
+                        User key of the staff member of the share: a staff member of the appointment or an active staff member
+                        of the business.
+                  required:
+                    - m_amount
+                    - uid_staff
                 k_visit:
                   type: string
                   description: 'The visit key.'
@@ -121590,7 +121769,10 @@ paths:
                             type: string
                         a_uid_staff:
                           type: array
-                          description: 'A list of staff members who will conduct the session.'
+                          description: |-
+                            A list of staff members who will conduct the session.
+                            For an appointment of several staff members, every one of them: the main staff member first, then the
+                            others in their order.
                           items:
                             type: string
                         a_staff_info:
@@ -123239,6 +123421,29 @@ paths:
             List of user keys to book appointments.
             There may be empty values in this list, which means that this is a walk-in.
         -
+          name: a_uid_staff_list
+          in: query
+          required: true
+          schema:
+            type: array
+            items:
+              type: string
+          description: |-
+            The staff members who conduct the appointment together, in their order, the main one first.
+
+
+            For an appointment type with several staff members on one appointment. Every staff member of the list is
+            checked, and every one who is not free is a conflict of his own, which names him by `uid_staff` and
+            `text_staff`, so one date may have several conflicts. A holiday and the assets do not depend on the staff
+            member, and come once, in the conflict of the main staff member. If [Conflict78Api::$uid_staff](/Wl/Appointment/Book/Conflict/Conflict78.json) is given
+            too, it must be the first of the list.
+
+            Every staff member of the list must provide the appointment type, otherwise the request is refused with the
+            error `staff-not-service`. A list of 2 or more staff members is refused with the error `staff-multiple-off`
+            while the business cannot book several staff members on one appointment yet.
+
+            Not for an asset booking. Empty to search for [Conflict78Api::$uid_staff](/Wl/Appointment/Book/Conflict/Conflict78.json) alone.
+        -
           name: a_week
           in: query
           required: true
@@ -123639,7 +123844,8 @@ paths:
                           Populated only when no specific staff member is requested and the booking is not back-to-back.
                           When [DayTimeApi::$a_staff](/Wl/Appointment/Book/Schedule/DayTime.json) is set, this is a staff member from that list.
 
-                          `'0'` when not applicable or for asset bookings.
+                          `'0'` when not applicable or for asset bookings, and for an appointment type with several staff members
+                          on one appointment, which one staff member does not describe.
                     required:
                       - dt_date
                       - dtu_date
@@ -124099,7 +124305,8 @@ paths:
                           Populated only when no specific staff member is requested and the booking is not back-to-back.
                           When [DayTimeApi::$a_staff](/Wl/Appointment/Book/Schedule/DayTime.json) is set, this is a staff member from that list.
 
-                          `'0'` when not applicable or for asset bookings.
+                          `'0'` when not applicable or for asset bookings, and for an appointment type with several staff members
+                          on one appointment, which one staff member does not describe.
                     required:
                       - dt_date
                       - dtu_date
@@ -124477,7 +124684,8 @@ paths:
                           Populated only when no specific staff member is requested and the booking is not back-to-back.
                           When [DayTimeApi::$a_staff](/Wl/Appointment/Book/Schedule/DayTime.json) is set, this is a staff member from that list.
 
-                          `'0'` when not applicable or for asset bookings.
+                          `'0'` when not applicable or for asset bookings, and for an appointment type with several staff members
+                          on one appointment, which one staff member does not describe.
                     required:
                       - dt_date
                       - dtu_date
@@ -125019,7 +125227,8 @@ paths:
                           Populated only when no specific staff member is requested and the booking is not back-to-back.
                           When [DayTimeApi::$a_staff](/Wl/Appointment/Book/Schedule/DayTime.json) is set, this is a staff member from that list.
 
-                          `'0'` when not applicable or for asset bookings.
+                          `'0'` when not applicable or for asset bookings, and for an appointment type with several staff members
+                          on one appointment, which one staff member does not describe.
                     required:
                       - dt_date
                       - dtu_date
@@ -125860,7 +126069,8 @@ paths:
                           Populated only when no specific staff member is requested and the booking is not back-to-back.
                           When [DayTimeApi::$a_staff](/Wl/Appointment/Book/Schedule/DayTime.json) is set, this is a staff member from that list.
 
-                          `'0'` when not applicable or for asset bookings.
+                          `'0'` when not applicable or for asset bookings, and for an appointment type with several staff members
+                          on one appointment, which one staff member does not describe.
                     required:
                       - dt_date
                       - dtu_date
@@ -126334,7 +126544,8 @@ paths:
                           Populated only when no specific staff member is requested and the booking is not back-to-back.
                           When [DayTimeApi::$a_staff](/Wl/Appointment/Book/Schedule/DayTime.json) is set, this is a staff member from that list.
 
-                          `'0'` when not applicable or for asset bookings.
+                          `'0'` when not applicable or for asset bookings, and for an appointment type with several staff members
+                          on one appointment, which one staff member does not describe.
                     required:
                       - dt_date
                       - dtu_date
@@ -126995,6 +127206,1332 @@ paths:
             In case of back-to-back booking - staff user key of first appointment.
             `0` means any available staff.
       x-instance-get-key: 'id_gender_staff,dt_date,k_location,k_service,k_resource,i_index,i_duration,uid,s_product,s_appointment,is_staff,is_back_to_back,k_timezone,k_class_tab,is_tab_all,uid_staff,json_service_addon'
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Appointment/Book/Schedule/Calendar79.json:
+    get:
+      operationId: Wl.Appointment.Book.Schedule.Calendar79.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_date:
+                    type: array
+                    description: |-
+                      A list with all calendar days in the specified month with
+                      available and unavailable appointment bookings in the schedule.
+                    items:
+                      type: object
+                      properties:
+                        dt_date:
+                          type: string
+                          description: 'Date item of the calendar.'
+                        i_week:
+                          type: integer
+                          format: int32
+                          description: 'Number of day in week.'
+                        is_available:
+                          type: boolean
+                          description: 'Whether booking is available for this day.'
+                        is_current:
+                          type: boolean
+                          description: 'Whether date is current.'
+                        is_out:
+                          type: boolean
+                          description: "Whether date is out of current month or it's business/location closed date."
+                        is_waitlist_only:
+                          type: boolean
+                          description: 'Whether booking for this day available only in wait list.'
+                        is_week_end:
+                          type: boolean
+                          description: 'Whether date is last day of the week.'
+                        is_week_start:
+                          type: boolean
+                          description: 'Whether date is first day of the week.'
+                        s_day:
+                          type: string
+                          description: 'String representation of day number with leading zeroes.'
+                        s_week:
+                          type: string
+                          description: 'String representation of week day (one letter, i.e. "F").'
+                      required:
+                        - dt_date
+                        - i_week
+                        - is_available
+                        - is_current
+                        - is_out
+                        - is_waitlist_only
+                        - is_week_end
+                        - is_week_start
+                        - s_day
+                        - s_week
+                  a_time:
+                    type: object
+                    description: 'An array with a schedule of available appointment booking times.'
+                    properties:
+                      dt_date:
+                        type: string
+                        description: 'Date of the calendar.'
+                      dtu_date:
+                        type: string
+                        description: 'Same moment as `dt_date`, converted to real UTC date and time, in MySQL format.'
+                      i_count:
+                        type: integer
+                        format: int32
+                        description: 'The count of clients that have already booked this appointment.'
+                      i_time:
+                        type: integer
+                        format: int32
+                        description: 'Integer representation of appointment schedule time.'
+                      i_wait:
+                        type: integer
+                        format: int32
+                        description: 'The count of clients on the waiting list for this appointment.'
+                      is_waitlist:
+                        type: boolean
+                        description: 'Whether the appointment can be booked only in a wait list.'
+                      k_staff:
+                        type: string
+                        description: |-
+                          **DEPRECATED** If this time is already occupied by any client and staff member
+                          (but service capacity is not exhausted), this key contains key of staff member.
+                           Otherwise - `0`.
+                      uid_staff:
+                        type: string
+                        description: |-
+                          If this time is already occupied by any client and staff member (but service capacity is not exhausted),
+                            this key contains user key of staff member.  Otherwise - `0`.
+                      s_title:
+                        type: string
+                        description: 'String representation of appointment schedule time.'
+                      uid_staff_suggest:
+                        type: string
+                        description: |-
+                          User key of the staff member the system would assign for this time if the client booked with any staff member.
+                          Populated only when no specific staff member is requested and the booking is not back-to-back.
+                          When [DayTimeApi::$a_staff](/Wl/Appointment/Book/Schedule/DayTime.json) is set, this is a staff member from that list.
+
+                          `'0'` when not applicable or for asset bookings, and for an appointment type with several staff members
+                          on one appointment, which one staff member does not describe.
+                    required:
+                      - dt_date
+                      - dtu_date
+                      - i_count
+                      - i_time
+                      - i_wait
+                      - is_waitlist
+                      - k_staff
+                      - uid_staff
+                      - s_title
+                      - uid_staff_suggest
+                  a_timezone_data:
+                    type: object
+                    description: 'Information about timezone.'
+                    properties:
+                      a_timezone:
+                        type:
+                          - object
+                          - 'null'
+                        description: "`null` if business settings doesn't allow client to adjust timezone, otherwise list of timezones:"
+                        properties:
+                          i_order:
+                            type: integer
+                            format: int32
+                            description: 'Timezone order.'
+                          i_shift:
+                            type: integer
+                            format: int32
+                            description: 'Timezone shift from UTC in hours.'
+                          is_select:
+                            type: boolean
+                            description: "`true` for selected timezone - from [CalendarApi::$k_timezone](/Wl/Appointment/Book/Schedule/Calendar.json) param or client's default timezone when param not set."
+                          k_timezone:
+                            type: string
+                            description: 'Timezone key.'
+                          s_title:
+                            type: string
+                            description: 'Timezone name.'
+                          text_abbr:
+                            type: string
+                            description: 'Timezone abbreviation.'
+                        required:
+                          - i_order
+                          - i_shift
+                          - is_select
+                          - k_timezone
+                          - s_title
+                          - text_abbr
+                      name:
+                        type:
+                          - string
+                          - 'null'
+                        description: "`null` if business settings doesn't allow client to adjust timezone, otherwise timezone input name."
+                    required:
+                      - a_timezone
+                      - name
+                  a_week_name:
+                    type: object
+                    description: "Array with short week day's names (2 letters, i.e. 'Fr') for calendar month view. Week days order according to business's settings."
+                    properties:
+                      i_day:
+                        type: integer
+                        format: int32
+                        description: 'Week day, one of the [ADateWeekSid](#/components/schemas/ADateWeekSid) constants.'
+                      html_week_day:
+                        type: string
+                        description: "Short week day's name (2 letters, i.e. 'Fr')."
+                    required:
+                      - i_day
+                      - html_week_day
+                  can_backwards:
+                    type: boolean
+                    description: 'Whether previous calendar period can be shown (start of shown period later than current date).'
+                  dt_date:
+                    type: string
+                    format: date-time
+                    description: 'The date to show the available appointment booking schedule.'
+                  i_capacity:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      Maximum number of clients that can simultaneously book this service.
+                      `null` for asset bookings where this limit does not apply.
+                  i_capacity_waitlist:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      Maximum number of clients that can be placed on the waitlist for this service.
+                      `null` if waitlist is disabled, the waitlist has no capacity limit, or for asset bookings.
+                  i_week_end:
+                    $ref: '#/components/schemas/ADateWeekSid'
+                    description: 'Last day of the week. One of [ADateWeekSid](#/components/schemas/ADateWeekSid) constants.'
+                  i_week_start:
+                    $ref: '#/components/schemas/ADateWeekSid'
+                    description: 'First day of the week. One of [ADateWeekSid](#/components/schemas/ADateWeekSid) constants.'
+                  is_waitlist:
+                    type: boolean
+                    description: 'Whether list of available times contains slots with only waitlist booking available.'
+                  k_location:
+                    type: string
+                    description: 'Location to show available appointment booking schedule.'
+                required:
+                  - a_date
+                  - a_time
+                  - a_timezone_data
+                  - a_week_name
+                  - can_backwards
+                  - dt_date
+                  - i_week_end
+                  - i_week_start
+                  - is_waitlist
+                  - k_location
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Retrieves a list with all calendar days in specified period with available and unavailable appointment booking schedule.'
+      description: |-
+        Returns each day in the requested month marked as available or unavailable for booking the given
+         service at the given location. Availability is determined by the business schedule, holidays,
+         and staff availability for the selected date range.
+
+        On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
+         own confirmed bookings of the same service are excluded.
+      tags:
+        - Appointments
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: a_staff
+          in: query
+          required: true
+          schema:
+            type: array
+            items:
+              type: string
+          description: |-
+            The list of staff members to limit the availability to. Empty means no limit.
+            Each element is the user key of a staff member. 
+
+            When the list is set, only the times that a listed staff member can take are returned, and the suggested staff
+            member of each time is taken from this list.
+            The list is ignored when [DayTimeApi::$uid_staff](/Wl/Appointment/Book/Schedule/DayTime.json) (or the legacy [DayTimeApi::$k_staff](/Wl/Appointment/Book/Schedule/DayTime.json)) is set,
+            and for asset bookings.
+            Listed staff members who cannot take the booking (not configured for the service, without a work period at the
+            location, inactive) are skipped. When none of the listed staff members remains, no availability is returned.
+        -
+          name: a_uid
+          in: query
+          required: true
+          schema:
+            type: array
+            items:
+              type: string
+          description: |-
+            List of user keys to book appointments.
+            There may be empty values in this list, which means that this is a walk-in.
+        -
+          name: a_uid_staff_list
+          in: query
+          required: true
+          schema:
+            type: array
+            items:
+              type: string
+          description: |-
+            The staff members who conduct the appointment together, in their order, the main one first. 
+
+            For an appointment type with several staff members on one appointment. A day is available only when it has a time
+            at which every staff member of the list is free for the whole appointment, and the other places of the
+            appointment can be taken by other free staff members of the appointment type. If
+            [Calendar79Api::$uid_staff](/Wl/Appointment/Book/Schedule/Calendar79.json) is given too, it must be the first of the list.
+
+            Every staff member of the list must provide the appointment type, otherwise the request is refused with the error
+            `staff-not-service`. A list of 2 or more staff members is refused with the error `staff-multiple-off` while the
+            business cannot book several staff members on one appointment yet.
+
+            The list may not be longer than the number of the staff members of one appointment of the type, also for a staff
+            member who books ([Calendar79Api::$is_staff](/Wl/Appointment/Book/Schedule/Calendar79.json)): the search finds exactly that number. The finish and the
+            conflicts of a booking by a staff member take a longer list, up to 6 staff members.
+
+            Not for an asset booking, a back-to-back booking, a service bundle, and not together with
+            [Calendar79Api::$a_staff](/Wl/Appointment/Book/Schedule/Calendar79.json). Empty to search by [Calendar79Api::$uid_staff](/Wl/Appointment/Book/Schedule/Calendar79.json).
+        -
+          name: dt_date
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+          description: 'The date to show the available appointment booking schedule.'
+        -
+          name: i_duration
+          in: query
+          required: true
+          schema:
+            type: integer
+            format: int32
+          description: |-
+            The duration of the asset booking or custom appointment duration in minutes. Zero in case of service predefined duration.
+            In case of back-to-back booking - custom duration of first appointment.
+        -
+          name: i_index
+          in: query
+          required: true
+          schema:
+            type: integer
+            format: int32
+          description: 'An index of the selected asset. `0` for booking of service or if asset is not on layout.'
+        -
+          name: id_gender_staff
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/AGenderSid'
+          description: |-
+            The ID of the staff member's gender.
+            In case of back-to-back booking - staff gender of first appointment.
+            One of the [AGenderSid](#/components/schemas/AGenderSid) constants. `0` means no limitations on staff gender.
+        -
+          name: is_back_to_back
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: 'Determines whether multiple appointments are booked in back-to-back mode.'
+        -
+          name: is_month_view
+          in: query
+          required: true
+          schema:
+            type: boolean
+            default: true
+          description: 'If calendar should be displayed in month view mode.'
+        -
+          name: is_same_time
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` if the services of [DayTimeApi::$s_appointment](/Wl/Appointment/Book/Schedule/DayTime.json) are booked at one time, as the services of a
+            service bundle of [BundleScheduleEnum::SAME_TIME](#/components/schemas/Wl.Service.Bundle.BundleScheduleEnum) are: a time is offered only when
+            every service of the list is free at it.
+
+            `false` if they are booked one after another: every next service starts when the previous one ends, plus its
+            padding and the gap `i_gap` of [DayTimeApi::$s_appointment](/Wl/Appointment/Book/Schedule/DayTime.json).
+
+            Set together with [DayTimeApi::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime.json), which says that the list is booked as one request at
+            all.
+        -
+          name: is_staff
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` if the request is made by staff member; in this case booking policy restrictions are ignored.
+            `false` if the request is made by client; booking policy restrictions are applied.
+        -
+          name: is_staff_same
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` if one staff member provides every service of [DayTimeApi::$s_appointment](/Wl/Appointment/Book/Schedule/DayTime.json), as the setting
+            [BundleStaffEnum::ONE_STAFF](#/components/schemas/Wl.Service.Bundle.BundleStaffEnum) of a service bundle asks: a time is offered only when one
+            staff member who provides every service of the bundle is free for all of them. `false` if every service takes a
+            staff member of its own.
+
+            Set together with [DayTimeApi::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime.json), which says that the list is booked as one request at
+            all.
+        -
+          name: is_tab_all
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` - search in all tabs.
+            `false` - search only for the selected bookable tab.
+
+            Cannot be set simultaneously with {DayTimeApi::$k_class_tab}.
+        -
+          name: is_unavailable
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` - return service categories that have no staff members able to conduct them.
+            `false` - return only service categories that have staff members able to conduct them.
+        -
+          name: is_walk_in
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: 'If `true`, the client is a walk-in. Otherwise, this will be `false`.'
+        -
+          name: json_service_addon
+          in: query
+          required: true
+          schema:
+            type: string
+            maxLength: 2000
+          description: |-
+            Keys of the selected add-ons of the appointment, in JSON.
+
+            For example `["12","34"]`. An empty string or an empty list if the appointment is booked without add-ons. The
+            add-ons are services that are linked to the appointment as its add-ons. They run after the appointment, and the
+            staff member of the appointment conducts them. They are available only for the booking of an appointment, not of
+            an asset, and not for the back-to-back booking.
+        -
+          name: k_class_tab
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+          description: |-
+            Current booking tab.
+            Only used for asset booking with "Allow clients to select a date and time, then the available asset" booking policy enabled.
+
+            Cannot be set simultaneously with {DayTimeApi::$is_tab_all}.
+        -
+          name: k_location
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Location to show available appointment booking schedule.'
+        -
+          name: k_resource
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            The resource key to show which days are available for booking.
+            Should be `0` in case of back-to-back booking.
+        -
+          name: k_service
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            The service key used for showing the available appointment booking schedule.
+            In case of back-to-back booking - service key of first appointment.
+        -
+          name: k_service_bundle
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            The service bundle whose services are booked by this request. Primary key of the service bundle. An empty
+            string for a booking that is not a bundle.
+
+            It marks the request as a booking of a bundle, which the booking window follows: the window of a bundle is one
+            for every service of it, the strictest of the windows of its services, and not the window of each service
+            measured from its own start.
+
+            Set together with [DayTimeApi::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime.json), which says that the services are booked as one request
+            at all.
+        -
+          name: k_timezone
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+          description: |-
+            Key of timezone.
+
+            `null` if not set to use client's profile timezone.
+        -
+          name: s_appointment
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            The staff key to show what days are available for booking.
+
+            For back-to-back booking ([DayTimeApi::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime.json) == `true`): array of appointments for back-to-back booking.
+            Converted to JSON string to be usable as model key. Each item is an array with next structure:
+        -
+          name: s_product
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            A list of service add-ons keys(encoded as JSON string).
+            In case of back-to-back booking - add-ons of first appointment.
+        -
+          name: uid
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            The user key.
+
+            This field is used if the client books for himself or for the relative.
+
+            This field is incorrect to use for guest booking since in this case the client will be checked as a relative.
+
+            In case of a group booking or a guest booking, the key of the client who is making the booking is set here.
+        -
+          name: uid_staff
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            The staff user key used for showing the available appointment booking schedule.
+            In case of back-to-back booking - staff user key of first appointment.
+            `0` means any available staff.
+      x-instance-get-key: 'id_gender_staff,k_location,k_service,k_resource,i_index,i_duration,uid,s_product,is_month_view,s_appointment,is_staff,is_back_to_back,k_timezone,k_class_tab,is_tab_all,uid_staff,json_service_addon,a_uid_staff_list'
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Appointment/Book/Schedule/DayTime79.json:
+    get:
+      operationId: Wl.Appointment.Book.Schedule.DayTime79.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_time:
+                    type: object
+                    description: 'An array with a schedule of available appointment booking times.'
+                    properties:
+                      dt_date:
+                        type: string
+                        description: 'Date of the calendar.'
+                      dtu_date:
+                        type: string
+                        description: 'Same moment as `dt_date`, converted to real UTC date and time, in MySQL format.'
+                      i_count:
+                        type: integer
+                        format: int32
+                        description: 'The count of clients that have already booked this appointment.'
+                      i_time:
+                        type: integer
+                        format: int32
+                        description: 'Integer representation of appointment schedule time.'
+                      i_wait:
+                        type: integer
+                        format: int32
+                        description: 'The count of clients on the waiting list for this appointment.'
+                      is_waitlist:
+                        type: boolean
+                        description: 'Whether the appointment can be booked only in a wait list.'
+                      k_staff:
+                        type: string
+                        description: |-
+                          **DEPRECATED** If this time is already occupied by any client and staff member
+                          (but service capacity is not exhausted), this key contains key of staff member.
+                           Otherwise - `0`.
+                      uid_staff:
+                        type: string
+                        description: |-
+                          If this time is already occupied by any client and staff member (but service capacity is not exhausted),
+                            this key contains user key of staff member.  Otherwise - `0`.
+                      s_title:
+                        type: string
+                        description: 'String representation of appointment schedule time.'
+                      uid_staff_suggest:
+                        type: string
+                        description: |-
+                          User key of the staff member the system would assign for this time if the client booked with any staff member.
+                          Populated only when no specific staff member is requested and the booking is not back-to-back.
+                          When [DayTimeApi::$a_staff](/Wl/Appointment/Book/Schedule/DayTime.json) is set, this is a staff member from that list.
+
+                          `'0'` when not applicable or for asset bookings, and for an appointment type with several staff members
+                          on one appointment, which one staff member does not describe.
+                    required:
+                      - dt_date
+                      - dtu_date
+                      - i_count
+                      - i_time
+                      - i_wait
+                      - is_waitlist
+                      - k_staff
+                      - uid_staff
+                      - s_title
+                      - uid_staff_suggest
+                  dt_date:
+                    type: string
+                    format: date-time
+                    description: 'The date to show the available appointment booking schedule.'
+                  i_capacity:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      Maximum number of clients that can simultaneously book this service.
+                      `null` for asset bookings where this limit does not apply.
+                  i_capacity_waitlist:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      Maximum number of clients that can be placed on the waitlist for this service.
+                      `null` if waitlist is disabled, the waitlist has no capacity limit, or for asset bookings.
+                  is_waitlist:
+                    type: boolean
+                    description: 'Whether list of available times contains slots with only waitlist booking available.'
+                  k_location:
+                    type: string
+                    description: 'Location to show available appointment booking schedule.'
+                required:
+                  - a_time
+                  - dt_date
+                  - is_waitlist
+                  - k_location
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Retrieves a list of available appointment booking schedule.'
+      description: |-
+        Returns available time slots for the specified service, location, staff member, and date range.
+         Each slot includes the start time, duration, available capacity, and staff information. Supports
+         both frontend and backend modes, as well as asset bookings and back-to-back scheduling.
+
+        On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
+         own confirmed bookings of the same service are excluded.
+      tags:
+        - Appointments
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: a_staff
+          in: query
+          required: true
+          schema:
+            type: array
+            items:
+              type: string
+          description: |-
+            The list of staff members to limit the availability to. Empty means no limit.
+            Each element is the user key of a staff member. 
+
+            When the list is set, only the times that a listed staff member can take are returned, and the suggested staff
+            member of each time is taken from this list.
+            The list is ignored when [DayTimeApi::$uid_staff](/Wl/Appointment/Book/Schedule/DayTime.json) (or the legacy [DayTimeApi::$k_staff](/Wl/Appointment/Book/Schedule/DayTime.json)) is set,
+            and for asset bookings.
+            Listed staff members who cannot take the booking (not configured for the service, without a work period at the
+            location, inactive) are skipped. When none of the listed staff members remains, no availability is returned.
+        -
+          name: a_uid
+          in: query
+          required: true
+          schema:
+            type: array
+            items:
+              type: string
+          description: |-
+            List of user keys to book appointments.
+            There may be empty values in this list, which means that this is a walk-in.
+        -
+          name: a_uid_staff_list
+          in: query
+          required: true
+          schema:
+            type: array
+            items:
+              type: string
+          description: |-
+            The staff members who conduct the appointment together, in their order, the main one first. 
+
+            For an appointment type with several staff members on one appointment. A time is returned only when every staff
+            member of the list is free for the whole appointment, and when the other places of the appointment can be taken
+            by other free staff members of the appointment type. If [DayTime79Api::$uid_staff](/Wl/Appointment/Book/Schedule/DayTime79.json) is given too, it must be
+            the first of the list.
+
+            Every staff member of the list must provide the appointment type, otherwise the request is refused with the error
+            `staff-not-service`. A list of 2 or more staff members is refused with the error `staff-multiple-off` while the
+            business cannot book several staff members on one appointment yet.
+
+            The list may not be longer than the number of the staff members of one appointment of the type, also for a staff
+            member who books ([DayTime79Api::$is_staff](/Wl/Appointment/Book/Schedule/DayTime79.json)): the search finds exactly that number. The finish and the
+            conflicts of a booking by a staff member take a longer list, up to 6 staff members.
+
+            Not for an asset booking, a back-to-back booking, a service bundle, and not together with
+            [DayTime79Api::$a_staff](/Wl/Appointment/Book/Schedule/DayTime79.json). Empty to search by [DayTime79Api::$uid_staff](/Wl/Appointment/Book/Schedule/DayTime79.json).
+        -
+          name: dt_date
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+          description: 'The date to show the available appointment booking schedule.'
+        -
+          name: i_duration
+          in: query
+          required: true
+          schema:
+            type: integer
+            format: int32
+          description: |-
+            The duration of the asset booking or custom appointment duration in minutes. Zero in case of service predefined duration.
+            In case of back-to-back booking - custom duration of first appointment.
+        -
+          name: i_index
+          in: query
+          required: true
+          schema:
+            type: integer
+            format: int32
+          description: 'An index of the selected asset. `0` for booking of service or if asset is not on layout.'
+        -
+          name: id_gender_staff
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/AGenderSid'
+          description: |-
+            The ID of the staff member's gender.
+            In case of back-to-back booking - staff gender of first appointment.
+            One of the [AGenderSid](#/components/schemas/AGenderSid) constants. `0` means no limitations on staff gender.
+        -
+          name: is_back_to_back
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: 'Determines whether multiple appointments are booked in back-to-back mode.'
+        -
+          name: is_same_time
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` if the services of [DayTimeApi::$s_appointment](/Wl/Appointment/Book/Schedule/DayTime.json) are booked at one time, as the services of a
+            service bundle of [BundleScheduleEnum::SAME_TIME](#/components/schemas/Wl.Service.Bundle.BundleScheduleEnum) are: a time is offered only when
+            every service of the list is free at it.
+
+            `false` if they are booked one after another: every next service starts when the previous one ends, plus its
+            padding and the gap `i_gap` of [DayTimeApi::$s_appointment](/Wl/Appointment/Book/Schedule/DayTime.json).
+
+            Set together with [DayTimeApi::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime.json), which says that the list is booked as one request at
+            all.
+        -
+          name: is_staff
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` if the request is made by staff member; in this case booking policy restrictions are ignored.
+            `false` if the request is made by client; booking policy restrictions are applied.
+        -
+          name: is_staff_same
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` if one staff member provides every service of [DayTimeApi::$s_appointment](/Wl/Appointment/Book/Schedule/DayTime.json), as the setting
+            [BundleStaffEnum::ONE_STAFF](#/components/schemas/Wl.Service.Bundle.BundleStaffEnum) of a service bundle asks: a time is offered only when one
+            staff member who provides every service of the bundle is free for all of them. `false` if every service takes a
+            staff member of its own.
+
+            Set together with [DayTimeApi::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime.json), which says that the list is booked as one request at
+            all.
+        -
+          name: is_tab_all
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` - search in all tabs.
+            `false` - search only for the selected bookable tab.
+
+            Cannot be set simultaneously with {DayTimeApi::$k_class_tab}.
+        -
+          name: is_unavailable
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` - return service categories that have no staff members able to conduct them.
+            `false` - return only service categories that have staff members able to conduct them.
+        -
+          name: is_walk_in
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: 'If `true`, the client is a walk-in. Otherwise, this will be `false`.'
+        -
+          name: json_service_addon
+          in: query
+          required: true
+          schema:
+            type: string
+            maxLength: 2000
+          description: |-
+            Keys of the selected add-ons of the appointment, in JSON.
+
+            For example `["12","34"]`. An empty string or an empty list if the appointment is booked without add-ons. The
+            add-ons are services that are linked to the appointment as its add-ons. They run after the appointment, and the
+            staff member of the appointment conducts them. They are available only for the booking of an appointment, not of
+            an asset, and not for the back-to-back booking.
+        -
+          name: k_class_tab
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+          description: |-
+            Current booking tab.
+            Only used for asset booking with "Allow clients to select a date and time, then the available asset" booking policy enabled.
+
+            Cannot be set simultaneously with {DayTimeApi::$is_tab_all}.
+        -
+          name: k_location
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Location to show available appointment booking schedule.'
+        -
+          name: k_resource
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            The resource key to show which days are available for booking.
+            Should be `0` in case of back-to-back booking.
+        -
+          name: k_service
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            The service key used for showing the available appointment booking schedule.
+            In case of back-to-back booking - service key of first appointment.
+        -
+          name: k_service_bundle
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            The service bundle whose services are booked by this request. Primary key of the service bundle. An empty
+            string for a booking that is not a bundle.
+
+            It marks the request as a booking of a bundle, which the booking window follows: the window of a bundle is one
+            for every service of it, the strictest of the windows of its services, and not the window of each service
+            measured from its own start.
+
+            Set together with [DayTimeApi::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime.json), which says that the services are booked as one request
+            at all.
+        -
+          name: k_timezone
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+          description: |-
+            Key of timezone.
+
+            `null` if not set then use default timezone client.
+        -
+          name: s_appointment
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            The staff key to show what days are available for booking.
+
+            For back-to-back booking ([DayTimeApi::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime.json) == `true`): array of appointments for back-to-back booking.
+            Converted to JSON string to be usable as model key. Each item is an array with next structure:
+        -
+          name: s_product
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            A list of service add-ons keys(encoded as JSON string).
+            In case of back-to-back booking - add-ons of first appointment.
+        -
+          name: uid
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            The user key.
+
+            This field is used if the client books for himself or for the relative.
+
+            This field is incorrect to use for guest booking since in this case the client will be checked as a relative.
+
+            In case of a group booking or a guest booking, the key of the client who is making the booking is set here.
+        -
+          name: uid_staff
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            The staff user key used for showing the available appointment booking schedule.
+            In case of back-to-back booking - staff user key of first appointment.
+            `0` means any available staff.
+      x-instance-get-key: 'id_gender_staff,dt_date,k_location,k_service,k_resource,i_index,i_duration,uid,is_unavailable,s_product,s_appointment,is_staff,is_back_to_back,k_timezone,k_class_tab,is_tab_all,uid_staff,json_service_addon,a_uid_staff_list'
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Appointment/Book/Schedule/NextAvailableDay79.json:
+    get:
+      operationId: Wl.Appointment.Book.Schedule.NextAvailableDay79.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  dt_date:
+                    type: string
+                    format: date-time
+                    description: 'Start date to search next available date in MySQL format. If empty, the search will start from the current date.'
+                  dt_next:
+                    type: string
+                    format: date-time
+                    description: 'Next available date in MySQL format.'
+                  i_capacity:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      Maximum number of clients that can simultaneously book this service.
+                      `null` for asset bookings where this limit does not apply.
+                  i_capacity_waitlist:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      Maximum number of clients that can be placed on the waitlist for this service.
+                      `null` if waitlist is disabled, the waitlist has no capacity limit, or for asset bookings.
+                  is_waitlist:
+                    type: boolean
+                    description: 'Whether list of available times contains slots with only waitlist booking available.'
+                  k_location:
+                    type: string
+                    description: 'Location to show available appointment booking schedule.'
+                required:
+                  - dt_date
+                  - dt_next
+                  - is_waitlist
+                  - k_location
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Finds and returns the next available date for appointment booking starting from the given date.'
+      description: |-
+        Searches forward from the specified start date until it finds a day with at least one available
+         time slot for the given service, location, and optional staff member. Returns the first available
+         date so the client side can pre-select it in the booking calendar. This request may take longer
+         than usual on production and uses an extended execution time limit.
+
+        On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
+         own confirmed bookings of the same service are excluded.
+      tags:
+        - Appointments
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: a_staff
+          in: query
+          required: true
+          schema:
+            type: array
+            items:
+              type: string
+          description: |-
+            The list of staff members to limit the availability to. Empty means no limit.
+            Each element is the user key of a staff member. 
+
+            When the list is set, only the times that a listed staff member can take are returned, and the suggested staff
+            member of each time is taken from this list.
+            The list is ignored when [DayTimeApi::$uid_staff](/Wl/Appointment/Book/Schedule/DayTime.json) (or the legacy [DayTimeApi::$k_staff](/Wl/Appointment/Book/Schedule/DayTime.json)) is set,
+            and for asset bookings.
+            Listed staff members who cannot take the booking (not configured for the service, without a work period at the
+            location, inactive) are skipped. When none of the listed staff members remains, no availability is returned.
+        -
+          name: a_uid
+          in: query
+          required: true
+          schema:
+            type: array
+            items:
+              type: string
+          description: |-
+            List of user keys to book appointments.
+            There may be empty values in this list, which means that this is a walk-in.
+        -
+          name: a_uid_staff_list
+          in: query
+          required: true
+          schema:
+            type: array
+            items:
+              type: string
+          description: |-
+            The staff members who conduct the appointment together, in their order, the main one first. 
+
+            For an appointment type with several staff members on one appointment. The date found is the first date that has
+            a time at which every staff member of the list is free for the whole appointment, and the other places of the
+            appointment can be taken by other free staff members of the appointment type. If
+            [NextAvailableDay79Api::$uid_staff](/Wl/Appointment/Book/Schedule/NextAvailableDay79.json) is given too, it must be the first of the list.
+
+            Every staff member of the list must provide the appointment type, otherwise the request is refused with the error
+            `staff-not-service`. A list of 2 or more staff members is refused with the error `staff-multiple-off` while the
+            business cannot book several staff members on one appointment yet.
+
+            The list may not be longer than the number of the staff members of one appointment of the type, also for a staff
+            member who books ([NextAvailableDay79Api::$is_staff](/Wl/Appointment/Book/Schedule/NextAvailableDay79.json)): the search finds exactly that number. The finish and
+            the conflicts of a booking by a staff member take a longer list, up to 6 staff members.
+
+            Not for an asset booking, a back-to-back booking, a service bundle, and not together with
+            [NextAvailableDay79Api::$a_staff](/Wl/Appointment/Book/Schedule/NextAvailableDay79.json). Empty to search by [NextAvailableDay79Api::$uid_staff](/Wl/Appointment/Book/Schedule/NextAvailableDay79.json).
+        -
+          name: dt_date
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+          description: 'Start date to search next available date in MySQL format. If empty, the search will start from the current date.'
+        -
+          name: i_duration
+          in: query
+          required: true
+          schema:
+            type: integer
+            format: int32
+          description: |-
+            The duration of the asset booking or custom appointment duration in minutes. Zero in case of service predefined duration.
+            In case of back-to-back booking - custom duration of first appointment.
+        -
+          name: i_index
+          in: query
+          required: true
+          schema:
+            type: integer
+            format: int32
+          description: 'An index of the selected asset. `0` for booking of service or if asset is not on layout.'
+        -
+          name: id_gender_staff
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/AGenderSid'
+          description: |-
+            The ID of the staff member's gender.
+            In case of back-to-back booking - staff gender of first appointment.
+            One of the [AGenderSid](#/components/schemas/AGenderSid) constants. `0` means no limitations on staff gender.
+        -
+          name: is_back_to_back
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: 'Determines whether multiple appointments are booked in back-to-back mode.'
+        -
+          name: is_same_time
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` if the services of [DayTimeApi::$s_appointment](/Wl/Appointment/Book/Schedule/DayTime.json) are booked at one time, as the services of a
+            service bundle of [BundleScheduleEnum::SAME_TIME](#/components/schemas/Wl.Service.Bundle.BundleScheduleEnum) are: a time is offered only when
+            every service of the list is free at it.
+
+            `false` if they are booked one after another: every next service starts when the previous one ends, plus its
+            padding and the gap `i_gap` of [DayTimeApi::$s_appointment](/Wl/Appointment/Book/Schedule/DayTime.json).
+
+            Set together with [DayTimeApi::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime.json), which says that the list is booked as one request at
+            all.
+        -
+          name: is_staff
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` if the request is made by staff member; in this case booking policy restrictions are ignored.
+            `false` if the request is made by client; booking policy restrictions are applied.
+        -
+          name: is_staff_same
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` if one staff member provides every service of [DayTimeApi::$s_appointment](/Wl/Appointment/Book/Schedule/DayTime.json), as the setting
+            [BundleStaffEnum::ONE_STAFF](#/components/schemas/Wl.Service.Bundle.BundleStaffEnum) of a service bundle asks: a time is offered only when one
+            staff member who provides every service of the bundle is free for all of them. `false` if every service takes a
+            staff member of its own.
+
+            Set together with [DayTimeApi::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime.json), which says that the list is booked as one request at
+            all.
+        -
+          name: is_tab_all
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` - search in all tabs.
+            `false` - search only for the selected bookable tab.
+
+            Cannot be set simultaneously with {DayTimeApi::$k_class_tab}.
+        -
+          name: is_walk_in
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: 'If `true`, the client is a walk-in. Otherwise, this will be `false`.'
+        -
+          name: json_service_addon
+          in: query
+          required: true
+          schema:
+            type: string
+            maxLength: 2000
+          description: |-
+            Keys of the selected add-ons of the appointment, in JSON.
+
+            For example `["12","34"]`. An empty string or an empty list if the appointment is booked without add-ons. The
+            add-ons are services that are linked to the appointment as its add-ons. They run after the appointment, and the
+            staff member of the appointment conducts them. They are available only for the booking of an appointment, not of
+            an asset, and not for the back-to-back booking.
+        -
+          name: k_class_tab
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+          description: |-
+            Current booking tab.
+            Only used for asset booking with "Allow clients to select a date and time, then the available asset" booking policy enabled.
+
+            Cannot be set simultaneously with {DayTimeApi::$is_tab_all}.
+        -
+          name: k_location
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Location to show available appointment booking schedule.'
+        -
+          name: k_resource
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            The resource key to show which days are available for booking.
+            Should be `0` in case of back-to-back booking.
+        -
+          name: k_service
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            The service key used for showing the available appointment booking schedule.
+            In case of back-to-back booking - service key of first appointment.
+        -
+          name: k_service_bundle
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            The service bundle whose services are booked by this request. Primary key of the service bundle. An empty
+            string for a booking that is not a bundle.
+
+            It marks the request as a booking of a bundle, which the booking window follows: the window of a bundle is one
+            for every service of it, the strictest of the windows of its services, and not the window of each service
+            measured from its own start.
+
+            Set together with [DayTimeApi::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime.json), which says that the services are booked as one request
+            at all.
+        -
+          name: k_timezone
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+          description: |-
+            Key of timezone.
+
+            `null` if not set then use default timezone client.
+        -
+          name: s_appointment
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            The staff key to show what days are available for booking.
+
+            For back-to-back booking ([DayTimeApi::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime.json) == `true`): array of appointments for back-to-back booking.
+            Converted to JSON string to be usable as model key. Each item is an array with next structure:
+        -
+          name: s_product
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            A list of service add-ons keys(encoded as JSON string).
+            In case of back-to-back booking - add-ons of first appointment.
+        -
+          name: uid
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            The user key.
+
+            This field is used if the client books for himself or for the relative.
+
+            This field is incorrect to use for guest booking since in this case the client will be checked as a relative.
+
+            In case of a group booking or a guest booking, the key of the client who is making the booking is set here.
+        -
+          name: uid_staff
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            The staff user key used for showing the available appointment booking schedule.
+            In case of back-to-back booking - staff user key of first appointment.
+            `0` means any available staff.
+      x-instance-get-key: 'id_gender_staff,dt_date,k_location,k_service,k_resource,i_index,i_duration,uid,s_product,s_appointment,is_staff,is_back_to_back,k_timezone,k_class_tab,is_tab_all,uid_staff,json_service_addon,a_uid_staff_list'
       x-rate-limit:
         -
           limit: 200000
@@ -131345,15 +132882,57 @@ paths:
                 properties:
                   a_appointment:
                     type: array
-                    description: 'The booked appointments. Every element has the key:'
+                    description: |-
+                      The booked appointments. Every element has the keys:
+
+                      An element may hold other keys, which depend on the way of the booking and are not a part of the contract.
                     items:
                       type: object
                       properties:
+                        a_uid_staff_list:
+                          type: array
+                          description: |-
+                            The staff members who conduct the appointment, in their order, the main one first. Every element is the
+                            user key of a staff member. 
+                            One element for an appointment of one staff member, the same as its `uid_staff`. Empty for an asset booking.
+                          items:
+                            type: string
+                        dt_date:
+                          type: string
+                          description: 'The date and time of the visit of the appointment, in MySQL format in UTC.'
                         k_appointment:
                           type: string
                           description: 'The appointment key.'
+                        k_appointment_repeat:
+                          type:
+                            - string
+                            - 'null'
+                          description: |-
+                            The recurring series of the appointment. 
+                            `null` if the appointment is not booked recurringly.
+                        k_location:
+                          type: string
+                          description: 'The location of the appointment.'
+                        k_service:
+                          type:
+                            - string
+                            - 'null'
+                          description: 'The appointment type, or `null` for an asset booking.'
+                        k_visit:
+                          type: string
+                          description: 'The visit of the client.'
+                        uid:
+                          type: string
+                          description: 'The client of the visit.'
                       required:
+                        - a_uid_staff_list
+                        - dt_date
                         - k_appointment
+                        - k_appointment_repeat
+                        - k_location
+                        - k_service
+                        - k_visit
+                        - uid
                   a_login_activity_visit:
                     type: array
                     description: 'The activity IDs of bookings that have been made.'
@@ -131687,6 +133266,26 @@ paths:
                         dt_date:
                           type: string
                           description: "The date/time for the booking in MySQL format in the location's time zone."
+                        a_uid_staff_list:
+                          type: array
+                          description: |-
+                            The staff members who conduct the appointment together, in their order, the main one first.
+
+                            For an appointment type with several staff members on one appointment. Given, it decides the staff
+                            members of the appointment, and `uid_staff`, if it is given too, must be the first of it. A client may
+                            give fewer staff members than the appointment type has: the free staff members fill the other places.
+                            A staff member may give any number of them, up to 6. Every staff member of the list must provide the
+                            appointment type, otherwise the booking is refused with the error `staff-not-service`.
+                            A list of 2 or more staff members is refused with the error `staff-multiple-off` while the business
+                            cannot book several staff members on one appointment yet.
+                            Specify this for appointment bookings only, not for an add-on (`i_provider_parent`), a service bundle,
+                            a back-to-back booking, a booking into an existing appointment (`uid_staff_date`) or a reschedule of
+                            a range of a recurring series.
+                            Omitted or empty if `uid_staff` decides the staff member.
+                            An appointment with 2 or more staff members can be rescheduled only with this list: a request with
+                            `uid_staff` alone is refused with the error `staff-multiple`.
+                          items:
+                            type: string
                         i_duration:
                           type: integer
                           format: int32
@@ -133231,7 +134830,12 @@ paths:
           required: true
           schema:
             type: string
-          description: 'Key of appointment which must be ignored when searches available staff.'
+          description: |-
+            Key of appointment which must be ignored when searches available staff.
+
+            The appointment that is rescheduled. A staff member who sees the own appointments only gets the list of the
+            staff member alone, except for an appointment of several staff members where the staff member is one of them
+            (WL-27036): then every staff member can be picked for every row of the Reschedule drawer.
         -
           name: k_location
           in: query
@@ -133492,7 +135096,12 @@ paths:
           required: true
           schema:
             type: string
-          description: 'Key of appointment which must be ignored when searches available staff.'
+          description: |-
+            Key of appointment which must be ignored when searches available staff.
+
+            The appointment that is rescheduled. A staff member who sees the own appointments only gets the list of the
+            staff member alone, except for an appointment of several staff members where the staff member is one of them
+            (WL-27036): then every staff member can be picked for every row of the Reschedule drawer.
         -
           name: k_location
           in: query
@@ -133644,6 +135253,20 @@ paths:
                   has_staff:
                     type: boolean
                     description: 'Determines whether to select staff member(s) for the appointment.'
+                  i_staff_appointment:
+                    type: integer
+                    format: int32
+                    description: |-
+                      The number of the staff members who conduct one appointment of the service together.
+
+                      `1` for an appointment of one staff member, and while the business cannot book several staff members on one
+                      appointment yet. For 2 or more, the client picks a staff member for every place of the appointment, or leaves a
+                      place to any free staff member: the list [StaffList78Api::$a_staff](/Wl/Appointment/Book/Staff/StaffList78.json) gives the availability of every staff
+                      member alone at [StaffList78Api::$dt_date](/Wl/Appointment/Book/Staff/StaffList78.json), the same for every place, and the picker of a place leaves out
+                      the staff members already picked for the other places. The picked staff members are sent to the next steps in
+                      the order of the places, as `a_uid_staff_list` of
+                      [DayTime79Api::$a_uid_staff_list](/Wl/Appointment/Book/Schedule/DayTime79.json) and of the finish.
+                    default: 1
                   is_gender_different:
                     type: boolean
                     description: 'Determines if the staff list has male and female members.'
@@ -133652,6 +135275,7 @@ paths:
                   - can_book_unavailable_staff
                   - has_gender
                   - has_staff
+                  - i_staff_appointment
                   - is_gender_different
         '400':
           $ref: '#/components/responses/400'
@@ -133764,7 +135388,12 @@ paths:
           required: true
           schema:
             type: string
-          description: 'Key of appointment which must be ignored when searches available staff.'
+          description: |-
+            Key of appointment which must be ignored when searches available staff.
+
+            The appointment that is rescheduled. A staff member who sees the own appointments only gets the list of the
+            staff member alone, except for an appointment of several staff members where the staff member is one of them
+            (WL-27036): then every staff member can be picked for every row of the Reschedule drawer.
         -
           name: k_location
           in: query
@@ -148411,6 +150040,36 @@ paths:
                       In a POST request: the new value. `null` if it is not sent: the value is kept.
 
                       In the result: the saved value.
+                  is_tax_product:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the sales taxes apply to products by default.
+
+                      In a POST request: the new value. `null` if it is not sent: the value is kept.
+
+                      In the result: the saved value, `true` if the business has never saved it.
+                  is_tax_promotion:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the sales taxes apply to purchase options by default.
+
+                      In a POST request: the new value. `null` if it is not sent: the value is kept.
+
+                      In the result: the saved value, `false` if the business has never saved it.
+                  is_tax_visit:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the sales taxes apply to services by default.
+
+                      In a POST request: the new value. `null` if it is not sent: the value is kept.
+
+                      In the result: the saved value, `false` if the business has never saved it.
                   is_tip:
                     type:
                       - boolean
@@ -148483,6 +150142,14 @@ paths:
                       saved type. `null` if it is not sent: the value is kept.
 
                       In the result: the saved value.
+                  text_currency:
+                    type: string
+                    description: |-
+                      The name of the currency of the business, for example `Canadian dollars`.
+
+                      Read only: the currency follows the country of the business, set in its general information.
+                required:
+                  - text_currency
         '400':
           $ref: '#/components/responses/400'
         '401':
@@ -148498,8 +150165,9 @@ paths:
       summary: 'Returns the payment settings of the store of a business.'
       description: |-
         Returns the accepted standard payment methods, the accepted card types, the settings of the tips with the preset
-        tip percentages, the surcharges of credit card and ACH payments, and the sales taxes with their locations. A
-        business that has not chosen its payment methods gets the default ones.
+        tip percentages, the surcharges of credit card and ACH payments, the sales taxes with their locations, the kinds
+        of items the taxes apply to, and the name of the currency. A business that has not chosen its payment methods
+        gets the default ones.
       tags:
         - Business
       parameters:
@@ -148660,6 +150328,36 @@ paths:
                       In a POST request: the new value. `null` if it is not sent: the value is kept.
 
                       In the result: the saved value.
+                  is_tax_product:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the sales taxes apply to products by default.
+
+                      In a POST request: the new value. `null` if it is not sent: the value is kept.
+
+                      In the result: the saved value, `true` if the business has never saved it.
+                  is_tax_promotion:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the sales taxes apply to purchase options by default.
+
+                      In a POST request: the new value. `null` if it is not sent: the value is kept.
+
+                      In the result: the saved value, `false` if the business has never saved it.
+                  is_tax_visit:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the sales taxes apply to services by default.
+
+                      In a POST request: the new value. `null` if it is not sent: the value is kept.
+
+                      In the result: the saved value, `false` if the business has never saved it.
                   is_tip:
                     type:
                       - boolean
@@ -148732,6 +150430,14 @@ paths:
                       saved type. `null` if it is not sent: the value is kept.
 
                       In the result: the saved value.
+                  text_currency:
+                    type: string
+                    description: |-
+                      The name of the currency of the business, for example `Canadian dollars`.
+
+                      Read only: the currency follows the country of the business, set in its general information.
+                required:
+                  - text_currency
         '400':
           $ref: '#/components/responses/400'
         '401':
@@ -148911,6 +150617,36 @@ paths:
                     The same as an empty list of [StoreSettingApi::$a_tax](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json), which a form can not send. Must not be sent
                     together with a list of the taxes that is not empty. `false` or `null` if it is not sent: the taxes are saved by
                     [StoreSettingApi::$a_tax](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json).
+                is_tax_product:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the sales taxes apply to products by default.
+
+                    In a POST request: the new value. `null` if it is not sent: the value is kept.
+
+                    In the result: the saved value, `true` if the business has never saved it.
+                is_tax_promotion:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the sales taxes apply to purchase options by default.
+
+                    In a POST request: the new value. `null` if it is not sent: the value is kept.
+
+                    In the result: the saved value, `false` if the business has never saved it.
+                is_tax_visit:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the sales taxes apply to services by default.
+
+                    In a POST request: the new value. `null` if it is not sent: the value is kept.
+
+                    In the result: the saved value, `false` if the business has never saved it.
                 is_tip:
                   type:
                     - boolean
@@ -166701,6 +168437,38 @@ components:
 
           Available for appointments only.
         - 'Virtual Zoom service integration.'
+    RsAppointmentRequestSid:
+      type: integer
+      format: int32
+      description: |-
+        States of the requests for appointments.
+
+        Last used ID: 5
+
+        Values:
+        - 1 (`APPROVE`): Request is approved.
+        - 5 (`CANCEL`): Request is cancelled.
+        - 2 (`DENY`): Request is denied.
+        - 4 (`NONE`): Not requested.
+        - 3 (`WAIT`): Wait for approve or deny.
+      enum:
+        - 1
+        - 5
+        - 2
+        - 4
+        - 3
+      x-enum-varnames:
+        - APPROVE
+        - CANCEL
+        - DENY
+        - NONE
+        - WAIT
+      x-enum-descriptions:
+        - 'Request is approved.'
+        - 'Request is cancelled.'
+        - 'Request is denied.'
+        - 'Not requested.'
+        - 'Wait for approve or deny.'
     RsAppointmentPaySid:
       type: integer
       format: int32
