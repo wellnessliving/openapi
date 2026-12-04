@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261204121010
+  version: 1.1.20261204142337
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -101911,6 +101911,297 @@ paths:
         -
           limit: 200000
           period: 3600
+  /Thoth/WlPay/Method/Edit/MethodEdit.json:
+    delete:
+      operationId: Thoth.WlPay.Method.Edit.MethodEdit.delete
+      responses:
+        '200':
+          description: 'Successful response.'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Deletes a custom payment method of the business.'
+      description: |-
+        The method is deleted at once, and the deletion is written to the log of the store settings. A method that any
+        payment was ever recorded with can not be deleted: it can be turned off instead.
+      tags:
+        - Payments
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'The key of the business.'
+        -
+          name: k_pay_method
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            The key of the custom payment method to change or to delete.
+
+            `''` in a POST request to add a new method.
+      x-instance-get-key: k_business
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+    get:
+      operationId: Thoth.WlPay.Method.Edit.MethodEdit.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_account:
+                    type: object
+                    description: |-
+                      The options of the payment from the account balance.
+
+                      The structure:
+                    properties:
+                      is_account_negative:
+                        type: boolean
+                        description: |-
+                          Whether clients may go into a negative account balance when they pay online. Always `false` while
+                          `is_client` is `false`.
+                      is_client:
+                        type: boolean
+                        description: 'Whether clients may pay from their account balance in the online store.'
+                    required:
+                      - is_account_negative
+                      - is_client
+                  a_method:
+                    type: array
+                    description: |-
+                      The custom payment methods of the business, in the order of their creation.
+
+                      Each element:
+                    items:
+                      type: object
+                      properties:
+                        can_remove:
+                          type: boolean
+                          description: 'Whether the method may be deleted: `false` if any payment was ever recorded with it.'
+                        id_pay_method:
+                          $ref: '#/components/schemas/RsPayMethodSid'
+                          description: 'The standard payment method that this one works like. One of [RsPayMethodSid](#/components/schemas/RsPayMethodSid) constants.'
+                        is_account_negative:
+                          type: boolean
+                          description: |-
+                            Whether clients may go into a negative account balance with this method. Always `false` while `is_client`
+                            is `false`.
+                        is_active:
+                          type: boolean
+                          description: 'Whether the method is turned on.'
+                        is_client:
+                          type: boolean
+                          description: 'Whether clients may pay with this method in the online store.'
+                        k_pay_method:
+                          type: string
+                          description: 'The key of the method.'
+                        text_title:
+                          type: string
+                          description: 'The name of the method.'
+                      required:
+                        - can_remove
+                        - id_pay_method
+                        - is_account_negative
+                        - is_active
+                        - is_client
+                        - k_pay_method
+                        - text_title
+                required:
+                  - a_account
+                  - a_method
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Returns the custom payment methods of the business and the options of the payment from the account balance.'
+      description: |-
+        Returns each custom method with its name, the standard method that it works like, whether it is turned on,
+        whether clients may pay with it online and go into a negative balance with it, and whether it may be deleted.
+      tags:
+        - Payments
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'The key of the business.'
+      x-instance-get-key: k_business
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+    post:
+      operationId: Thoth.WlPay.Method.Edit.MethodEdit.post
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  k_pay_method_save:
+                    type: string
+                    description: 'The key of the saved custom payment method: the key of the new method when a method is added.'
+                required:
+                  - k_pay_method_save
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Adds a custom payment method, or changes one, or changes the options of the payment from the account balance.'
+      description: |-
+        A new method is added when [MethodEditApi::$k_pay_method](/Thoth/WlPay/Method/Edit/MethodEdit.json) is `''`: then its name and the standard method
+        that it works like are required, and it is turned on. For an existing method every field that is not sent keeps
+        its saved value; the standard method that it works like can not be changed. With
+        [MethodEditApi::$is_account_balance](/Thoth/WlPay/Method/Edit/MethodEdit.json) the options of the account balance are changed. With
+        [MethodEditApi::$a_pay_method_active](/Thoth/WlPay/Method/Edit/MethodEdit.json) and [MethodEditApi::$a_pay_method_inactive](/Thoth/WlPay/Method/Edit/MethodEdit.json) the methods of the
+        lists are turned on and off, which the button Save changes of the page does. The change applies at once and is
+        written to the log of the store settings. The key of the saved method is returned in
+        [MethodEditApi::$k_pay_method_save](/Thoth/WlPay/Method/Edit/MethodEdit.json); it is `''` when the lists are saved.
+      tags:
+        - Payments
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'The key of the business.'
+        -
+          name: k_pay_method
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            The key of the custom payment method to change or to delete.
+
+            `''` in a POST request to add a new method.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                a_pay_method_active:
+                  type:
+                    - array
+                    - 'null'
+                  description: |-
+                    The keys of the custom payment methods of the business to turn on.
+
+                    Sent together with [MethodEditApi::$a_pay_method_inactive](/Thoth/WlPay/Method/Edit/MethodEdit.json) by the button Save changes of the page: the
+                    methods of both lists get the state of their list, the other methods are not changed. Then no other field of the
+                    request may be sent. `null` or an empty list if no method is turned on.
+                  items:
+                    type: string
+                a_pay_method_inactive:
+                  type:
+                    - array
+                    - 'null'
+                  description: |-
+                    The keys of the custom payment methods of the business to turn off.
+
+                    Sent together with [MethodEditApi::$a_pay_method_active](/Thoth/WlPay/Method/Edit/MethodEdit.json): see there. `null` or an empty list if no method is
+                    turned off.
+                  items:
+                    type: string
+                id_pay_method:
+                  $ref: '#/components/schemas/RsPayMethodSid'
+                  description: |-
+                    The standard payment method that a new custom method works like. One of [RsPayMethodSid](#/components/schemas/RsPayMethodSid) constants.
+
+                    Required for a new method. Must not be sent for an existing method or for the account balance: it can not be
+                    changed.
+                is_account_balance:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    `true` to change the options of the payment from the account balance instead of a custom payment method.
+
+                    Then [MethodEditApi::$id_pay_method](/Thoth/WlPay/Method/Edit/MethodEdit.json), [MethodEditApi::$k_pay_method](/Thoth/WlPay/Method/Edit/MethodEdit.json) and
+                    [MethodEditApi::$text_title](/Thoth/WlPay/Method/Edit/MethodEdit.json) must not be sent.
+                is_account_negative:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether clients may go into a negative account balance with the method.
+
+                    Saved as `false` while clients may not pay with the method in the online store. `null` if it is not sent: the
+                    saved value is kept, `false` for a new method.
+                is_client:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether clients may pay with the method in the online store.
+
+                    Always saved as `false` for a method that works like a card reader or a coupon. `null` if it is not sent: the
+                    saved value is kept, `false` for a new method.
+                text_title:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    The name of the custom payment method.
+
+                    Required for a new method. Unique among the custom methods of the business, the letter case ignored. A new or a
+                    changed name is 50 characters at most; a saved longer name is accepted unchanged. `null` if it is not sent: the
+                    saved name is kept.
+      x-instance-get-key: k_business
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
   /Core/Request/Api/Application/Origin.json:
     delete:
       operationId: Core.Request.Api.Application.Origin.delete
@@ -169768,8 +170059,8 @@ components:
           of the operating states, in no US state outside them, and at no address outside the United States. The operating
           states are the value, two-letter codes separated by commas (for example `KS,TX`), because the Power Search data
           types are single-valued and there is no list type. The set of US states to exclude the non-operating ones from is
-          read from the geo tree (the regions under the United States, DbGeo). The words are
-          [LoginAchieveStateSearchWord](#/components/schemas/Wl.Login.Search.SearchIndexWord.LoginWordDataTerm) and [LoginAchieveOutsideUsSearchWord](#/components/schemas/Wl.Login.Search.SearchIndexWord.LoginWordDataTerm).
+          read from the geo tree (the regions under the United States).  The
+          words are [LoginAchieveStateSearchWord](#/components/schemas/Wl.Login.Search.SearchIndexWord.LoginWordDataTerm) and [LoginAchieveOutsideUsSearchWord](#/components/schemas/Wl.Login.Search.SearchIndexWord.LoginWordDataTerm).
         - 2592 (`Wl\Login\Search\SearchCriteria\AchieveTermsCriteria`): Client's "accepted the Achieve terms of use" search criteria, for selecting an Achieve health-offer audience
           (WL-95593, the bulk path).
         - 1150 (`Wl\Login\Attendance\Search\AttendanceCriteria`): Client`s "Service Visits" search criteria.
@@ -170014,8 +170305,8 @@ components:
           of the operating states, in no US state outside them, and at no address outside the United States. The operating
           states are the value, two-letter codes separated by commas (for example `KS,TX`), because the Power Search data
           types are single-valued and there is no list type. The set of US states to exclude the non-operating ones from is
-          read from the geo tree (the regions under the United States, {@link \Core\Db\DbGeo}). The words are
-          {@link \Wl\Login\Search\SearchIndexWord\LoginAchieve\LoginAchieveStateSearchWord} and {@link \Wl\Login\Search\SearchIndexWord\LoginAchieve\LoginAchieveOutsideUsSearchWord}.
+          read from the geo tree (the regions under the United States).  The
+          words are {@link \Wl\Login\Search\SearchIndexWord\LoginAchieve\LoginAchieveStateSearchWord} and {@link \Wl\Login\Search\SearchIndexWord\LoginAchieve\LoginAchieveOutsideUsSearchWord}.
         - |-
           Client's "accepted the Achieve terms of use" search criteria, for selecting an Achieve health-offer audience
           (WL-95593, the bulk path).
