@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261205023618
+  version: 1.1.20261205031701
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -115190,6 +115190,139 @@ paths:
               required:
                 - a_set
       x-instance-get-key: k_business
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Classes/Period/Staff/Substitute.json:
+    post:
+      operationId: Wl.Classes.Period.Staff.Substitute.post
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_class_period:
+                    type: array
+                    description: |-
+                      Keys of the class periods that the call created or changed.
+
+                      The first key is [SubstituteApi::$k_class_period](/Wl/Classes/Period/Staff/Substitute.json), which holds only the given session after the call. The
+                      other keys are the class periods that the call created for the sessions of the series before and after the
+                      given session, where there are such sessions. Empty if the call changed nothing.
+                    items:
+                      type: string
+                  a_staff:
+                    type: array
+                    description: |-
+                      The instructors of the session.
+
+                      In the request, the full list of the instructors that the session must have: an instructor of the session who is
+                      not in the list is removed from the session. In the result, the instructors of the session after the call.
+
+                      Each element has the following structure:
+                    items:
+                      type: object
+                      properties:
+                        k_staff_pay:
+                          type:
+                            - string
+                            - 'null'
+                          description: |-
+                            Key of the pay rate of the instructor for the session. `null` if the session uses no pay rate of its own. The
+                            request may also send an empty string or leave this key out, which both mean `null`; the result always has
+                            this key.
+                        uid_staff:
+                          type: string
+                          description: 'Key of the user of the instructor.'
+                      required:
+                        - uid_staff
+                  is_change:
+                    type: boolean
+                    description: |-
+                      Whether the call changed the instructors of the session.
+
+                      `true` if the instructors were changed, `false` if the session already had the given instructors with the given
+                      pay rates.
+                required:
+                  - a_class_period
+                  - a_staff
+                  - is_change
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Replaces the instructors of one session of a class or an event.'
+      description: |-
+        Sets the given instructors for the session of [SubstituteApi::$k_class_period](/Wl/Classes/Period/Staff/Substitute.json) that takes place at
+        [SubstituteApi::$dt_date_local](/Wl/Classes/Period/Staff/Substitute.json). The other sessions of the series keep their instructors: the series is
+        split around the date, so that the session gets a class period of its own, and the sessions before and after it
+        get new class periods. Every instructor must work for the business and teach the kind of the session, a class or
+        an event. The clients booked into the session and the instructors who are added or removed are notified. A call
+        with the instructors that the session already has changes nothing and notifies nobody.
+      tags:
+        - Classes
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                a_staff:
+                  type: array
+                  description: |-
+                    The instructors of the session.
+
+                    In the request, the full list of the instructors that the session must have: an instructor of the session who is
+                    not in the list is removed from the session. In the result, the instructors of the session after the call.
+
+                    Each element has the following structure:
+                  items:
+                    type: object
+                    properties:
+                      k_staff_pay:
+                        type:
+                          - string
+                          - 'null'
+                        description: |-
+                          Key of the pay rate of the instructor for the session. `null` if the session uses no pay rate of its own. The
+                          request may also send an empty string or leave this key out, which both mean `null`; the result always has
+                          this key.
+                      uid_staff:
+                        type: string
+                        description: 'Key of the user of the instructor.'
+                    required:
+                      - uid_staff
+                dt_date_local:
+                  type: string
+                  format: date-time
+                  description: 'Local date and start time of one session of the series in MySQL format, for example `2026-12-03 14:00:00`.'
+                k_business:
+                  type: string
+                  description: 'Key of the business.'
+                k_class_period:
+                  type: string
+                  description: 'Key of the class period of the session.'
+              required:
+                - a_staff
+                - dt_date_local
+                - k_business
+                - k_class_period
       x-rate-limit:
         -
           limit: 200000
