@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261207084842
+  version: 1.1.20261207132913
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -29,6 +29,9 @@ tags:
   -
     name: 'AI Agent'
     description: 'AI agent communication endpoints.'
+  -
+    name: 'Achieve health offers'
+    description: 'In-app eligibility and exposure recording of Achieve health offers.'
   -
     name: 'Age Restriction'
     description: 'Age restriction check endpoints for class bookings.'
@@ -26908,6 +26911,7 @@ paths:
                 <li>[RsReportSid::LOGIN_LIST](#/components/schemas/RsReportSid) - All Clients Report (Reports tab, features date search)</li>
                 <li>[RsReportSid::LOGIN_LIST_ALL](#/components/schemas/RsReportSid) - All Clients Report (Clients tab) Batch Report</li>
                 <li>[RsReportSid::PAY_TRANSACTION_BATCH](#/components/schemas/RsReportSid) - Batch Report</li>
+                <li>[RsReportSid::PAY_TRANSACTION_CASH](#/components/schemas/RsReportSid) - Cash Closeout Report</li>
                 <li>[RsReportSid::PURCHASE_ITEM_LIST_USER](#/components/schemas/RsReportSid) - Sales per Client Report</li>
                 <li>[RsReportSid::PURCHASE_ITEM_ACCRUAL_CASH](#/components/schemas/RsReportSid) - All Sales Report</li>
             </ul>
@@ -40845,6 +40849,26 @@ paths:
                   id_service:
                     $ref: '#/components/schemas/RsServiceSid'
                     description: 'Service type, one of [RsServiceSid](#/components/schemas/RsServiceSid).'
+                  is_class_pass:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the schedule of this class or event session is offered on `ClassPass`.
+
+                      `true` if the schedule is offered on `ClassPass`, `false` if it is not. The value is the setting of the schedule
+                      and does not depend on the `ClassPass` integration of the business: whether the integration is active is told by
+                      [AttendanceInfoApi::$is_class_pass_available](/Wl/Login/Attendance/AttendanceInfo.json).
+                      `null` for an appointment or an asset booking.
+                  is_class_pass_available:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the `ClassPass` integration of the business is active now.
+
+                      `true` if the integration is active, `false` if the business has no `ClassPass` integration or it is turned off.
+                      `null` for an appointment or an asset booking.
                   is_phone_call:
                     type: boolean
                     description: |-
@@ -41193,6 +41217,26 @@ paths:
                   id_service:
                     $ref: '#/components/schemas/RsServiceSid'
                     description: 'Service type, one of [RsServiceSid](#/components/schemas/RsServiceSid).'
+                  is_class_pass:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the schedule of this class or event session is offered on `ClassPass`.
+
+                      `true` if the schedule is offered on `ClassPass`, `false` if it is not. The value is the setting of the schedule
+                      and does not depend on the `ClassPass` integration of the business: whether the integration is active is told by
+                      [AttendanceInfoApi::$is_class_pass_available](/Wl/Login/Attendance/AttendanceInfo.json).
+                      `null` for an appointment or an asset booking.
+                  is_class_pass_available:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the `ClassPass` integration of the business is active now.
+
+                      `true` if the integration is active, `false` if the business has no `ClassPass` integration or it is turned off.
+                      `null` for an appointment or an asset booking.
                   is_phone_call:
                     type: boolean
                     description: |-
@@ -74204,7 +74248,10 @@ paths:
                           description: 'Key of a book/visit.'
                         id_visit:
                           $ref: '#/components/schemas/Wl.Visit.VisitSid'
-                          description: 'Visit status ID. One of [VisitSid](#/components/schemas/Wl.Visit.VisitSid) constants.'
+                          description: |-
+                            Visit status ID. One of [VisitSid](#/components/schemas/Wl.Visit.VisitSid) constants.
+                            [VisitSid::CANCEL_MAKEUP](#/components/schemas/Wl.Visit.VisitSid) is returned only when [PageListApi::$is_cancel_makeup](/Wl/Schedule/Page/PageList.json)
+                            is `true`.
                         is_phone_call:
                           type: boolean
                           description: |-
@@ -74277,6 +74324,18 @@ paths:
             If the date is set, a list of services after this date will be returned.
             The date and time is in UTC and in MySQL format.
             If left as `null`, then a list of services that aren't limited to the start date will be returned.
+        -
+          name: is_cancel_makeup
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` to add the visits in Early Cancel (Make-up) to the list: to the upcoming visits while the session has not
+            ended, to the previous visits after it has ended. Their `id_visit` is
+            [VisitSid::CANCEL_MAKEUP](#/components/schemas/Wl.Visit.VisitSid).
+
+            `false` to leave these visits out. Then `id_visit` is never [VisitSid::CANCEL_MAKEUP](#/components/schemas/Wl.Visit.VisitSid).
         -
           name: is_past
           in: query
@@ -102062,6 +102121,343 @@ paths:
           schema:
             type: string
           description: 'The key of the business for which report should be generated.'
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Pay/Transaction/Detail.json:
+    get:
+      operationId: Wl.Pay.Transaction.Detail.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_dispute:
+                    type: array
+                    description: |-
+                      The disputes of the transaction at `stripe.com` (chargebacks and inquiries), the oldest first. Empty if the
+                      transaction has no dispute, or its payment processor is not `stripe.com`.
+
+                      Each element has the following structure:
+                    items:
+                      type: object
+                      properties:
+                        dtu_due:
+                          type:
+                            - string
+                            - 'null'
+                          description: 'Date and time in UTC by which the evidence must be submitted. `null` if the dispute has no deadline.'
+                        is_inquiry:
+                          type: boolean
+                          description: '`true` if the dispute is an inquiry, which moves no money, `false` if it is a chargeback.'
+                        m_amount:
+                          type: string
+                          description: 'The disputed amount.'
+                        m_fee:
+                          type: string
+                          description: 'The fee of the dispute.'
+                        text_dispute:
+                          type: string
+                          description: 'Identifier of the dispute at `stripe.com`. Example: `du_1MtJUT2eZvKYlo2CNaw2HvEv`.'
+                        text_reason:
+                          type: string
+                          description: 'Reason of the dispute as `stripe.com` gives it. Example: `fraudulent`.'
+                        text_status:
+                          type: string
+                          description: 'Status of the dispute as `stripe.com` gives it. Example: `needs_response`.'
+                        text_submission:
+                          type: string
+                          description: |-
+                            Who submits the evidence, as `stripe.com` gives it. Example: `smart_disputes`. Empty if `stripe.com` has
+                            not reported it.
+                      required:
+                        - dtu_due
+                        - is_inquiry
+                        - m_amount
+                        - m_fee
+                        - text_dispute
+                        - text_reason
+                        - text_status
+                        - text_submission
+                  a_linked:
+                    type: array
+                    description: |-
+                      The other transactions of the same purchase, the oldest first. Empty if the transaction has no purchase, or
+                      the purchase has no other transaction.
+
+                      Each element has the following structure:
+                    items:
+                      type: object
+                      properties:
+                        dtl_date:
+                          type: string
+                          description: 'Date and time of the transaction in the time zone of the business.'
+                        dtu_date:
+                          type: string
+                          description: 'Date and time of the transaction in UTC.'
+                        id_pay_transaction_status:
+                          $ref: '#/components/schemas/RsPayTransactionStatusSid'
+                          description: 'Status of the transaction. One of [RsPayTransactionStatusSid](#/components/schemas/RsPayTransactionStatusSid) constants.'
+                        k_pay_transaction:
+                          type: string
+                          description: 'Key of the transaction.'
+                        m_amount:
+                          type: string
+                          description: 'Amount of the transaction.'
+                        m_amount_refunded:
+                          type: string
+                          description: 'The refunded amount. `0.00` if nothing was refunded.'
+                        m_amount_rest:
+                          type:
+                            - string
+                            - 'null'
+                          description: |-
+                            The amount that remains after the refunds. `null` if the transaction is refunded in full or voided, and
+                            the remaining amount is not known.
+                        text_card:
+                          type: string
+                          description: 'The partial number of the card, as it is shown to the staff. Empty if the transaction has no card.'
+                        text_pay_method:
+                          type: string
+                          description: 'Name of the payment method: the custom name of the business, or the title of the method.'
+                        text_status:
+                          type: string
+                          description: 'Title of the status of the transaction.'
+                      required:
+                        - dtl_date
+                        - dtu_date
+                        - id_pay_transaction_status
+                        - k_pay_transaction
+                        - m_amount
+                        - m_amount_refunded
+                        - m_amount_rest
+                        - text_card
+                        - text_pay_method
+                        - text_status
+                  a_process:
+                    type: array
+                    description: |-
+                      The events of the transaction (the payment, the refunds, the voids), the oldest first.
+
+                      Each element has the following structure:
+                    items:
+                      type: object
+                      properties:
+                        dtl_process:
+                          type: string
+                          description: 'Date and time of the event in the time zone of the business.'
+                        dtu_process:
+                          type: string
+                          description: 'Date and time of the event in UTC.'
+                        id_pay_exception:
+                          $ref: '#/components/schemas/Thoth.WlPay.PayExceptionSid'
+                          description: |-
+                            The error of the event. One of [PayExceptionSid](#/components/schemas/Thoth.WlPay.PayExceptionSid) constants. `null` if the event
+                            succeeded.
+                        id_pay_refund_method:
+                          $ref: '#/components/schemas/RsPayRefundMethodSid'
+                          description: |-
+                            How the money was refunded. One of [RsPayRefundMethodSid](#/components/schemas/RsPayRefundMethodSid) constants. `null` if the event is not
+                            a refund.
+                        id_pay_transaction_process:
+                          $ref: '#/components/schemas/RsPayTransactionProcessSid'
+                          description: 'Type of the event. One of [RsPayTransactionProcessSid](#/components/schemas/RsPayTransactionProcessSid) constants.'
+                        k_pay_transaction_process:
+                          type: string
+                          description: 'Key of the event.'
+                        m_amount:
+                          type: string
+                          description: 'Amount of the event.'
+                        text_pay_exception:
+                          type:
+                            - string
+                            - 'null'
+                          description: |-
+                            The text of the error: the text the payment processor gave, or the general text of the error. `null` if
+                            the event succeeded.
+                        text_process:
+                          type: string
+                          description: 'Title of the type of the event.'
+                        text_refund_method:
+                          type:
+                            - string
+                            - 'null'
+                          description: 'Title of the way the money was refunded. `null` if the event is not a refund.'
+                        uid_actor:
+                          type:
+                            - string
+                            - 'null'
+                          description: 'Key of the user who made the event. `null` if it is not known.'
+                      required:
+                        - dtl_process
+                        - dtu_process
+                        - id_pay_exception
+                        - id_pay_refund_method
+                        - id_pay_transaction_process
+                        - k_pay_transaction_process
+                        - m_amount
+                        - text_pay_exception
+                        - text_process
+                        - text_refund_method
+                        - uid_actor
+                  a_reference:
+                    type: object
+                    description: |-
+                      The references of the transaction at the payment processor, to look it up in the dashboard of the processor.
+                      Empty if the processor gives no reference that can be looked up, or the reference cannot be read.
+
+                      The structure:
+                    properties:
+                      s_payment_intent:
+                        type: string
+                        description: |-
+                          Identifier of the payment intent at `stripe.com`. Not set if the processor is not `stripe.com`, or the
+                          payment was made through a Checkout Session.
+                      s_transaction:
+                        type: string
+                        description: 'Identifier of the transaction at the processor (Direct Connect or Cyber Source). Not set for other processors.'
+                      s_transaction_id:
+                        type: string
+                        description: 'Identifier of the transaction at Nuvei. Not set for other processors.'
+                  dtl_date:
+                    type: string
+                    format: date-time
+                    description: 'Date and time of the transaction in the time zone of the business.'
+                  dtu_date:
+                    type: string
+                    format: date-time
+                    description: 'Date and time of the transaction in UTC.'
+                  id_pay_method:
+                    $ref: '#/components/schemas/RsPayMethodSid'
+                    description: 'Payment method of the transaction. One of [RsPayMethodSid](#/components/schemas/RsPayMethodSid) constants.'
+                  id_pay_processor:
+                    $ref: '#/components/schemas/Thoth.PayProcessor.PayProcessorSid'
+                    description: |-
+                      Payment processor of the transaction. One of [PayProcessorSid](#/components/schemas/Thoth.PayProcessor.PayProcessorSid) constants.
+
+                      `null` if the transaction was not made through a payment processor.
+                  id_pay_transaction_status:
+                    $ref: '#/components/schemas/RsPayTransactionStatusSid'
+                    description: 'Status of the transaction. One of [RsPayTransactionStatusSid](#/components/schemas/RsPayTransactionStatusSid) constants.'
+                  k_currency:
+                    type: string
+                    description: 'Key of the currency of the transaction.'
+                  k_pay_transaction:
+                    type: string
+                    description: 'Key of the transaction.'
+                  k_purchase:
+                    type:
+                      - string
+                      - 'null'
+                    description: 'Key of the purchase of the transaction. `null` if the transaction belongs to no purchase.'
+                  m_amount:
+                    type: string
+                    description: 'Amount of the transaction, the surcharge included.'
+                    default: '0.00'
+                  m_surcharge:
+                    type: string
+                    description: 'The surcharge included in [DetailApi::$m_amount](/Thoth/WlPay/Transaction/Detail/Detail.json). `0.00` if the transaction has no surcharge.'
+                    default: '0.00'
+                  text_card:
+                    type: string
+                    description: 'The partial number of the card, as it is shown to the staff. Empty if the transaction has no card.'
+                  text_decline_reason:
+                    type: string
+                    description: 'Why the transaction was declined, or another hint about its status. Empty if there is nothing to explain.'
+                  text_info:
+                    type: string
+                    description: 'The note of the transaction. Empty if the transaction has no note.'
+                  text_owner_name:
+                    type: string
+                    description: 'Name of the owner of the money: the title of the business, or the full name of the client.'
+                  text_pay_method:
+                    type: string
+                    description: 'Title of the payment method of the transaction.'
+                  text_pay_method_custom:
+                    type: string
+                    description: 'The name of the payment method that the business gave it. Empty if the method has no such name.'
+                  text_pay_processor:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Title of the payment processor of the transaction. `null` if the transaction was not made through a payment
+                      processor.
+                  text_status:
+                    type: string
+                    description: 'Title of the status of the transaction.'
+                  text_surcharge_suppress_reason:
+                    type: string
+                    description: |-
+                      Why a surcharge was not applied to the transaction. Empty if a surcharge was applied, or the transaction is
+                      not subject to the rule.
+                  uid_money:
+                    type:
+                      - string
+                      - 'null'
+                    description: 'Key of the user who owns the money of the transaction. `null` if the money is not of a user.'
+                required:
+                  - a_dispute
+                  - a_linked
+                  - a_process
+                  - a_reference
+                  - dtl_date
+                  - dtu_date
+                  - id_pay_method
+                  - id_pay_transaction_status
+                  - k_currency
+                  - k_pay_transaction
+                  - m_amount
+                  - m_surcharge
+                  - text_card
+                  - text_decline_reason
+                  - text_info
+                  - text_owner_name
+                  - text_pay_method
+                  - text_pay_method_custom
+                  - text_status
+                  - text_surcharge_suppress_reason
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Returns the details of a payment transaction.'
+      description: |-
+        The current user must be a staff member of the business of the transaction with the privilege to view the
+        details of transactions. Gives the transaction, its references at the payment processor, its events, the other
+        transactions of the same purchase, and the disputes at `stripe.com`.
+      tags:
+        - Payments
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business of the transaction.'
+        -
+          name: k_pay_transaction
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the transaction.'
+      x-instance-get-key: 'k_business,k_pay_transaction'
       x-rate-limit:
         -
           limit: 200000
@@ -146175,6 +146571,156 @@ paths:
         -
           limit: 200000
           period: 3600
+  /Wl/Achieve/Eligibility/Api/Eligibility.json:
+    get:
+      operationId: Wl.Achieve.Eligibility.Api.Eligibility.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  i_age_min:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: 'The minimum age in years applied to the answer, or `null` if the age rule did not run.'
+                  id_reason:
+                    $ref: '#/components/schemas/Wl.Achieve.Eligibility.EligibilityReasonEnum'
+                    description: |-
+                      The reason the client is not eligible, the identifier of one [EligibilityReasonEnum](#/components/schemas/Wl.Achieve.Eligibility.EligibilityReasonEnum) case, or `null` when
+                      the client is eligible.
+                  is_eligible:
+                    type: boolean
+                    description: '`true` if the offer may be shown to the client, `false` otherwise.'
+                  s_policy_version:
+                    type:
+                      - string
+                      - 'null'
+                    description: "The version of the offer policy's rule set used for the answer, or `null` if no policy could be loaded."
+                required:
+                  - is_eligible
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Answers whether the offer may be shown.'
+      description: |-
+        Runs the whole rule set for the client in the business they are viewing and returns whether the offer is
+        eligible, the reason it is not, the minimum age applied and the policy version. An offer with no readable
+        policy, or a client who fails any rule, is not eligible.
+      tags:
+        - 'Achieve health offers'
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: id_placement
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/Wl.Achieve.Eligibility.EligibilityPlacementEnum'
+          description: 'The placement the offer would be shown in. The identifier of one [EligibilityPlacementEnum](#/components/schemas/Wl.Achieve.Eligibility.EligibilityPlacementEnum) case.'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Business the client is viewing, which the offer would be shown on.'
+        -
+          name: s_offer
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 255
+            pattern: '^[A-Za-z0-9._-]+$'
+          description: 'The offer to weigh.'
+        -
+          name: uid
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'The client the offer would be shown to.'
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Achieve/Eligibility/Api/Exposure.json:
+    post:
+      operationId: Wl.Achieve.Eligibility.Api.Exposure.post
+      responses:
+        '200':
+          description: 'Successful response.'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Records the action.'
+      description: |-
+        Writes one exposure action for the client - the offer was shown, or the client closed the slide-out - so the
+        suppression rules can hold the offer back later. The action is accepted only for an offer that has a reviewed
+        configuration.
+      tags:
+        - 'Achieve health offers'
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                id_action:
+                  $ref: '#/components/schemas/Wl.Achieve.Eligibility.Exposure.ExposureActionEnum'
+                  description: |-
+                    What the widget reports. The identifier of one [ExposureActionEnum](#/components/schemas/Wl.Achieve.Eligibility.Exposure.ExposureActionEnum) case: offer shown, or slide-out
+                    closed.
+                k_business:
+                  type: string
+                  description: 'Business the widget is acting for, which the client must be a member of.'
+                s_offer:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                  pattern: '^[A-Za-z0-9._-]+$'
+                  description: 'The offer the action is about.'
+                uid:
+                  type: string
+                  description: 'The client the action is about.'
+              required:
+                - id_action
+                - k_business
+                - s_offer
+                - uid
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
   /Thoth/Report/SalesReport/Client/AccountReport/AccountHistoryReportInfo.json:
     get:
       operationId: Thoth.Report.SalesReport.Client.AccountReport.AccountHistoryReportInfo.get
@@ -153352,6 +153898,8 @@ paths:
     $ref: '#/paths/~1Wl~1Pay~1Account~1Charge~1Charge.json'
   /Thoth/WlPay/Transaction/Report/TransactionAllPayment.json:
     $ref: '#/paths/~1Wl~1Pay~1Transaction~1Report~1TransactionAllPayment.json'
+  /Thoth/WlPay/Transaction/Detail/Detail.json:
+    $ref: '#/paths/~1Wl~1Pay~1Transaction~1Detail.json'
   /Thoth/WlPay/Bank/Card/Add/Add.json:
     $ref: '#/paths/~1Wl~1Pay~1Bank~1Card~1Add~1Add.json'
   /Thoth/WlPay/Bank/Card/Widget/WidgetSelect.json:
@@ -153521,7 +154069,8 @@ components:
           the reservation stays on the schedule and on the client's Upcoming Schedule, the same way a
           [VisitSid::PENALTY](#/components/schemas/Wl.Visit.VisitSid) visit does, and the time slot is open for a new booking. No late-cancel fee is
           charged. A client-facing or an external (API, SDK, integration) output must show this status as
-          [VisitSid::CANCEL](#/components/schemas/Wl.Visit.VisitSid).
+          [VisitSid::CANCEL](#/components/schemas/Wl.Visit.VisitSid). The one exception is [PageListApi](/Wl/Schedule/Page/PageList.json), which returns this status
+          to a caller that asks for it by [PageListApi::$is_cancel_makeup](/Wl/Schedule/Page/PageList.json).
         - 4 (`PENALTY`): Client has cancelled his reservation too late.
         - 7 (`PENDING`): This state means that visit is registered, but it is unknown is it [VisitSid::ATTEND](#/components/schemas/Wl.Visit.VisitSid)
           or [VisitSid::TRUANCY](#/components/schemas/Wl.Visit.VisitSid) or [VisitSid::PENALTY](#/components/schemas/Wl.Visit.VisitSid) but definitely one of these states.
@@ -153564,7 +154113,8 @@ components:
           the reservation stays on the schedule and on the client's Upcoming Schedule, the same way a
           {@link \Wl\Visit\VisitSid::PENALTY} visit does, and the time slot is open for a new booking. No late-cancel fee is
           charged. A client-facing or an external (API, SDK, integration) output must show this status as
-          {@link \Wl\Visit\VisitSid::CANCEL}.
+          {@link \Wl\Visit\VisitSid::CANCEL}. The one exception is {@link \Wl\Schedule\Page\PageListApi}, which returns this status
+          to a caller that asks for it by {@link \Wl\Schedule\Page\PageListApi::$is_cancel_makeup}.
         - 'Client has cancelled his reservation too late.'
         - |-
           This state means that visit is registered, but it is unknown is it {@link \Wl\Visit\VisitSid::ATTEND}
@@ -162696,6 +163246,16 @@ components:
         - 1697 (`Wl\Mail\History\Report\MailHistoryReport`): "Email History" report.
         - 1684 (`Wl\Purchase\Tip\FilterLimiter\FilterLimiterReport`): Supporting report which used for purchase tip filter limiter.
         - 1666 (`Wl\Purchase\Tip\Sum\PurchaseTipSumReport`): Report to show sum of the earned tips by staff members.
+        - 2625 (`Wl\Purchase\Franchise\Membership\FranchiseDetailReport`): "Membership Details by Location" report of a franchisor on the Next-Gen Dashboard.
+
+          Is developed as microservice. This class only provides access validation and URL generation.
+          The old report with the same title is [MembershipDetailReport](#/components/schemas/Thoth.ReportCore.Generator.ReportGeneratorReportAbstract): it is not changed and stays in the list of
+          reports beside this one, and the access to each of them is set by the role separately.
+        - 2622 (`Wl\Purchase\Franchise\Membership\FranchiseSummaryReport`): "Memberships Summary by Location" report of a franchisor on the Next-Gen Dashboard.
+
+          Is developed as microservice. This class only provides access validation and URL generation.
+          The old report with the same title is [MembershipSummaryReport](#/components/schemas/Thoth.ReportCore.Generator.ReportGeneratorReportAbstract): it is not changed and stays in the list of
+          reports beside this one, and the access to each of them is set by the role separately.
         - 1744 (`Wl\Staff\Pay\Report\StaffPayDetailReport`): Report to show detailed list of instructor's classes and payments for these classes.
         - 1751 (`Wl\Staff\Pay\Report\StaffPaySummaryReport`): "Payroll Summary" report.
         - 1971 (`Wl\Staff\Pay\Report\StaffPayDetailWithUpcomingReport`): Special version of the report to calculate upcoming visits revenue.
@@ -162833,6 +163393,8 @@ components:
         - 1697
         - 1684
         - 1666
+        - 2625
+        - 2622
         - 1744
         - 1751
         - 1971
@@ -162923,6 +163485,8 @@ components:
         - Wl\Mail\History\Report\MailHistoryReport
         - Wl\Purchase\Tip\FilterLimiter\FilterLimiterReport
         - Wl\Purchase\Tip\Sum\PurchaseTipSumReport
+        - Wl\Purchase\Franchise\Membership\FranchiseDetailReport
+        - Wl\Purchase\Franchise\Membership\FranchiseSummaryReport
         - Wl\Staff\Pay\Report\StaffPayDetailReport
         - Wl\Staff\Pay\Report\StaffPaySummaryReport
         - Wl\Staff\Pay\Report\StaffPayDetailWithUpcomingReport
@@ -163034,6 +163598,18 @@ components:
         - '"Email History" report.'
         - 'Supporting report which used for purchase tip filter limiter.'
         - 'Report to show sum of the earned tips by staff members.'
+        - |-
+          "Membership Details by Location" report of a franchisor on the Next-Gen Dashboard.
+
+          Is developed as microservice. This class only provides access validation and URL generation.
+          The old report with the same title is {@link \Thoth\Report\SalesReport\Franchise\Membership\MembershipDetailReport}: it is not changed and stays in the list of
+          reports beside this one, and the access to each of them is set by the role separately.
+        - |-
+          "Memberships Summary by Location" report of a franchisor on the Next-Gen Dashboard.
+
+          Is developed as microservice. This class only provides access validation and URL generation.
+          The old report with the same title is {@link \Thoth\Report\SalesReport\Franchise\Membership\MembershipSummaryReport}: it is not changed and stays in the list of
+          reports beside this one, and the access to each of them is set by the role separately.
         - "Report to show detailed list of instructor's classes and payments for these classes."
         - '"Payroll Summary" report.'
         - 'Special version of the report to calculate upcoming visits revenue.'
@@ -169448,6 +170024,10 @@ components:
           Is developed as microservice. This class only provides access validation and URL generation.
         - 1698 (`Wl\Mail\History\Report\MailHistoryReportController`): "Email History" report controller.
         - 1665 (`Wl\Purchase\Tip\Sum\PurchaseTipSumReportController`): Controller for "Tips Earned Summary".
+        - 2626 (`Wl\Purchase\Franchise\Membership\FranchiseDetailReportController`): "Membership Details by Location" report of a franchisor on the Next-Gen Dashboard.
+          Is developed as microservice. This class only provides access validation and URL generation.
+        - 2623 (`Wl\Purchase\Franchise\Membership\FranchiseSummaryReportController`): "Memberships Summary by Location" report of a franchisor on the Next-Gen Dashboard.
+          Is developed as microservice. This class only provides access validation and URL generation.
         - 1745 (`Wl\Staff\Pay\Report\StaffPayDetailReportController`): Controller for "Payroll Details".
         - 1752 (`Wl\Staff\Pay\Report\StaffPaySummaryReportController`): Controller for "Payroll Summary".
         - 2194 (`Wl\Sms\History\Report\SmsHistoryReportController`): "SMS History" report controller.
@@ -169562,6 +170142,8 @@ components:
         - 2571
         - 1698
         - 1665
+        - 2626
+        - 2623
         - 1745
         - 1752
         - 2194
@@ -169674,6 +170256,8 @@ components:
         - Wl\Lead\Franchise\Report\EnterpriseLeadReportController
         - Wl\Mail\History\Report\MailHistoryReportController
         - Wl\Purchase\Tip\Sum\PurchaseTipSumReportController
+        - Wl\Purchase\Franchise\Membership\FranchiseDetailReportController
+        - Wl\Purchase\Franchise\Membership\FranchiseSummaryReportController
         - Wl\Staff\Pay\Report\StaffPayDetailReportController
         - Wl\Staff\Pay\Report\StaffPaySummaryReportController
         - Wl\Sms\History\Report\SmsHistoryReportController
@@ -169803,6 +170387,12 @@ components:
           Is developed as microservice. This class only provides access validation and URL generation.
         - '"Email History" report controller.'
         - 'Controller for "Tips Earned Summary".'
+        - |-
+          "Membership Details by Location" report of a franchisor on the Next-Gen Dashboard.
+          Is developed as microservice. This class only provides access validation and URL generation.
+        - |-
+          "Memberships Summary by Location" report of a franchisor on the Next-Gen Dashboard.
+          Is developed as microservice. This class only provides access validation and URL generation.
         - 'Controller for "Payroll Details".'
         - 'Controller for "Payroll Summary".'
         - '"SMS History" report controller.'
@@ -170429,6 +171019,277 @@ components:
         - 'Account charging using payment form.'
         - 'Manual account charge by admin.'
         - 'Manual account withdrawal by admin.'
+    RsPayTransactionStatusSid:
+      type: integer
+      format: int32
+      description: |-
+        Transaction statuses.
+
+        Last used ID: 15.
+
+        Values:
+        - 8 (`AUTHORIZE_ACTIVE`): The authorization or store transaction is being performed now.
+        - 10 (`AUTHORIZE_ERROR`): Authorization or store transaction is completed with errors.
+        - 9 (`AUTHORIZE_OK`): Authorization or store transaction is completed successfully.
+        - 1 (`PURCHASE_ACTIVE`): The transaction is being performed now.
+        - 3 (`PURCHASE_ERROR`): Transaction is completed with errors.
+        - 15 (`PURCHASE_FAILED`): Transaction is completed successfully, but the purchase wasn't finished (failed by a temporary error).
+          The purchase was stuck in [RsPurchaseStatusSid::PAY](#/components/schemas/RsPurchaseStatusSid) state.
+
+          **Important note** Used only for indexation data for the reports.
+        - 2 (`PURCHASE_OK`): Transaction is completed successfully.
+        - 14 (`PURCHASE_OK_HIDDEN`): Transaction is completed successfully, but should be hidden from reports.
+
+          This status is set only in specific cases during import.
+        - 11 (`PURCHASE_WAIT`): We are waiting when financial institution (e.g. bank) will process our transaction. For example, cheques or bank
+          account transactions can be processed not immediately but after some time (e.g. 3-4 days).
+        - 5 (`REFUND_ACTIVE`): Transaction is being refunded now, and previous status was successful payment.
+        - 13 (`REFUND_ACTIVE_WAIT`): Transaction is being refunded now.
+
+          Exactly the same as [RsPayTransactionStatusSid::REFUND_ACTIVE](#/components/schemas/RsPayTransactionStatusSid), but set if previous status was
+          [RsPayTransactionStatusSid::PURCHASE_WAIT](#/components/schemas/RsPayTransactionStatusSid). In a case of error during refund, this status is changed to
+          [RsPayTransactionStatusSid::PURCHASE_WAIT](#/components/schemas/RsPayTransactionStatusSid).
+        - 6 (`REFUND_ERROR`): Refund operation has failed.
+
+          This status should be treated exactly like [RsPayTransactionStatusSid::PURCHASE_OK](#/components/schemas/RsPayTransactionStatusSid): we've received money
+          successfully, and did not refund or void transaction.
+
+          The difference is that we've tried to refund a successful transaction.
+
+          **Important note** If a transaction is refunded partially, it will stay in
+          [RsPayTransactionStatusSid::REFUND_PARTIAL](#/components/schemas/RsPayTransactionStatusSid) even after an unsuccessful attempt to refund more.
+        - 4 (`REFUND_FULL`): Transaction was refunded fully.
+
+          Note that in contrast to REFUND_PARTIAL, there are no items stored in `rs_pay_transaction_refund` table for
+          transactions in REFUND_FULL status.
+        - 7 (`REFUND_PARTIAL`): Transaction was refunded partially.
+
+          This status is set when there is an amount in a transaction that is not refunded.
+        - 12 (`VOID`): Transaction was refunded fully and purchase has been cancelled.
+
+          Void is a type of refund with set of limits. The main difference between refund and void is, that during refund we
+          can cancel transaction before it was settled or we can return money that we have already got. During void of the
+          transaction we cannot return money, we can only cancel transaction if it has not been settled yet.
+
+          This is important because returning of the money is connected to the bank commissions and cancelling the
+          transaction is a free option. That's why this is two different ways to cancel purchase.
+
+          The voided transaction is a transaction that never exists. This also means that purchase that is connected to the
+          voided transaction should be always erased.
+
+          Voiding transaction has sets of limits:<ul>
+            <li>transaction should not be settled;</li>
+            <li>transaction should not be from internal account balance;</li>
+            <li>transaction should be single in the purchase.</li>
+          </ul>
+      enum:
+        - 8
+        - 10
+        - 9
+        - 1
+        - 3
+        - 15
+        - 2
+        - 14
+        - 11
+        - 5
+        - 13
+        - 6
+        - 4
+        - 7
+        - 12
+      x-enum-varnames:
+        - AUTHORIZE_ACTIVE
+        - AUTHORIZE_ERROR
+        - AUTHORIZE_OK
+        - PURCHASE_ACTIVE
+        - PURCHASE_ERROR
+        - PURCHASE_FAILED
+        - PURCHASE_OK
+        - PURCHASE_OK_HIDDEN
+        - PURCHASE_WAIT
+        - REFUND_ACTIVE
+        - REFUND_ACTIVE_WAIT
+        - REFUND_ERROR
+        - REFUND_FULL
+        - REFUND_PARTIAL
+        - VOID
+      x-enum-descriptions:
+        - 'The authorization or store transaction is being performed now.'
+        - 'Authorization or store transaction is completed with errors.'
+        - 'Authorization or store transaction is completed successfully.'
+        - 'The transaction is being performed now.'
+        - 'Transaction is completed with errors.'
+        - |-
+          Transaction is completed successfully, but the purchase wasn't finished (failed by a temporary error).
+          The purchase was stuck in {@link \RsPurchaseStatusSid::PAY} state.
+
+          **Important note** Used only for indexation data for the reports.
+        - 'Transaction is completed successfully.'
+        - |-
+          Transaction is completed successfully, but should be hidden from reports.
+
+          This status is set only in specific cases during import.
+        - |-
+          We are waiting when financial institution (e.g. bank) will process our transaction. For example, cheques or bank
+          account transactions can be processed not immediately but after some time (e.g. 3-4 days).
+        - 'Transaction is being refunded now, and previous status was successful payment.'
+        - |-
+          Transaction is being refunded now.
+
+          Exactly the same as {@link \RsPayTransactionStatusSid::REFUND_ACTIVE}, but set if previous status was
+          {@link \RsPayTransactionStatusSid::PURCHASE_WAIT}. In a case of error during refund, this status is changed to
+          {@link \RsPayTransactionStatusSid::PURCHASE_WAIT}.
+        - |-
+          Refund operation has failed.
+
+          This status should be treated exactly like {@link \RsPayTransactionStatusSid::PURCHASE_OK}: we've received money
+          successfully, and did not refund or void transaction.
+
+          The difference is that we've tried to refund a successful transaction.
+
+          **Important note** If a transaction is refunded partially, it will stay in
+          {@link \RsPayTransactionStatusSid::REFUND_PARTIAL} even after an unsuccessful attempt to refund more.
+        - |-
+          Transaction was refunded fully.
+
+          Note that in contrast to REFUND_PARTIAL, there are no items stored in `rs_pay_transaction_refund` table for
+          transactions in REFUND_FULL status.
+        - |-
+          Transaction was refunded partially.
+
+          This status is set when there is an amount in a transaction that is not refunded.
+        - |-
+          Transaction was refunded fully and purchase has been cancelled.
+
+          Void is a type of refund with set of limits. The main difference between refund and void is, that during refund we
+          can cancel transaction before it was settled or we can return money that we have already got. During void of the
+          transaction we cannot return money, we can only cancel transaction if it has not been settled yet.
+
+          This is important because returning of the money is connected to the bank commissions and cancelling the
+          transaction is a free option. That's why this is two different ways to cancel purchase.
+
+          The voided transaction is a transaction that never exists. This also means that purchase that is connected to the
+          voided transaction should be always erased.
+
+          Voiding transaction has sets of limits:<ul>
+            <li>transaction should not be settled;</li>
+            <li>transaction should not be from internal account balance;</li>
+            <li>transaction should be single in the purchase.</li>
+          </ul>
+    RsPayRefundMethodSid:
+      type:
+        - integer
+        - 'null'
+      format: int32
+      description: |-
+        A list of refund destinations.
+
+        Values:
+        - 2 (`ACCOUNT`): Money should be returned to user's account.
+        - 3 (`CASH`): Money should be returned as cash.
+        - 1 (`SELF`): Payment source should be used as refund destination.
+
+          Only applicable to payment sources that are listed in [RsPayMethodSid::refund()](#/components/schemas/RsPayMethodSid).
+        - 4 (`VOID`): Same as [RsPayRefundMethodSid::SELF](#/components/schemas/RsPayRefundMethodSid), but for payment methods that does not support automatic refund.
+
+          During transaction voiding money should be returned with the same payment method that has been used to pay for.
+
+          Method [RsPayRefundMethodSid::SELF](#/components/schemas/RsPayRefundMethodSid) is available only for automatic methods with api and real money
+          movement. For all other methods like cash, pin pads, checks, this method should be used.
+      enum:
+        - 2
+        - 3
+        - 1
+        - 4
+      x-enum-varnames:
+        - ACCOUNT
+        - CASH
+        - SELF
+        - VOID
+      x-enum-descriptions:
+        - "Money should be returned to user's account."
+        - 'Money should be returned as cash.'
+        - |-
+          Payment source should be used as refund destination.
+
+          Only applicable to payment sources that are listed in {@link \RsPayMethodSid::refund()}.
+        - |-
+          Same as {@link \RsPayRefundMethodSid::SELF}, but for payment methods that does not support automatic refund.
+
+          During transaction voiding money should be returned with the same payment method that has been used to pay for.
+
+          Method {@link \RsPayRefundMethodSid::SELF} is available only for automatic methods with api and real money
+          movement. For all other methods like cash, pin pads, checks, this method should be used.
+    RsPayTransactionProcessSid:
+      type: integer
+      format: int32
+      description: |-
+        Transactions types that payment gateways can perform.
+
+        Last used ID: 13
+
+        Values:
+        - 11 (`AUTH_ENROLLMENT`): Payer authentication - checking of authentication enrollment.
+        - 10 (`AUTH_SETUP`): Payer authentication - setup of authentication process.
+        - 12 (`AUTH_VALIDATE`): Payer authentication - validate of authentication results.
+        - 6 (`AUTHORIZE`): Money authorization.
+        - 13 (`INFO`): This transaction process is used whenever we need add any transaction information, but this should not affect transaction state/status.
+           For example for Nuvei Card Swiper: payment is done successfully, but we receive Nuvei transaction id later via webhook. We should attach
+           this information to transaction, but its status should not change.
+        - 2 (`PURCHASE`): Purchase using full Credit Card data.
+        - 5 (`PURCHASE_POS`): Purchase using magnet stripe data.
+        - 4 (`PURCHASE_REPEAT`): Purchase repeating using reference to previous transaction or card.
+        - 3 (`REFUND`): Money refund.
+        - 7 (`SETTLE`): Transaction became settled.
+        - 8 (`STORE`): Credit card or bank account data is stored to merchant vault.
+        - 1 (`VERIFY`): Card data (including address) verification.
+        - 9 (`VOID`): VOID operation was applied.
+      enum:
+        - 11
+        - 10
+        - 12
+        - 6
+        - 13
+        - 2
+        - 5
+        - 4
+        - 3
+        - 7
+        - 8
+        - 1
+        - 9
+      x-enum-varnames:
+        - AUTH_ENROLLMENT
+        - AUTH_SETUP
+        - AUTH_VALIDATE
+        - AUTHORIZE
+        - INFO
+        - PURCHASE
+        - PURCHASE_POS
+        - PURCHASE_REPEAT
+        - REFUND
+        - SETTLE
+        - STORE
+        - VERIFY
+        - VOID
+      x-enum-descriptions:
+        - 'Payer authentication - checking of authentication enrollment.'
+        - 'Payer authentication - setup of authentication process.'
+        - 'Payer authentication - validate of authentication results.'
+        - 'Money authorization.'
+        - |-
+          This transaction process is used whenever we need add any transaction information, but this should not affect transaction state/status.
+           For example for Nuvei Card Swiper: payment is done successfully, but we receive Nuvei transaction id later via webhook. We should attach
+           this information to transaction, but its status should not change.
+        - 'Purchase using full Credit Card data.'
+        - 'Purchase using magnet stripe data.'
+        - 'Purchase repeating using reference to previous transaction or card.'
+        - 'Money refund.'
+        - 'Transaction became settled.'
+        - 'Credit card or bank account data is stored to merchant vault.'
+        - 'Card data (including address) verification.'
+        - 'VOID operation was applied.'
     Wl.Promotion.Convert.PromotionConvertSid:
       type: integer
       format: int32
@@ -172695,6 +173556,159 @@ components:
         - 'Minor update (2) - for backward-compatible feature additions.'
         - 'Major update (3) - for incompatible API changes or major new features.'
       default: 1
+    Wl.Achieve.Eligibility.EligibilityReasonEnum:
+      type:
+        - integer
+        - 'null'
+      format: int32
+      description: |-
+        The reason a health-offer eligibility check returned not eligible (WL-95593).
+
+        One reason is recorded with every not-eligible answer, so support and the funnel can tell why a client did not see
+        an offer. State and business-category reasons are kept apart on purpose (WL-95593, Part C, requirement 12).
+
+        Values:
+        - 1 (`AGE_UNDER`): The account holder is below the offer policy's minimum age for their state.
+        - 2 (`AGE_UNKNOWN`): The account holder has no usable date of birth, so their age cannot be evaluated.
+        - 3 (`BUSINESS_NOT_PROVIDED`): An in-app request named no business the client is currently viewing.
+        - 4 (`BUSINESS_TOO_NEW`): The viewed business has not been a paying customer long enough for the offer policy.
+        - 5 (`CATEGORY_UNCLASSIFIED`): The viewed business has no classified category, so it cannot be on the allowlist.
+        - 6 (`CLIENT_NOT_FOUND`): No client record could be found for the request.
+        - 7 (`CONVERTED`): The client has already converted on the offer and is in the program.
+        - 8 (`DEPENDENCY_UNAVAILABLE`): A dependency the check needs was unavailable, so the answer is fail-closed.
+        - 9 (`ENTERPRISE_BUSINESS`): The offer policy excludes enterprise businesses and the viewed business is one.
+        - 10 (`EXPOSURE_LIMIT`): The client has been shown the offer as many times as the offer policy allows.
+        - 11 (`LINKED_PROFILE`): The request acts on behalf of a profile linked beneath the account holder, never eligible.
+        - 12 (`NOT_IN_NAMED_SCOPE`): The offer policy requires named-business scope and the viewed business is not in scope.
+        - 13 (`NOT_ON_ALLOWLIST`): The offer policy has a category allowlist and the viewed business is not on it.
+        - 14 (`NO_CONSENT`): A promotional send requires promotional-push consent and the client has not given it.
+        - 15 (`NO_MEMBERSHIP`): The client is a member of no business.
+        - 16 (`NO_TERMS`): The account holder has not accepted the current Achieve terms of use.
+        - 22 (`OFFER_DISABLED`): The offer is switched off: its policy's kill switch is off, so no client is eligible (AH-9). Its value is 22,
+          the next free number, and stays, because the identifier is recorded and returned; only its name sorts it here.
+        - 17 (`OUTSIDE_US`): The client's state is recorded but is outside the United States.
+        - 18 (`SLIDEOUT_CLOSED`): The client closed the slide-out for this offer within the offer policy's hidden period.
+        - 19 (`STATE_NOT_OPERATING`): The client's state is not on the offer policy's list of operating states.
+        - 20 (`STATE_UNKNOWN`): The client's state could not be determined from their record.
+        - 21 (`TYPE_EXCLUDED`): The viewed business is of a type on the offer policy's exclusion list.
+      enum:
+        - 1
+        - 2
+        - 3
+        - 4
+        - 5
+        - 6
+        - 7
+        - 8
+        - 9
+        - 10
+        - 11
+        - 12
+        - 13
+        - 14
+        - 15
+        - 16
+        - 22
+        - 17
+        - 18
+        - 19
+        - 20
+        - 21
+      x-enum-varnames:
+        - AGE_UNDER
+        - AGE_UNKNOWN
+        - BUSINESS_NOT_PROVIDED
+        - BUSINESS_TOO_NEW
+        - CATEGORY_UNCLASSIFIED
+        - CLIENT_NOT_FOUND
+        - CONVERTED
+        - DEPENDENCY_UNAVAILABLE
+        - ENTERPRISE_BUSINESS
+        - EXPOSURE_LIMIT
+        - LINKED_PROFILE
+        - NOT_IN_NAMED_SCOPE
+        - NOT_ON_ALLOWLIST
+        - NO_CONSENT
+        - NO_MEMBERSHIP
+        - NO_TERMS
+        - OFFER_DISABLED
+        - OUTSIDE_US
+        - SLIDEOUT_CLOSED
+        - STATE_NOT_OPERATING
+        - STATE_UNKNOWN
+        - TYPE_EXCLUDED
+      x-enum-descriptions:
+        - "The account holder is below the offer policy's minimum age for their state."
+        - 'The account holder has no usable date of birth, so their age cannot be evaluated.'
+        - 'An in-app request named no business the client is currently viewing.'
+        - 'The viewed business has not been a paying customer long enough for the offer policy.'
+        - 'The viewed business has no classified category, so it cannot be on the allowlist.'
+        - 'No client record could be found for the request.'
+        - 'The client has already converted on the offer and is in the program.'
+        - 'A dependency the check needs was unavailable, so the answer is fail-closed.'
+        - 'The offer policy excludes enterprise businesses and the viewed business is one.'
+        - 'The client has been shown the offer as many times as the offer policy allows.'
+        - 'The request acts on behalf of a profile linked beneath the account holder, never eligible.'
+        - 'The offer policy requires named-business scope and the viewed business is not in scope.'
+        - 'The offer policy has a category allowlist and the viewed business is not on it.'
+        - 'A promotional send requires promotional-push consent and the client has not given it.'
+        - 'The client is a member of no business.'
+        - 'The account holder has not accepted the current Achieve terms of use.'
+        - |-
+          The offer is switched off: its policy's kill switch is off, so no client is eligible (AH-9). Its value is 22,
+          the next free number, and stays, because the identifier is recorded and returned; only its name sorts it here.
+        - "The client's state is recorded but is outside the United States."
+        - "The client closed the slide-out for this offer within the offer policy's hidden period."
+        - "The client's state is not on the offer policy's list of operating states."
+        - "The client's state could not be determined from their record."
+        - "The viewed business is of a type on the offer policy's exclusion list."
+    Wl.Achieve.Eligibility.EligibilityPlacementEnum:
+      type: integer
+      format: int32
+      description: |-
+        Where a health-offer eligibility answer will be used (WL-95593).
+
+        The placement changes which suppression rules apply: the slide-out-closed period applies to the slide-out only
+        (Part E, requirement 1), promotional-push consent applies to a promotional send only (Part E, requirement 2), and
+        the home-page card is persistent with no exposure limit.
+
+        Values:
+        - 1 (`HOME_CARD`): The persistent card under the client's bookings on the Achieve home page.
+        - 2 (`PROMOTIONAL_SEND`): A promotional send (a push notification), with no business the client is currently viewing.
+        - 3 (`SLIDE_OUT`): The slide-out shown over the booking confirmation after a booking.
+      enum:
+        - 1
+        - 2
+        - 3
+      x-enum-varnames:
+        - HOME_CARD
+        - PROMOTIONAL_SEND
+        - SLIDE_OUT
+      x-enum-descriptions:
+        - "The persistent card under the client's bookings on the Achieve home page."
+        - 'A promotional send (a push notification), with no business the client is currently viewing.'
+        - 'The slide-out shown over the booking confirmation after a booking.'
+    Wl.Achieve.Eligibility.Exposure.ExposureActionEnum:
+      type: integer
+      format: int32
+      description: |-
+        What the Achieve widget reports about a health offer, for the exposure-recording API (WL-95593, D9).
+
+        The identifier (a number), not the case name, crosses the API border ([ExposureApi](/Wl/Achieve/Eligibility/Api/Exposure.json)): the widget sends
+        `id_action`.
+
+        Values:
+        - 1 (`SHOWN`): The offer was shown to the client. Raises the exposure count.
+        - 2 (`SLIDEOUT_CLOSE`): The client closed the slide-out. Starts the slide-out hide window.
+      enum:
+        - 1
+        - 2
+      x-enum-varnames:
+        - SHOWN
+        - SLIDEOUT_CLOSE
+      x-enum-descriptions:
+        - 'The offer was shown to the client. Raises the exposure count.'
+        - 'The client closed the slide-out. Starts the slide-out hide window.'
     Wl.Card.CardSystemSid:
       type: integer
       format: int32
