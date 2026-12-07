@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261207132913
+  version: 1.1.20261207151242
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -30595,6 +30595,15 @@ paths:
             schema:
               type: object
               properties:
+                a_uid_staff:
+                  type: array
+                  description: |-
+                    The staff members of the visit whom the review is about, as the client picked them.
+
+                    Empty if the client picked nobody: then the review is about every staff member of the visit. Each picked staff
+                    member must be a staff member of the visit. Ignored without `k_visit`, where only an empty list is accepted.
+                  items:
+                    type: string
                 i_rate:
                   type:
                     - integer
@@ -30627,6 +30636,8 @@ paths:
                     The text of the review.
 
                     This will be `null` if not set yet.
+              required:
+                - a_uid_staff
       x-rate-limit:
         -
           limit: 200000
@@ -99966,6 +99977,22 @@ paths:
                     items:
                       type: object
                       properties:
+                        a_review_staff:
+                          type: object
+                          description: |-
+                            The staff members of the visit whom the review is about, sorted by name. Empty for a review of a location.
+                            A staff member of the business or an administrator gets the full names, anybody else the names as the
+                            business shows the staff members to the clients. Each element:
+                          properties:
+                            text_staff:
+                              type: string
+                              description: 'The name of the staff member. Empty if the staff member no longer exists.'
+                            uid_staff:
+                              type: string
+                              description: 'Key of the user of the staff member.'
+                          required:
+                            - text_staff
+                            - uid_staff
                         can_reply:
                           type: boolean
                           description: '`true` if can reply to review, `false` otherwise.'
@@ -99985,12 +100012,26 @@ paths:
                         is_verify:
                           type: boolean
                           description: '`true` if review is verify, `false` otherwise.'
+                        k_class:
+                          type:
+                            - string
+                            - 'null'
+                          description: |-
+                            The class or the event of the visit of the review.  `null` if
+                            the review is not of a class or an event.
                         k_location:
                           type: string
                           description: 'The location key for where the review was left/assigned.'
                         k_review:
                           type: string
                           description: 'Review key.'
+                        k_service:
+                          type:
+                            - string
+                            - 'null'
+                          description: |-
+                            The appointment service of the visit of the review.  `null`
+                            if the review is not of an appointment service.
                         s_firstname:
                           type: string
                           description: 'First name of user who wrote review.'
@@ -100015,6 +100056,9 @@ paths:
                         text_role:
                           type: string
                           description: 'Staff role who replied of review. Can be empty string if no one replied.'
+                        text_service:
+                          type: string
+                          description: 'The title of the class, the event or the appointment service of the review. Empty if the review has none.'
                         uid:
                           type: string
                           description: 'User key who wrote review.'
@@ -100025,14 +100069,17 @@ paths:
                           type: string
                           description: 'Link to the image of the user who replied of review. Can be empty string if no one replied.'
                       required:
+                        - a_review_staff
                         - can_reply
                         - dl_reply
                         - dt_add
                         - f_rate
                         - is_featured
                         - is_verify
+                        - k_class
                         - k_location
                         - k_review
+                        - k_service
                         - s_firstname
                         - s_lastname
                         - s_reply
@@ -100041,6 +100088,7 @@ paths:
                         - text_reply_first
                         - text_reply_last
                         - text_role
+                        - text_service
                         - uid
                         - url_image
                         - url_reply_image
@@ -100172,6 +100220,22 @@ paths:
                     type: object
                     description: 'Review data:'
                     properties:
+                      a_review_staff:
+                        type: object
+                        description: |-
+                          The staff members of the visit whom the review is about, sorted by name. Empty for a review of a location.
+                          A staff member of the business or an administrator gets the full names, anybody else the names as the
+                          business shows the staff members to the clients. Each element:
+                        properties:
+                          text_staff:
+                            type: string
+                            description: 'The name of the staff member. Empty if the staff member no longer exists.'
+                          uid_staff:
+                            type: string
+                            description: 'Key of the user of the staff member.'
+                        required:
+                          - text_staff
+                          - uid_staff
                       dt_add:
                         type: string
                         description: 'Date when review was added by user.'
@@ -100188,6 +100252,20 @@ paths:
                       is_verify:
                         type: boolean
                         description: '`true` if review is verified, `false` otherwise.'
+                      k_class:
+                        type:
+                          - string
+                          - 'null'
+                        description: |-
+                          The class or the event of the visit of the review.  `null` if
+                          the review is not of a class or an event.
+                      k_service:
+                        type:
+                          - string
+                          - 'null'
+                        description: |-
+                          The appointment service of the visit of the review.  `null`
+                          if the review is not of an appointment service.
                       text_firstname:
                         type: string
                         description: "Client's first name who added review."
@@ -100206,6 +100284,9 @@ paths:
                       text_response:
                         type: string
                         description: 'Word "response".'
+                      text_service:
+                        type: string
+                        description: 'The title of the class, the event or the appointment service of the review. Empty if the review has none.'
                       uid:
                         type: string
                         description: 'User key.'
@@ -100213,17 +100294,21 @@ paths:
                         type: string
                         description: 'User logo.'
                     required:
+                      - a_review_staff
                       - dt_add
                       - f_rate
                       - id_review_status
                       - is_featured
                       - is_verify
+                      - k_class
+                      - k_service
                       - text_firstname
                       - text_lastname
                       - text_reply
                       - text_review
                       - text_business_name
                       - text_response
+                      - text_service
                       - uid
                       - url_logo
                 required:
