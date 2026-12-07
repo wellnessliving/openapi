@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261206075837
+  version: 1.1.20261207035339
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -42135,6 +42135,17 @@ paths:
                       Virtual provider ID.
 
                       `null` for non-virtual services.
+                  is_cancel_staff:
+                    type: boolean
+                    description: |-
+                      Whether a user marked the appointment as cancelled or as a no-show.
+
+                      `true` if a user marked it: a staff member, or a user who is not an active staff member of the business (then
+                      `text_cancel_name` is `Admin`). `false` if no user marked it, and the automatic attendance tracking did. The
+                      schedule shows the first case as "Marked as ... by ..." and the second one as "Marked as ... via ...".
+
+                      Also `false` if the appointment is not marked as cancelled (early or late) or as a no-show, and if the current
+                      user has no staff access to the appointment (a client who reads their own appointment).
                   is_phone_call:
                     type: boolean
                     description: |-
@@ -42190,6 +42201,24 @@ paths:
 
                       Deprecated: returned only for a limited list of third-party apps to keep backward compatibility.
                       Use `uid_staff` instead.
+                  text_cancel_name:
+                    type: string
+                    description: |-
+                      Who marked the appointment as cancelled or as a no-show, translated to the language of the current user.
+
+                      The full name of the staff member who marked it. `Admin` if the user who marked it is not an active staff member
+                      of the business. `automatic attendance tracking` if no user marked it (see `is_cancel_staff`).
+
+                      An empty string if the appointment is not marked as cancelled (early or late) or as a no-show, and if the
+                      current user has no staff access to the appointment (a client who reads their own appointment).
+                  text_cancel_reason:
+                    type: string
+                    description: |-
+                      The reason of the cancel, as it was entered when the appointment was cancelled.
+
+                      An empty string if no reason was given, if the appointment is not marked as cancelled (early or late) or as a
+                      no-show, and if the current user has no staff access to the appointment (a client who reads their
+                      own appointment).
                   text_phone:
                     type:
                       - string
@@ -42211,6 +42240,15 @@ paths:
                       - string
                       - 'null'
                     description: 'Staff member who conducts this appointment.'
+                  url_cancel_staff:
+                    type: string
+                    description: |-
+                      The absolute URL of the profile of the staff member named in `text_cancel_name`, for example
+                      `https://example.com/rs/staff-edit.html?k_staff=12345`.
+
+                      An empty string if `text_cancel_name` is not the name of an active staff member of the business, if the
+                      appointment is not marked as cancelled (early or late) or as a no-show, and if the current user has no staff
+                      access to the appointment (a client who reads their own appointment).
                 required:
                   - a_next
                   - a_previous
@@ -42222,11 +42260,15 @@ paths:
                   - i_color_background
                   - i_color_border
                   - id_appointment_pay
+                  - is_cancel_staff
                   - is_phone_call
                   - is_virtual
                   - k_location
+                  - text_cancel_name
+                  - text_cancel_reason
                   - text_title
                   - uid_appointment
+                  - url_cancel_staff
         '400':
           $ref: '#/components/responses/400'
         '401':
