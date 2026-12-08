@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261208092450
+  version: 1.1.20261208100951
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -30778,6 +30778,19 @@ paths:
       responses:
         '200':
           description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  k_review_replace:
+                    type: string
+                    description: |-
+                      Key of the review that was featured before this call and is not featured now.
+
+                      Empty string if no review of the business was featured before, or if it is the review of this call.
+                required:
+                  - k_review_replace
         '400':
           $ref: '#/components/responses/400'
         '401':
@@ -30792,8 +30805,10 @@ paths:
           $ref: '#/components/responses/500'
       summary: 'Updates the featured status of the given review for the business.'
       description: |-
-        If featuring the review, unfeatures the currently featured review for the business location and marks the
-        specified review as featured; if unfeaturing, clears the featured flag on the given review.
+        If featuring the review, unfeatures the currently featured review of the business and marks the specified
+        review as featured; if unfeaturing, clears the featured flag of the business. Only a published review can be
+        featured. The current user must have the privilege to manage client reviews and access to the location of the
+        review.
       tags:
         - Reviews
       parameters:
@@ -30883,6 +30898,59 @@ paths:
                 - k_business
                 - k_review
                 - text_reply
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Review/ReviewFlag.json:
+    post:
+      operationId: Wl.Review.ReviewFlag.post
+      responses:
+        '200':
+          description: 'Successful response.'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Flags the review or removes its flag.'
+      description: 'The current user must have the privilege to flag reviews and access to the location of the review.'
+      tags:
+        - Reviews
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                is_flag:
+                  type: boolean
+                  description: |-
+                    Whether the review is flagged.
+
+                    `true` to flag the review, `false` to remove the flag.
+                  default: true
+                k_business:
+                  type: string
+                  description: 'Key of the business to which the review belongs.'
+                k_review:
+                  type: string
+                  description: 'Key of the review.'
+              required:
+                - is_flag
+                - k_business
+                - k_review
       x-rate-limit:
         -
           limit: 200000
