@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261208060331
+  version: 1.1.20261208074939
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -43428,6 +43428,152 @@ paths:
         -
           limit: 200000
           period: 3600
+  /Wl/Visit/Receipt/ReceiptMail.json:
+    post:
+      operationId: Wl.Visit.Receipt.ReceiptMail.post
+      responses:
+        '200':
+          description: 'Successful response.'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Sends the Visit Receipt email of a visit to its client.'
+      description: |-
+        The caller must be signed in as a staff member who has access to the business and may see the profile of the
+        client of the visit. The email can be sent only when the business has the Visit Receipt email turned on, and only
+        for a visit of an appointment that has a client: any other visit gets an error. The email goes to the client of
+        the visit.
+
+        Errors, by their codes:
+        <ul>
+          <li>`access-uid`: nobody is signed in.</li>
+          <li>`id-empty`, `id-invalid`, `id-nx`: the key of the business or of the visit is empty, has a wrong form or
+            does not exist; the field of the error names the key.</li>
+          <li>`access-business`: the caller has no access to the business.</li>
+          <li>`mail-disable`: the business has the Visit Receipt email turned off.</li>
+          <li>`visit-guest`: the visit is of a walk-in client, who has no email.</li>
+          <li>`visit-data`: the visit is not a visit of an appointment.</li>
+          <li>`access-profile`: the caller may not see the profile of the client of the visit.</li>
+          <li>`mail-error`: the email could not be sent.</li>
+        </ul>
+        Another error of the sending of the email is returned with its own code.
+      tags:
+        - Visits
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business in which the visit is located.'
+        -
+          name: k_visit
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the visit whose receipt is sent.'
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Visit/Receipt/ReceiptUrl.json:
+    get:
+      operationId: Wl.Visit.Receipt.ReceiptUrl.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url_pdf:
+                    type: string
+                    description: |-
+                      Link that opens the receipt of the visit as a PDF file, without a login.
+
+                      Example of the end of the link:
+                      `.../Wl/Visit/Receipt/Receipt.html?is_pdf=1&k_business=7&k_visit=11&s_secret=1767225600-0f3a...&uid_secret=13`.
+                  url_print:
+                    type: string
+                    description: |-
+                      Link that opens the receipt of the visit as a page to print, without a login.
+
+                      Example of the end of the link:
+                      `.../Wl/Visit/Receipt/Receipt.html?k_business=7&k_visit=11&s_secret=1767225600-0f3a...&uid_secret=13`.
+                required:
+                  - url_pdf
+                  - url_print
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Gives the links to the receipt of a visit.'
+      description: |-
+        The caller must be signed in as a staff member who has access to the business and may see the profile of the
+        client of the visit. A visit of a walk-in client gets the links too.
+
+        The links open the receipt without a login for one hour
+        . The receipt shows what
+        the caller may see: the diagnostic billing codes are shown only to a staff member who may assign billing codes.
+        Each opening of a link is saved as a view of the receipt by the caller. When a link is opened, the access of the
+        caller is checked again, so a link given to a staff member who has lost the access since does not open the
+        receipt.
+        Whoever has a link opens the receipt until the link expires, so a link is given only to the person who asked for
+        it.
+
+        Errors, by their codes:
+        <ul>
+          <li>`access-uid`: nobody is signed in.</li>
+          <li>`id-empty`, `id-invalid`, `id-nx`: the key of the business or of the visit is empty, has a wrong form or
+            does not exist; the field of the error names the key.</li>
+          <li>`access-business`: the caller has no access to the business.</li>
+          <li>`access-profile`: the caller may not see the profile of the client of the visit.</li>
+        </ul>
+      tags:
+        - Visits
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business in which the visit is located.'
+        -
+          name: k_visit
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the visit whose receipt the links open.'
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
   /Wl/Visit/Blame/Check.json:
     get:
       operationId: Wl.Visit.Blame.Check.get
@@ -47667,6 +47813,8 @@ paths:
         promotions, products, events, and coupons - merged across the business's categories. The separate
         de-duplicated list and category list support both the flat and category-tabbed views.
 
+        With `is_visitor` and without `uid`, the events are the ones a visitor who is not signed in gets.
+
         In the paged mode, when `i_last` is set or `a_item` is not empty, the items are read from a list cached for
         10 minutes, filtered and sorted by `a_filter`, and one page of them is returned with the categories of the
         sidebar; or the items of `a_item` are looked up.
@@ -47871,6 +48019,20 @@ paths:
             `true` to consider the requirement to have a credit card for booking
             (this requirement can be set in business settings)
             `false` to ignore it.
+        -
+          name: is_visitor
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            Whether to return the events as the store shows them to a visitor who is not signed in.
+
+            `true` to not check the events against the signed-in user: the card on file, the booking rules, the flag of
+              the location and the restrictions are checked as for a visitor. Used only when [ListApi::$uid](/Wl/Catalog/CatalogList/List.json) is
+              empty; a given [ListApi::$uid](/Wl/Catalog/CatalogList/List.json) is still used.
+            `false` to check the events against [ListApi::$uid](/Wl/Catalog/CatalogList/List.json), or against the signed-in user when
+              [ListApi::$uid](/Wl/Catalog/CatalogList/List.json) is empty.
         -
           name: k_business
           in: query
