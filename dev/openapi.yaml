@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261208110354
+  version: 1.1.20261208114215
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -4568,6 +4568,11 @@ paths:
                       type: object
                       title: 'appointment-request-user (id_mail 90)'
                       properties:
+                        is_line_repeat:
+                          type: boolean
+                          description: |-
+                            `true` when the data of one appointment of a bundle is built for the repeated line of another mail, so no
+                            line of its own is repeated. An internal key, never taken from a request.
                         k_visit:
                           type: string
                           description: 'Book ID.'
@@ -87503,6 +87508,64 @@ paths:
           limit: 200000
           period: 3600
   /Wl/Resource/Layout/Layout.json:
+    delete:
+      operationId: Wl.Resource.Layout.Layout.delete
+      responses:
+        '200':
+          description: 'Successful response.'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Deletes an asset layout.'
+      description: |-
+        Deletes the layout [LayoutApi::$k_resource_layout](/Wl/Resource/Layout/Layout.json) of the business [LayoutApi::$k_business](/Wl/Resource/Layout/Layout.json). The
+        assets and the custom shapes of the layout stay.
+      tags:
+        - Resource
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+          description: |-
+            The key of the business.
+
+
+            For GET, the business to which the location of the layout must belong: a layout of another business is
+            refused. `null` not to check it.
+            For POST and DELETE, the business whose layout is written; required. The current user must have the access to
+            edit the assets of this business.
+        -
+          name: k_resource_layout
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            The key of the layout.
+
+            For GET and DELETE, the layout to show or to delete.
+            For POST, the result: the layout that was created or changed.
+      x-instance-get-key: k_resource_layout
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
     get:
       operationId: Wl.Resource.Layout.Layout.get
       responses:
@@ -87515,7 +87578,19 @@ paths:
                 properties:
                   a_resource:
                     type: array
-                    description: 'The list of assets. Every element contains the following keys:'
+                    description: |-
+                      The list of assets.
+
+                      For POST, the assets to place on the layout, replacing the stored list; `null` to keep the stored list. The keys
+                      `a_image` and `s_title` are ignored. Every asset must be of the asset category and at the location of the
+                      layout. Its position is `i_cell_x` and `i_cell_y` if the layout is snapped to the grid, `i_left` and `i_top`
+                      otherwise. The stored assets that GET does not return, because the asset is inactive or its number is above
+                      its quantity, are kept where their position fits the grid mode of the layout, unless the list holds the same
+                      asset with the same number. A stored asset that does not exist any more, or is now of another category or at
+                      another location, is dropped. The list may not be empty. `s_name` is a text of at most 65535 bytes, and may be
+                      absent.
+
+                      Every element contains the following keys:
                     items:
                       type: object
                       properties:
@@ -87655,7 +87730,14 @@ paths:
                         - s_title
                   a_shape_custom:
                     type: array
-                    description: 'A list of custom shapes. Every element is an array with the following keys:'
+                    description: |-
+                      A list of custom shapes.
+
+                      For POST, the custom shapes to place on the layout, replacing the stored list; `null` to keep the stored list,
+                      without the shapes that were deleted since. Every shape must be of the business [LayoutApi::$k_business](/Wl/Resource/Layout/Layout.json),
+                      and `f_height`, `f_width`, `i_left`, `i_radius` and `i_top` must be numbers. The other keys are ignored.
+
+                      Every element is an array with the following keys:
                     items:
                       type: object
                       properties:
@@ -87719,7 +87801,14 @@ paths:
                         - s_text
                   a_shape_icon:
                     type: array
-                    description: 'A list of shapes and icons. Every element is an array with the following keys:'
+                    description: |-
+                      A list of shapes and icons.
+
+                      For POST, the shapes and icons to place on the layout, replacing the stored list; `null` to keep the stored
+                      list. Their position is `i_cell_x` and `i_cell_y` if the layout is snapped to the grid, `i_left` and `i_top`
+                      otherwise. Other keys are ignored.
+
+                      Every element is an array with the following keys:
                     items:
                       type: object
                       properties:
@@ -87748,25 +87837,70 @@ paths:
                         - i_left
                         - i_top
                         - id_shape_icon
+                  f_resolution:
+                    type:
+                      - number
+                      - 'null'
+                    format: float
+                    description: |-
+                      The ratio of the width of the layout to its height.
+
+                      For GET, `null` if the layout has no ratio stored.
+                      For POST, `null` to keep the stored ratio, or `1` for a new layout.
                   i_grid:
                     type: integer
                     format: int32
-                    description: 'The grid size.'
+                    description: |-
+                      The grid size.
+
+                      For POST, from 1 to 100; is used if snap to grid is enabled. `null` to keep the stored size.
+                  id_resource_layout_item_size:
+                    $ref: '#/components/schemas/Wl.Resource.Layout.LayoutItemSizeSid'
+                    description: |-
+                      The size of the elements of the layout.
+
+                      For POST, `null` to keep the stored size, or [LayoutItemSizeSid::MEDIUM](#/components/schemas/Wl.Resource.Layout.LayoutItemSizeSid) for a new layout.
                   is_grid:
                     type: boolean
-                    description: 'This will be `true` if snap to grid is enabled. Otherwise, this will be `false`.'
+                    description: |-
+                      This will be `true` if snap to grid is enabled. Otherwise, this will be `false`.
+
+                      For POST, `null` to keep the stored value, or `false` for a new layout.
+                  k_location:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      The key of the location of the layout.
+
+
+                      For POST, required: the location of the business [LayoutApi::$k_business](/Wl/Resource/Layout/Layout.json). A category has one layout at
+                      a location, so POST changes the layout of the category and the location if there is one, and creates it
+                      otherwise.
                   k_resource_type:
                     type: string
-                    description: 'The key of the asset category.'
+                    description: |-
+                      The key of the asset category.
+
+                      For POST, required: the asset category of the business [LayoutApi::$k_business](/Wl/Resource/Layout/Layout.json).
                   s_color_active:
                     type: string
-                    description: 'The color for active assets. Hex encoding with prefix `#`.'
+                    description: |-
+                      The color for active assets. Hex encoding with prefix `#`.
+
+                      For POST, `null` to keep the stored color, or `#1763B2` for a new layout.
                   show_name:
                     type: boolean
-                    description: 'This will be `true` if asset names are displayed. Otherwise, this will be `false`.'
+                    description: |-
+                      This will be `true` if asset names are displayed. Otherwise, this will be `false`.
+
+                      For POST, `null` to keep the stored value, or `true` for a new layout.
                   show_number:
                     type: boolean
-                    description: 'This will be `true` if asset numbers are displayed. Otherwise, this will be `false`.'
+                    description: |-
+                      This will be `true` if asset numbers are displayed. Otherwise, this will be `false`.
+
+                      For POST, `null` to keep the stored value, or `true` for a new layout.
                 required:
                   - a_resource
                   - a_shape_custom
@@ -87793,18 +87927,448 @@ paths:
       description: |-
         Returns the full layout configuration including the asset list with positions and images, custom shapes with
         coordinates and colors, and display settings such as grid dimensions and number visibility.
+        Only the assets of the asset category and of the location of the layout are returned, and only the custom shapes
+        of the business of the location. If [LayoutApi::$k_business](/Wl/Resource/Layout/Layout.json) is sent, a layout of another business is
+        refused. The result has every field that POST takes, under the same names.
       tags:
         - Resource
       parameters:
         -
           $ref: '#/components/parameters/X-Error-Rules'
         -
+          name: k_business
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+          description: |-
+            The key of the business.
+
+
+            For GET, the business to which the location of the layout must belong: a layout of another business is
+            refused. `null` not to check it.
+            For POST and DELETE, the business whose layout is written; required. The current user must have the access to
+            edit the assets of this business.
+        -
           name: k_resource_layout
           in: query
           required: true
           schema:
             type: string
-          description: 'The key of the layout.'
+          description: |-
+            The key of the layout.
+
+            For GET and DELETE, the layout to show or to delete.
+            For POST, the result: the layout that was created or changed.
+      x-instance-get-key: k_resource_layout
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+    post:
+      operationId: Wl.Resource.Layout.Layout.post
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  k_resource_layout:
+                    type: string
+                    description: |-
+                      The key of the layout.
+
+                      For GET and DELETE, the layout to show or to delete.
+                      For POST, the result: the layout that was created or changed.
+                required:
+                  - k_resource_layout
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Creates or changes an asset layout.'
+      description: |-
+        Saves the layout of the asset category [LayoutApi::$k_resource_type](/Wl/Resource/Layout/Layout.json) at the location
+        [LayoutApi::$k_location](/Wl/Resource/Layout/Layout.json) of the business [LayoutApi::$k_business](/Wl/Resource/Layout/Layout.json): creates it if the category has no
+        layout at the location yet, and changes it otherwise. A field that is not sent keeps its stored value, or takes
+        its default for a new layout. The result of GET may be sent back as it is: it changes nothing. A layout is never
+        deleted by POST: a layout without assets is refused. The key of the saved layout is returned in
+        [LayoutApi::$k_resource_layout](/Wl/Resource/Layout/Layout.json).
+      tags:
+        - Resource
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+          description: |-
+            The key of the business.
+
+
+            For GET, the business to which the location of the layout must belong: a layout of another business is
+            refused. `null` not to check it.
+            For POST and DELETE, the business whose layout is written; required. The current user must have the access to
+            edit the assets of this business.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                a_resource:
+                  type: array
+                  description: |-
+                    The list of assets.
+
+                    For POST, the assets to place on the layout, replacing the stored list; `null` to keep the stored list. The keys
+                    `a_image` and `s_title` are ignored. Every asset must be of the asset category and at the location of the
+                    layout. Its position is `i_cell_x` and `i_cell_y` if the layout is snapped to the grid, `i_left` and `i_top`
+                    otherwise. The stored assets that GET does not return, because the asset is inactive or its number is above
+                    its quantity, are kept where their position fits the grid mode of the layout, unless the list holds the same
+                    asset with the same number. A stored asset that does not exist any more, or is now of another category or at
+                    another location, is dropped. The list may not be empty. `s_name` is a text of at most 65535 bytes, and may be
+                    absent.
+
+                    Every element contains the following keys:
+                  items:
+                    type: object
+                    properties:
+                      a_image:
+                        type: object
+                        description: "The asset's appearance information."
+                        properties:
+                          a_image:
+                            type: object
+                            description: 'Image data.'
+                            properties:
+                              i_height:
+                                type: integer
+                                format: int32
+                                description: 'Actual height of thumbnail image.'
+                              i_height_src:
+                                type: integer
+                                format: int32
+                                description: 'Height of original image.'
+                              i_rotate:
+                                type: integer
+                                format: int32
+                                description: 'Angle on which image was rotated compared to the original.'
+                              i_width:
+                                type: integer
+                                format: int32
+                                description: 'Actual width of thumbnail image.'
+                              i_width_src:
+                                type: integer
+                                format: int32
+                                description: 'Width of original image.'
+                              is-resize:
+                                type: boolean
+                                description: |-
+                                  Whether thumbnail is a resized variant of original image. If `false`, `url-thumbnail`
+                                  equals `url-view`.
+                              url-view:
+                                type: string
+                                description: 'URL to original image in file storage.'
+                              url-thumbnail:
+                                type: string
+                                description: |-
+                                  URL to resized and rotated image in file storage. If the original is larger than
+                                  the specified dimensions, a thumbnail is created and its link is returned. Otherwise,
+                                  the link to the original image is returned here.
+                            required:
+                              - i_height
+                              - i_height_src
+                              - i_rotate
+                              - i_width
+                              - i_width_src
+                              - is-resize
+                              - url-view
+                              - url-thumbnail
+                          i_angle:
+                            type: integer
+                            format: int32
+                            description: 'Angle of shape rotation. Is set only if `sid_image` equals to `shape`.'
+                          i_height:
+                            type: integer
+                            format: int32
+                            description: 'Height of image.'
+                          i_width:
+                            type: integer
+                            format: int32
+                            description: 'Width of image.'
+                          is_empty:
+                            type: boolean
+                            description: 'Whether is empty.'
+                          k_resource:
+                            type: string
+                            description: 'Resource key.'
+                          sid_image:
+                            type: string
+                            description: 'Image kind. String representation of one of [ImageSid](#/components/schemas/Wl.Resource.Image.ImageSid) constants.'
+                          sid_image_icon:
+                            type: string
+                            description: |-
+                              Icon name. String representation of one of [ImageIconSid](#/components/schemas/Wl.Resource.Image.ImageIconSid) constants.
+                              Is set only if `sid_image` equals to `image`.
+                          sid_image_shape:
+                            type: string
+                            description: |-
+                              Shape name. String representation of one of [ImageShapeSid](#/components/schemas/Wl.Resource.Image.ImageShapeSid) constants.
+                              Is set only if `sid_image` equals to `shape`.
+                          url:
+                            type: string
+                            description: 'Path to image.'
+                        required:
+                          - a_image
+                          - i_height
+                          - i_width
+                          - is_empty
+                          - k_resource
+                          - sid_image
+                          - sid_image_icon
+                          - sid_image_shape
+                          - url
+                      i_cell_x:
+                        type: integer
+                        format: int32
+                        description: 'The vertical cell number. Not empty if assets are snapped to grid.'
+                      i_cell_y:
+                        type: integer
+                        format: int32
+                        description: 'The horizontal cell number. Not empty if assets are snapped to grid.'
+                      i_left:
+                        type: integer
+                        format: int32
+                        description: "The horizontal offset in pixels. Not empty if assets aren't snapped to grid."
+                      i_top:
+                        type: integer
+                        format: int32
+                        description: "The vertical offset in pixels. Not empty if assets aren't snapped to grid."
+                      i_index:
+                        type: integer
+                        format: int32
+                        description: 'Asset number.'
+                      k_resource:
+                        type: string
+                        description: 'The asset key.'
+                      s_name:
+                        type: string
+                        description: 'Asset name.'
+                      s_title:
+                        type: string
+                        description: 'The asset title.'
+                    required:
+                      - a_image
+                      - i_cell_x
+                      - i_cell_y
+                      - i_left
+                      - i_top
+                      - i_index
+                      - k_resource
+                      - s_name
+                      - s_title
+                a_shape_custom:
+                  type: array
+                  description: |-
+                    A list of custom shapes.
+
+                    For POST, the custom shapes to place on the layout, replacing the stored list; `null` to keep the stored list,
+                    without the shapes that were deleted since. Every shape must be of the business [LayoutApi::$k_business](/Wl/Resource/Layout/Layout.json),
+                    and `f_height`, `f_width`, `i_left`, `i_radius` and `i_top` must be numbers. The other keys are ignored.
+
+                    Every element is an array with the following keys:
+                  items:
+                    type: object
+                    properties:
+                      f_height:
+                        type: number
+                        format: float
+                        description: 'The height for the shape [LayoutShapeSid::RECTANGLE](#/components/schemas/Wl.Resource.Layout.Shape.LayoutShapeSid). Empty for other shapes.'
+                      f_width:
+                        type: number
+                        format: float
+                        description: 'The width for the shape [LayoutShapeSid::RECTANGLE](#/components/schemas/Wl.Resource.Layout.Shape.LayoutShapeSid). Empty for other shapes.'
+                      i_degree_from:
+                        type: integer
+                        format: int32
+                        description: 'The start angle for the shape [LayoutShapeSid::PIE](#/components/schemas/Wl.Resource.Layout.Shape.LayoutShapeSid). Empty for other shapes.'
+                      i_degree_to:
+                        type: integer
+                        format: int32
+                        description: 'The start angle for shape [LayoutShapeSid::PIE](#/components/schemas/Wl.Resource.Layout.Shape.LayoutShapeSid). Empty for other shapes.'
+                      i_left:
+                        type: integer
+                        format: int32
+                        description: 'The position of the shape by horizontal axis.'
+                      i_radius:
+                        type: integer
+                        format: int32
+                        description: |-
+                          The radius for shapes [LayoutShapeSid::PIE](#/components/schemas/Wl.Resource.Layout.Shape.LayoutShapeSid) and
+                          [LayoutShapeSid::CIRCLE](#/components/schemas/Wl.Resource.Layout.Shape.LayoutShapeSid). Empty for other shapes.
+                      i_top:
+                        type: integer
+                        format: int32
+                        description: 'The position of the shape by vertical axis.'
+                      id_resource_layout_shape:
+                        $ref: '#/components/schemas/Wl.Resource.Layout.Shape.LayoutShapeSid'
+                        description: 'The shape type ID. One of the [LayoutShapeSid](#/components/schemas/Wl.Resource.Layout.Shape.LayoutShapeSid) constants.'
+                      k_resource_layout_shape:
+                        type: string
+                        description: 'The shape key.'
+                      s_color_background:
+                        type: string
+                        description: "The shape's background color."
+                      s_color_foreground:
+                        type: string
+                        description: "The shape's foreground color."
+                      s_text:
+                        type: string
+                        description: "The shape's title."
+                    required:
+                      - f_height
+                      - f_width
+                      - i_degree_from
+                      - i_degree_to
+                      - i_left
+                      - i_radius
+                      - i_top
+                      - id_resource_layout_shape
+                      - k_resource_layout_shape
+                      - s_color_background
+                      - s_color_foreground
+                      - s_text
+                a_shape_icon:
+                  type: array
+                  description: |-
+                    A list of shapes and icons.
+
+                    For POST, the shapes and icons to place on the layout, replacing the stored list; `null` to keep the stored
+                    list. Their position is `i_cell_x` and `i_cell_y` if the layout is snapped to the grid, `i_left` and `i_top`
+                    otherwise. Other keys are ignored.
+
+                    Every element is an array with the following keys:
+                  items:
+                    type: object
+                    properties:
+                      i_cell_x:
+                        type: integer
+                        format: int32
+                        description: 'The cell number, positioned by the horizontal axis. Empty if grid is turned off.'
+                      i_cell_y:
+                        type: integer
+                        format: int32
+                        description: 'The cell number, positioned by the vertical axis. Empty if grid is turned off.'
+                      i_left:
+                        type: integer
+                        format: int32
+                        description: 'The horizontal position in pixels. Empty if grid is turned on.'
+                      i_top:
+                        type: integer
+                        format: int32
+                        description: 'The vertical position in pixels. Empty if grid is turned on.'
+                      id_shape_icon:
+                        $ref: '#/components/schemas/Wl.Resource.Image.ImageIconSid'
+                        description: 'The icon ID. One of the [ImageIconSid](#/components/schemas/Wl.Resource.Image.ImageIconSid) constants.'
+                    required:
+                      - i_cell_x
+                      - i_cell_y
+                      - i_left
+                      - i_top
+                      - id_shape_icon
+                f_resolution:
+                  type:
+                    - number
+                    - 'null'
+                  format: float
+                  description: |-
+                    The ratio of the width of the layout to its height.
+
+                    For GET, `null` if the layout has no ratio stored.
+                    For POST, `null` to keep the stored ratio, or `1` for a new layout.
+                i_grid:
+                  type: integer
+                  format: int32
+                  description: |-
+                    The grid size.
+
+                    For POST, from 1 to 100; is used if snap to grid is enabled. `null` to keep the stored size.
+                id_resource_layout_item_size:
+                  $ref: '#/components/schemas/Wl.Resource.Layout.LayoutItemSizeSid'
+                  description: |-
+                    The size of the elements of the layout.
+
+                    For POST, `null` to keep the stored size, or [LayoutItemSizeSid::MEDIUM](#/components/schemas/Wl.Resource.Layout.LayoutItemSizeSid) for a new layout.
+                is_grid:
+                  type: boolean
+                  description: |-
+                    This will be `true` if snap to grid is enabled. Otherwise, this will be `false`.
+
+                    For POST, `null` to keep the stored value, or `false` for a new layout.
+                k_location:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    The key of the location of the layout.
+
+
+                    For POST, required: the location of the business [LayoutApi::$k_business](/Wl/Resource/Layout/Layout.json). A category has one layout at
+                    a location, so POST changes the layout of the category and the location if there is one, and creates it
+                    otherwise.
+                k_resource_type:
+                  type: string
+                  description: |-
+                    The key of the asset category.
+
+                    For POST, required: the asset category of the business [LayoutApi::$k_business](/Wl/Resource/Layout/Layout.json).
+                s_color_active:
+                  type: string
+                  description: |-
+                    The color for active assets. Hex encoding with prefix `#`.
+
+                    For POST, `null` to keep the stored color, or `#1763B2` for a new layout.
+                show_name:
+                  type: boolean
+                  description: |-
+                    This will be `true` if asset names are displayed. Otherwise, this will be `false`.
+
+                    For POST, `null` to keep the stored value, or `true` for a new layout.
+                show_number:
+                  type: boolean
+                  description: |-
+                    This will be `true` if asset numbers are displayed. Otherwise, this will be `false`.
+
+                    For POST, `null` to keep the stored value, or `true` for a new layout.
+              required:
+                - a_resource
+                - a_shape_custom
+                - a_shape_icon
+                - i_grid
+                - is_grid
+                - k_resource_type
+                - s_color_active
+                - show_name
+                - show_number
       x-instance-get-key: k_resource_layout
       x-rate-limit:
         -
@@ -108926,6 +109490,280 @@ paths:
         -
           limit: 200000
           period: 3600
+  /Wl/Mail/Pattern/Edit/MailPatternChannel.json:
+    post:
+      operationId: Wl.Mail.Pattern.Edit.MailPatternChannel.post
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  is_mail:
+                    type: boolean
+                    description: |-
+                      Whether the email channel is shown on.
+
+                      `false` also when the whole notification is off.
+                  is_off:
+                    type: boolean
+                    description: 'Whether the whole notification is off.'
+                  is_push:
+                    type: boolean
+                    description: |-
+                      Whether the push channel is shown on.
+
+                      `false` also when the whole notification is off, and when the notification type has no push channel.
+                  is_sms:
+                    type: boolean
+                    description: |-
+                      Whether the SMS channel is shown on.
+
+                      `false` also when the whole notification is off, when the notification type has no SMS channel, and for a
+                      business on trial that has not changed the notification yet.
+                  is_sms_need_attention:
+                    type: boolean
+                    description: |-
+                      Whether turning the SMS channel on needs a confirmation of the user.
+
+                      `true` when the text of the SMS is longer than one message or holds a variable, so that it may be charged as
+                      several messages, and [MailPatternChannelApi::$is_sms_confirm](/Wl/Mail/Pattern/Edit/MailPatternChannel.json) is `false`. Nothing is saved then: send
+                      the request again with [MailPatternChannelApi::$is_sms_confirm](/Wl/Mail/Pattern/Edit/MailPatternChannel.json) set to `true` after the user agrees.
+                  k_mail_pattern:
+                    type: string
+                    description: |-
+                      Key of the settings of the notification.
+
+                      On the input: key of the variant of the notification, as [MailPatternChannelListApi](/Wl/Mail/Pattern/Edit/MailPatternChannelList.json) gives it. Required
+                      for a notification type with variants and not read for other types.
+
+                      On the output: key of the settings of the notification of the business. Empty when the business has no
+                      settings of its own for the notification, because nothing was saved.
+                required:
+                  - is_mail
+                  - is_off
+                  - is_push
+                  - is_sms
+                  - is_sms_need_attention
+                  - k_mail_pattern
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Turns a default notification of a business, or one of its channels, on or off.'
+      description: |-
+        Changes one setting: the whole notification or one channel. The other channels stay as they are stored. A
+        channel changed while the whole notification is off stays shown off until the notification is turned on.
+        A request that does not change the stored setting saves nothing and returns the state.
+
+        Turning the SMS channel on may need a confirmation of the user, see `is_sms_need_attention`.
+
+        Returns the state of the notification as the list of the notifications shows it.
+      tags:
+        - Notifications
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                id_mail:
+                  $ref: '#/components/schemas/RsMailSid'
+                  description: |-
+                    The notification type.
+
+                    One of [RsMailSid](#/components/schemas/RsMailSid) constants. It must be a type of the pages of the client notifications, of the staff
+                    notifications or of the business notifications.
+                id_mail_form:
+                  $ref: '#/components/schemas/RsMailFormSid'
+                  description: |-
+                    What to turn on or off.
+
+                    `ALL` - the whole notification, `MAIL` - the email channel, `PUSH` - the push channel, `SMS` - the SMS channel.
+                    A channel that the notification type does not have is not accepted.
+                is_active:
+                  type: boolean
+                  description: '`true` to turn on, `false` to turn off.'
+                is_sms_confirm:
+                  type: boolean
+                  description: |-
+                    Whether the user has confirmed turning the SMS channel on.
+
+                    Read only when the SMS channel is turned on. See [MailPatternChannelApi::$is_sms_need_attention](/Wl/Mail/Pattern/Edit/MailPatternChannel.json).
+                k_business:
+                  type: string
+                  description: 'Key of the business.'
+                k_mail_pattern:
+                  type: string
+                  description: |-
+                    Key of the settings of the notification.
+
+                    On the input: key of the variant of the notification, as [MailPatternChannelListApi](/Wl/Mail/Pattern/Edit/MailPatternChannelList.json) gives it. Required
+                    for a notification type with variants and not read for other types.
+
+                    On the output: key of the settings of the notification of the business. Empty when the business has no
+                    settings of its own for the notification, because nothing was saved.
+              required:
+                - id_mail
+                - id_mail_form
+                - is_active
+                - is_sms_confirm
+                - k_business
+                - k_mail_pattern
+      x-instance-get-key: 'k_business,id_mail'
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Mail/Pattern/Edit/MailPatternChannelList.json:
+    get:
+      operationId: Wl.Mail.Pattern.Edit.MailPatternChannelList.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_mail:
+                    type: array
+                    description: |-
+                      The notifications of the page.
+
+                      One item for a notification type without variants. For a notification type with variants, one item for each
+                      variant of the business; one item for the system variant when the business has none.
+
+                      Every element has the following keys:
+                    items:
+                      type: object
+                      properties:
+                        has_mail:
+                          type: boolean
+                          description: 'Whether the notification type has the email channel.'
+                        has_push:
+                          type: boolean
+                          description: 'Whether the notification type has the push channel.'
+                        has_sms:
+                          type: boolean
+                          description: 'Whether the notification type has the SMS channel.'
+                        i_delay:
+                          type: integer
+                          format: int32
+                          description: 'Delay of the variant, in the units of `id_duration_delay`. Only for a notification type with variants.'
+                        id_duration_delay:
+                          $ref: '#/components/schemas/ADurationSid'
+                          description: |-
+                            Unit of the delay of the variant. One of [ADurationSid](#/components/schemas/ADurationSid) constants. `null` for a variant without a
+                            delay. Only for a notification type with variants.
+                        id_mail:
+                          $ref: '#/components/schemas/RsMailSid'
+                          description: 'The notification type. One of [RsMailSid](#/components/schemas/RsMailSid) constants.'
+                        id_mail_group:
+                          $ref: '#/components/schemas/RsMailGroupSid'
+                          description: 'The group of the notification on the page. One of [RsMailGroupSid](#/components/schemas/RsMailGroupSid) constants.'
+                        is_mail:
+                          type: boolean
+                          description: 'Whether the email channel is shown on. `false` also when the whole notification is off.'
+                        is_off:
+                          type: boolean
+                          description: 'Whether the whole notification is off.'
+                        is_push:
+                          type: boolean
+                          description: |-
+                            Whether the push channel is shown on. `false` also when the whole notification is off, and when the
+                            notification type has no push channel.
+                        is_sms:
+                          type: boolean
+                          description: |-
+                            Whether the SMS channel is shown on. `false` also when the whole notification is off, when the notification
+                            type has no SMS channel, and for a business on trial that has not changed the notification yet.
+                        k_mail_pattern:
+                          type: string
+                          description: |-
+                            Key of the settings of the notification: of the business, or of the system variant that the business
+                            sends. Pass it to [MailPatternChannelApi](/Wl/Mail/Pattern/Edit/MailPatternChannel.json) for a notification type with variants. Empty when the
+                            business has no settings of its own for a notification type without variants.
+                        text_mail_group:
+                          type: string
+                          description: 'Title of the group of the notification.'
+                        text_title:
+                          type: string
+                          description: 'Title of the notification.'
+                      required:
+                        - has_mail
+                        - has_push
+                        - has_sms
+                        - id_mail
+                        - id_mail_group
+                        - is_mail
+                        - is_off
+                        - is_push
+                        - is_sms
+                        - k_mail_pattern
+                        - text_mail_group
+                        - text_title
+                required:
+                  - a_mail
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Lists the default notifications of a business on one page.'
+      description: |-
+        Every item gives the notification type, its group, the channels that it has, and the state of the notification
+        and of its channels as the list of the notifications shows it. A business that has not changed a notification
+        gets the state that it sends: the system settings of the notification.
+      tags:
+        - Notifications
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: id_mail_page
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/RsMailPageSid'
+          description: |-
+            The page of the notifications.
+
+            `ADMIN_BUSINESS` - the business notifications, `CLIENT_NOTIFICATION` - the client notifications,
+            `STAFF_NOTIFICATION` - the staff notifications.
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business.'
+      x-instance-get-key: 'k_business,id_mail_page'
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
   /Wl/Business/Custom/Terms/CustomTerms.json:
     get:
       operationId: Wl.Business.Custom.Terms.CustomTerms.get
@@ -125560,6 +126398,17 @@ paths:
           schema:
             type: string
           description: 'The service key used for retrieving questions.'
+        -
+          name: k_service_bundle
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            The bundle the service is booked from. While the bundle asks its own questions, they are returned in place of the
+            questions of the service: the client answers them once for the booking.
+
+            Optional. It is used together with [QuestionApi::$k_service](/Wl/Appointment/Book/Question/Question.json), which gives the business of the bundle.
       x-instance-get-key: k_service
       x-rate-limit:
         -
@@ -139587,6 +140436,15 @@ paths:
               - 'null'
           description: 'Service key.'
         -
+          name: k_service_bundle
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+          description: 'Key of the service bundle the service is booked in. `null` if the service is booked on its own.'
+        -
           name: uid
           in: query
           required: false
@@ -139597,7 +140455,7 @@ paths:
           description: |-
             User key.
             Empty if guest.
-      x-instance-get-key: 'k_business,k_service,k_resource,uid,id_purchase_item,k_id,is_all,json_shop_product_option'
+      x-instance-get-key: 'k_business,k_service,k_service_bundle,k_resource,uid,id_purchase_item,k_id,is_all,json_shop_product_option'
       x-rate-limit:
         -
           limit: 200000
@@ -141261,6 +142119,807 @@ paths:
                 - k_location
                 - k_resource
                 - text_note
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Resource/Schedule/Edit/Edit.json:
+    delete:
+      operationId: Wl.Resource.Schedule.Edit.Edit.delete
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_booking:
+                    type: array
+                    description: |-
+                      The clients booked to the appointments of the asset that the change impacts.
+
+                      For a call that cancels the bookings (DELETE, or PUT with [EditApi::$is_remove](/Wl/Resource/Schedule/Edit/Edit.json) set), these bookings are
+                      cancelled when the change is saved. For PUT without [EditApi::$is_remove](/Wl/Resource/Schedule/Edit/Edit.json), the bookings stay as they are.
+
+                      Each element is one client of one appointment:
+                    items:
+                      type: object
+                      properties:
+                        dt_start_local:
+                          type: string
+                          description: 'Start of the appointment, in the time zone of its location, in MySQL format.'
+                        is_book:
+                          type: boolean
+                          description: '`true` if the client is booked, `false` if the client already attended.'
+                        k_appointment:
+                          type: string
+                          description: 'Key of the appointment.'
+                        text_mail:
+                          type: string
+                          description: 'Email of the client. Empty if the current user may not see the details of the clients.'
+                        text_name:
+                          type: string
+                          description: 'Full name of the client.'
+                        text_phone:
+                          type: string
+                          description: 'Cell phone of the client. Empty if the current user may not see the details of the clients.'
+                        uid:
+                          type: string
+                          description: 'Key of the client.'
+                      required:
+                        - dt_start_local
+                        - is_book
+                        - k_appointment
+                        - text_mail
+                        - text_name
+                        - text_phone
+                        - uid
+                  a_resource_period:
+                    type: array
+                    description: |-
+                      The periods of the asset that the change inserted or updated, as they are after the change.
+
+                      Empty if nothing was saved, see [EditApi::$is_save](/Wl/Resource/Schedule/Edit/Edit.json).
+
+                      Each element is one period:
+                    items:
+                      type: object
+                      properties:
+                        dt_end_date:
+                          type:
+                            - string
+                            - 'null'
+                          description: 'Last date of the period, in MySQL format. `null` if the period has no end date.'
+                        dt_end_time:
+                          type: string
+                          description: 'End time of the period, in MySQL format.'
+                        dt_start_date:
+                          type: string
+                          description: 'First date of the period, in MySQL format.'
+                        dt_start_time:
+                          type: string
+                          description: 'Start time of the period, in MySQL format.'
+                        i_day:
+                          type: integer
+                          format: int32
+                          description: 'Day of the week of the period. One of [ADateWeekSid](#/components/schemas/ADateWeekSid) constants.'
+                        is_work:
+                          type: boolean
+                          description: '`true` if the asset is available in this period, `false` if it is unavailable.'
+                        k_location:
+                          type: string
+                          description: 'Key of the location of the period.'
+                        k_resource:
+                          type: string
+                          description: 'Key of the asset of the period.'
+                        k_resource_period:
+                          type: string
+                          description: 'Key of the period.'
+                        text_note:
+                          type: string
+                          description: 'Note of the period.'
+                      required:
+                        - dt_end_date
+                        - dt_end_time
+                        - dt_start_date
+                        - dt_start_time
+                        - i_day
+                        - is_work
+                        - k_location
+                        - k_resource
+                        - k_resource_period
+                        - text_note
+                  a_resource_period_remove:
+                    type: array
+                    description: |-
+                      Keys of the periods of the asset that the change deleted.
+
+                      Empty if nothing was saved, see [EditApi::$is_save](/Wl/Resource/Schedule/Edit/Edit.json).
+                    items:
+                      type: string
+                  is_save:
+                    type: boolean
+                    description: |-
+                      Whether the change was saved.
+
+                      `true` if the change was saved.
+                      `false` if nothing was saved, because the change cancels the bookings listed in [EditApi::$a_booking](/Wl/Resource/Schedule/Edit/Edit.json)
+                      and [EditApi::$is_confirm](/Wl/Resource/Schedule/Edit/Edit.json) is not set.
+                required:
+                  - a_booking
+                  - a_resource_period
+                  - a_resource_period_remove
+                  - is_save
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Deletes the period of the asset.'
+      description: |-
+        Deletes the period [EditApi::$k_resource_period](/Wl/Resource/Schedule/Edit/Edit.json) of an asset, or only the part of it within the range
+        [EditApi::$dt_range_start](/Wl/Resource/Schedule/Edit/Edit.json) - [EditApi::$dt_range_end](/Wl/Resource/Schedule/Edit/Edit.json): the parts before and after the range stay.
+        The bookings of the asset within the deleted time are cancelled. If there are such bookings and
+        [EditApi::$is_confirm](/Wl/Resource/Schedule/Edit/Edit.json) is not set, nothing is deleted, and the bookings are returned in
+        [EditApi::$a_booking](/Wl/Resource/Schedule/Edit/Edit.json), so that the user can confirm the call.
+      tags:
+        - Resources
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: dt_range_end
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+          description: |-
+            Last date of the range of dates to which the change applies, in MySQL format.
+
+            The part of the period after this date stays as it is.
+            Must be sent together with [EditApi::$dt_range_start](/Wl/Resource/Schedule/Edit/Edit.json). Empty to apply the change to the whole period.
+        -
+          name: dt_range_start
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+          description: |-
+            First date of the range of dates to which the change applies, in MySQL format.
+
+            The part of the period before this date stays as it is.
+            Must be sent together with [EditApi::$dt_range_end](/Wl/Resource/Schedule/Edit/Edit.json). Empty to apply the change to the whole period.
+        -
+          name: is_confirm
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            Whether the bookings that the change cancels may be cancelled.
+
+            `true` to save the change and cancel the bookings.
+            `false` to save nothing if the change cancels bookings, and to return them in [EditApi::$a_booking](/Wl/Resource/Schedule/Edit/Edit.json).
+        -
+          name: is_inform_mail
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            Whether the clients whose bookings the change cancels or changes are informed by email.
+
+            `true` to send an email, `false` not to send it.
+        -
+          name: is_inform_sms
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            Whether the clients whose bookings the change cancels or changes are informed by SMS.
+
+            `true` to send an SMS, `false` not to send it.
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business of the asset.'
+        -
+          name: k_resource_period
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the period to edit or delete.'
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+    put:
+      operationId: Wl.Resource.Schedule.Edit.Edit.put
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_booking:
+                    type: array
+                    description: |-
+                      The clients booked to the appointments of the asset that the change impacts.
+
+                      For a call that cancels the bookings (DELETE, or PUT with [EditApi::$is_remove](/Wl/Resource/Schedule/Edit/Edit.json) set), these bookings are
+                      cancelled when the change is saved. For PUT without [EditApi::$is_remove](/Wl/Resource/Schedule/Edit/Edit.json), the bookings stay as they are.
+
+                      Each element is one client of one appointment:
+                    items:
+                      type: object
+                      properties:
+                        dt_start_local:
+                          type: string
+                          description: 'Start of the appointment, in the time zone of its location, in MySQL format.'
+                        is_book:
+                          type: boolean
+                          description: '`true` if the client is booked, `false` if the client already attended.'
+                        k_appointment:
+                          type: string
+                          description: 'Key of the appointment.'
+                        text_mail:
+                          type: string
+                          description: 'Email of the client. Empty if the current user may not see the details of the clients.'
+                        text_name:
+                          type: string
+                          description: 'Full name of the client.'
+                        text_phone:
+                          type: string
+                          description: 'Cell phone of the client. Empty if the current user may not see the details of the clients.'
+                        uid:
+                          type: string
+                          description: 'Key of the client.'
+                      required:
+                        - dt_start_local
+                        - is_book
+                        - k_appointment
+                        - text_mail
+                        - text_name
+                        - text_phone
+                        - uid
+                  a_resource_period:
+                    type: array
+                    description: |-
+                      The periods of the asset that the change inserted or updated, as they are after the change.
+
+                      Empty if nothing was saved, see [EditApi::$is_save](/Wl/Resource/Schedule/Edit/Edit.json).
+
+                      Each element is one period:
+                    items:
+                      type: object
+                      properties:
+                        dt_end_date:
+                          type:
+                            - string
+                            - 'null'
+                          description: 'Last date of the period, in MySQL format. `null` if the period has no end date.'
+                        dt_end_time:
+                          type: string
+                          description: 'End time of the period, in MySQL format.'
+                        dt_start_date:
+                          type: string
+                          description: 'First date of the period, in MySQL format.'
+                        dt_start_time:
+                          type: string
+                          description: 'Start time of the period, in MySQL format.'
+                        i_day:
+                          type: integer
+                          format: int32
+                          description: 'Day of the week of the period. One of [ADateWeekSid](#/components/schemas/ADateWeekSid) constants.'
+                        is_work:
+                          type: boolean
+                          description: '`true` if the asset is available in this period, `false` if it is unavailable.'
+                        k_location:
+                          type: string
+                          description: 'Key of the location of the period.'
+                        k_resource:
+                          type: string
+                          description: 'Key of the asset of the period.'
+                        k_resource_period:
+                          type: string
+                          description: 'Key of the period.'
+                        text_note:
+                          type: string
+                          description: 'Note of the period.'
+                      required:
+                        - dt_end_date
+                        - dt_end_time
+                        - dt_start_date
+                        - dt_start_time
+                        - i_day
+                        - is_work
+                        - k_location
+                        - k_resource
+                        - k_resource_period
+                        - text_note
+                  a_resource_period_remove:
+                    type: array
+                    description: |-
+                      Keys of the periods of the asset that the change deleted.
+
+                      Empty if nothing was saved, see [EditApi::$is_save](/Wl/Resource/Schedule/Edit/Edit.json).
+                    items:
+                      type: string
+                  is_save:
+                    type: boolean
+                    description: |-
+                      Whether the change was saved.
+
+                      `true` if the change was saved.
+                      `false` if nothing was saved, because the change cancels the bookings listed in [EditApi::$a_booking](/Wl/Resource/Schedule/Edit/Edit.json)
+                      and [EditApi::$is_confirm](/Wl/Resource/Schedule/Edit/Edit.json) is not set.
+                required:
+                  - a_booking
+                  - a_resource_period
+                  - a_resource_period_remove
+                  - is_save
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Edits the period of the asset.'
+      description: |-
+        Changes the dates, the times, the note or the asset of the period [EditApi::$k_resource_period](/Wl/Resource/Schedule/Edit/Edit.json); only
+        the fields that are sent are changed. A change of the times, the note or the asset applies to the whole period,
+        or only to the range [EditApi::$dt_range_start](/Wl/Resource/Schedule/Edit/Edit.json) - [EditApi::$dt_range_end](/Wl/Resource/Schedule/Edit/Edit.json): the parts of the period
+        before and after the range stay as they are. If [EditApi::$is_remove](/Wl/Resource/Schedule/Edit/Edit.json) is set, the bookings that the change
+        impacts are cancelled; if there are such bookings and [EditApi::$is_confirm](/Wl/Resource/Schedule/Edit/Edit.json) is not set, nothing is
+        saved, and the bookings are returned in [EditApi::$a_booking](/Wl/Resource/Schedule/Edit/Edit.json), so that the user can confirm the call.
+      tags:
+        - Resources
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: dt_range_end
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+          description: |-
+            Last date of the range of dates to which the change applies, in MySQL format.
+
+            The part of the period after this date stays as it is.
+            Must be sent together with [EditApi::$dt_range_start](/Wl/Resource/Schedule/Edit/Edit.json). Empty to apply the change to the whole period.
+        -
+          name: dt_range_start
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+          description: |-
+            First date of the range of dates to which the change applies, in MySQL format.
+
+            The part of the period before this date stays as it is.
+            Must be sent together with [EditApi::$dt_range_end](/Wl/Resource/Schedule/Edit/Edit.json). Empty to apply the change to the whole period.
+        -
+          name: is_confirm
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            Whether the bookings that the change cancels may be cancelled.
+
+            `true` to save the change and cancel the bookings.
+            `false` to save nothing if the change cancels bookings, and to return them in [EditApi::$a_booking](/Wl/Resource/Schedule/Edit/Edit.json).
+        -
+          name: is_inform_mail
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            Whether the clients whose bookings the change cancels or changes are informed by email.
+
+            `true` to send an email, `false` not to send it.
+        -
+          name: is_inform_sms
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            Whether the clients whose bookings the change cancels or changes are informed by SMS.
+
+            `true` to send an SMS, `false` not to send it.
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business of the asset.'
+        -
+          name: k_resource_period
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the period to edit or delete.'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                dt_end_date:
+                  type:
+                    - string
+                    - 'null'
+                  format: date-time
+                  description: |-
+                    New last date of the period, in MySQL format.
+
+                    Ignored if [EditApi::$is_eternal](/Wl/Resource/Schedule/Edit/Edit.json) is `true`.
+                    `null` to keep the last date as it is. An empty string is refused: send [EditApi::$is_eternal](/Wl/Resource/Schedule/Edit/Edit.json) as `true`
+                    to remove the last date.
+                dt_end_time:
+                  type:
+                    - string
+                    - 'null'
+                  format: date-time
+                  description: |-
+                    New end time of the period, in MySQL format.
+
+                    `null` to keep the end time as it is.
+                dt_start_date:
+                  type:
+                    - string
+                    - 'null'
+                  format: date-time
+                  description: |-
+                    New first date of the period, in MySQL format.
+
+                    `null` to keep the first date as it is.
+                dt_start_time:
+                  type:
+                    - string
+                    - 'null'
+                  format: date-time
+                  description: |-
+                    New start time of the period, in MySQL format.
+
+                    `null` to keep the start time as it is.
+                is_eternal:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the period has no end date.
+
+                    `true` to remove the end date of the period.
+                    `false` to give the period an end date: [EditApi::$dt_end_date](/Wl/Resource/Schedule/Edit/Edit.json), or the current end date of the period.
+                    `null` to keep the end date as it is, or to set [EditApi::$dt_end_date](/Wl/Resource/Schedule/Edit/Edit.json) if it is sent.
+                is_remove:
+                  type: boolean
+                  description: |-
+                    Whether the bookings that the change impacts are cancelled.
+
+                    `true` to cancel the bookings, see also [EditApi::$is_confirm](/Wl/Resource/Schedule/Edit/Edit.json).
+                    `false` to keep the bookings as they are.
+                k_resource:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Key of the asset to which the period is moved.
+
+                    The asset must be active, belong to the business [EditApi::$k_business](/Wl/Resource/Schedule/Edit/Edit.json) and to the location of the
+                    period. `null` to keep the asset as it is.
+                text_note:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    New note of the period.
+
+                    `null` to keep the note as it is. An empty string removes the note.
+              required:
+                - is_remove
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Resource/Layout/Shape/LayoutShape.json:
+    delete:
+      operationId: Wl.Resource.Layout.Shape.LayoutShape.delete
+      responses:
+        '200':
+          description: 'Successful response.'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Deletes a custom shape.'
+      description: |-
+        Deletes the shape [LayoutShapeApi::$k_resource_layout_shape](/Wl/Resource/Layout/Shape/LayoutShape.json) of the business
+        [LayoutShapeApi::$k_business](/Wl/Resource/Layout/Shape/LayoutShape.json). The asset layouts that hold the shape keep its position until they are saved
+        again: the saving drops it, and GET of a layout does not return it.
+      tags:
+        - Resource
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+          description: |-
+            The key of the business of the shape. Required.
+
+
+            The current user must have the access to edit the assets of this business. For PUT and DELETE, a shape of
+            another business is refused.
+        -
+          name: k_resource_layout_shape
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+          description: |-
+            The key of the shape.
+
+
+            For PUT and DELETE, the shape to change or to delete. For POST, the result: the new shape.
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+    post:
+      operationId: Wl.Resource.Layout.Shape.LayoutShape.post
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  k_resource_layout_shape:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      The key of the shape.
+
+
+                      For PUT and DELETE, the shape to change or to delete. For POST, the result: the new shape.
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Creates a custom shape.'
+      description: |-
+        Creates a shape of the type [LayoutShapeApi::$id_resource_layout_shape](/Wl/Resource/Layout/Shape/LayoutShape.json) for the business
+        [LayoutShapeApi::$k_business](/Wl/Resource/Layout/Shape/LayoutShape.json), and returns its key in [LayoutShapeApi::$k_resource_layout_shape](/Wl/Resource/Layout/Shape/LayoutShape.json).
+        The colors that are not sent take the default colors, the label is empty if it is not sent, and the angles are
+        `0` if they are not sent.
+      tags:
+        - Resource
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+          description: |-
+            The key of the business of the shape. Required.
+
+
+            The current user must have the access to edit the assets of this business. For PUT and DELETE, a shape of
+            another business is refused.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                i_degree_from:
+                  $ref: '#/components/schemas/Wl.Resource.Layout.Shape.LayoutShapeSid'
+                  description: |-
+                    The start angle of the cut sector of the shape [LayoutShapeSid::PIE](#/components/schemas/Wl.Resource.Layout.Shape.LayoutShapeSid), from 0 to 360 degrees.
+                    Is not stored for other shapes.
+
+                    For POST, `null` for `0`. For PUT, `null` to keep the stored angle.
+                i_degree_to:
+                  $ref: '#/components/schemas/Wl.Resource.Layout.Shape.LayoutShapeSid'
+                  description: |-
+                    The end angle of the cut sector of the shape [LayoutShapeSid::PIE](#/components/schemas/Wl.Resource.Layout.Shape.LayoutShapeSid), from 0 to 360 degrees.
+                    Is not stored for other shapes.
+
+                    For POST, `null` for `0`. For PUT, `null` to keep the stored angle.
+                id_resource_layout_shape:
+                  $ref: '#/components/schemas/Wl.Resource.Layout.Shape.LayoutShapeSid'
+                  description: 'The type of the new shape. Required.'
+                s_color_background:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    The color of the shape, in hex with the leading `#`.
+
+                    For POST, `null` for the default color. For PUT, `null` to keep the stored color.
+                s_color_foreground:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    The color of the label of the shape, in hex with the leading `#`.
+
+                    For POST, `null` for the default color. For PUT, `null` to keep the stored color.
+                s_text:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    The label of the shape, at most 65535 bytes.
+
+                    For POST, `null` for no label. For PUT, `null` to keep the stored label.
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+    put:
+      operationId: Wl.Resource.Layout.Shape.LayoutShape.put
+      responses:
+        '200':
+          description: 'Successful response.'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Changes a custom shape.'
+      description: |-
+        Changes the shape [LayoutShapeApi::$k_resource_layout_shape](/Wl/Resource/Layout/Shape/LayoutShape.json) of the business
+        [LayoutShapeApi::$k_business](/Wl/Resource/Layout/Shape/LayoutShape.json). A field that is not sent keeps its stored value. The angles are stored for
+        the shape [LayoutShapeSid::PIE](#/components/schemas/Wl.Resource.Layout.Shape.LayoutShapeSid) only.
+      tags:
+        - Resource
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+          description: |-
+            The key of the business of the shape. Required.
+
+
+            The current user must have the access to edit the assets of this business. For PUT and DELETE, a shape of
+            another business is refused.
+        -
+          name: k_resource_layout_shape
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+          description: |-
+            The key of the shape.
+
+
+            For PUT and DELETE, the shape to change or to delete. For POST, the result: the new shape.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                i_degree_from:
+                  $ref: '#/components/schemas/Wl.Resource.Layout.Shape.LayoutShapeSid'
+                  description: |-
+                    The start angle of the cut sector of the shape [LayoutShapeSid::PIE](#/components/schemas/Wl.Resource.Layout.Shape.LayoutShapeSid), from 0 to 360 degrees.
+                    Is not stored for other shapes.
+
+                    For POST, `null` for `0`. For PUT, `null` to keep the stored angle.
+                i_degree_to:
+                  $ref: '#/components/schemas/Wl.Resource.Layout.Shape.LayoutShapeSid'
+                  description: |-
+                    The end angle of the cut sector of the shape [LayoutShapeSid::PIE](#/components/schemas/Wl.Resource.Layout.Shape.LayoutShapeSid), from 0 to 360 degrees.
+                    Is not stored for other shapes.
+
+                    For POST, `null` for `0`. For PUT, `null` to keep the stored angle.
+                s_color_background:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    The color of the shape, in hex with the leading `#`.
+
+                    For POST, `null` for the default color. For PUT, `null` to keep the stored color.
+                s_color_foreground:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    The color of the label of the shape, in hex with the leading `#`.
+
+                    For POST, `null` for the default color. For PUT, `null` to keep the stored color.
+                s_text:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    The label of the shape, at most 65535 bytes.
+
+                    For POST, `null` for no label. For PUT, `null` to keep the stored label.
       x-rate-limit:
         -
           limit: 200000
@@ -171470,6 +173129,30 @@ components:
         - TV.
         - Twines.
         - Weight.
+    Wl.Resource.Layout.LayoutItemSizeSid:
+      type:
+        - integer
+        - 'null'
+      format: int32
+      description: |-
+        Available sizes of the elements on the layout.
+
+        Values:
+        - 1 (`LARGE`): Big elements.
+        - 2 (`MEDIUM`): Medium elements.
+        - 3 (`SMALL`): Small elements.
+      enum:
+        - 1
+        - 2
+        - 3
+      x-enum-varnames:
+        - LARGE
+        - MEDIUM
+        - SMALL
+      x-enum-descriptions:
+        - 'Big elements.'
+        - 'Medium elements.'
+        - 'Small elements.'
     Core.Sms.A2p.BrandRegistrationStatusSid:
       type: integer
       format: int32
@@ -173544,6 +175227,271 @@ components:
         - Round.
         - Sector.
         - Rectangle.
+    RsMailFormSid:
+      type: integer
+      format: int32
+      description: |-
+        List of mail form modes.
+
+        Last used ID: 5
+
+        Values:
+        - 1 (`ALL`): Form with all mail models. Means that you can manage mail, sms, postcard on the one form.
+        - 2 (`MAIL`): Form with mail model. Only mail form will be shown.
+        - 5 (`PUSH`): Form with push notification model.
+        - 3 (`SMS`): Form with sms  model. Only sms form will be shown.
+      enum:
+        - 1
+        - 2
+        - 5
+        - 3
+      x-enum-varnames:
+        - ALL
+        - MAIL
+        - PUSH
+        - SMS
+      x-enum-descriptions:
+        - 'Form with all mail models. Means that you can manage mail, sms, postcard on the one form.'
+        - 'Form with mail model. Only mail form will be shown.'
+        - 'Form with push notification model.'
+        - 'Form with sms  model. Only sms form will be shown.'
+    RsMailGroupSid:
+      type: integer
+      format: int32
+      description: |-
+        Manages mails groups.
+
+        Last used ID: 48.
+
+        Values:
+        - 45 (`ABANDONED_CHECKOUT`): Abandoned checkout automation mails.
+        - 1 (`ADMIN`): Notification mails for administrator.
+        - 41 (`AI_AGENT`): AI Agent–triggered notifications.
+        - 2 (`APPOINTMENT_CLIENT`): Appointment notification mails for client.
+        - 3 (`APPOINTMENT_STAFF`): Appointment notification mails for staff.
+        - 4 (`ATTENDANCE`): Attendance list notification mail.
+        - 5 (`AUTOMATION`): Automation mails.
+        - 7 (`BILLING_CLIENT`): Billing mails fo client.
+        - 40 (`BILLING_MEMBERSHIP`): Billing memberships mails for staff.
+        - 8 (`BILLING_STAFF`): Billing mails for staff.
+        - 6 (`BUSINESS`): Notification mails for business.
+        - 30 (`BUSINESS_SMS_CHAT`): Business message chat notifications.
+        - 9 (`CLASS_CLIENT`): Class notification mails for client.
+        - 25 (`CLASS_PROMOTE`): Group of emails with a type [RsMailSid::CLASSES_PROMOTE](#/components/schemas/RsMailSid).
+        - 10 (`CLASS_STAFF`): Class notification mails for staff.
+        - 46 (`CLIENT_BIRTHDAY`): Client Birthday automation mails.
+        - 21 (`CUSTOM`): Custom templates.
+        - 11 (`CUSTOMER_REVIEW_CLIENT`): Review notification for client.
+        - 12 (`CUSTOMER_REVIEW_STAFF`): Review notification for staff.
+        - 37 (`DEPRECATED`): Deprecated emails.
+        - 13 (`ENROLLMENT_CLIENT`): Enrollment notification mails for client.
+        - 14 (`ENROLLMENT_STAFF`): Enrollment notification mails for staff.
+        - 31 (`EVENT_PROMOTE`): Group of emails with a type [RsMailSid::EVENT_PROMOTE](#/components/schemas/RsMailSid).
+        - 38 (`FITBUILDER`): Fitbuilder.
+        - 34 (`FORM_CLIENT`): Forms group for clients.
+        - 33 (`FORM_STAFF`): Forms group for staff.
+        - 48 (`FORM_SUBMITTED`): The mails of the automations started by the trigger "Form submitted"
+          ([TriggerSid::FORM_SUBMITTED](#/components/schemas/Wl.Marketing.Automation.TriggerSid)).
+
+          A group of its own on the page of the automated marketing: the mails of [RsMailGroupSid::FORM_CLIENT](#/components/schemas/RsMailGroupSid) are
+          client notifications and stay on the page of the client notifications.
+        - 44 (`GUEST_PASS_NOTIFICATIONS`): Guest Pass notifications group for clients.
+        - 39 (`ISAAC`): Isaac AI Assistant.
+        - 20 (`LEAD_CAPTURE`): Lead capture group.
+        - 32 (`LEAD_CAPTURE_STAFF`): Lead capture group staff.
+        - 42 (`MEMBER_GROUP_CLIENT`): Members groups for clients.
+        - 47 (`NOTIFY_STAFF`): Notify staff automation action group.
+        - 23 (`ONLINE_STORE`): Online Store Group.
+        - 15 (`PROFILE_NOTIFICATION`): Other notifications for client
+        - 19 (`PURCHASE_CAMPAIGN`): Purchase campaign group.
+        - 29 (`PURCHASES_STAFF`): Purchases for staff.
+        - 16 (`REGISTRATION`): Group of mails that been used in registration
+        - 17 (`RETENTION`): Retention mails.
+        - 43 (`REVIEW_CLIENT`): Client review group.
+        - 27 (`REWARD_POINTS_CLIENT`): Client reward points group.
+        - 28 (`REWARD_POINTS_STAFF`): Staff reward points group.
+        - 24 (`STAFF_TASK`): Staff tasks.
+        - 36 (`SUPPORT`): For emails from Wellnessliving to businesses on the issues of conducting their business with the help of our software.
+        - 35 (`SYSTEM_NOTIFICATION`): System emails about businesses and subscriptions.
+        - 26 (`USER_CAMPAIGN`): Group for [RsMailSid::USER_CAMPAIGN](#/components/schemas/RsMailSid) emails.
+        - 22 (`VISIT_CAMPAIGN`): Visit campaign group.
+        - 18 (`WIN_BACK`): Win bach group of mails.
+      enum:
+        - 45
+        - 1
+        - 41
+        - 2
+        - 3
+        - 4
+        - 5
+        - 7
+        - 40
+        - 8
+        - 6
+        - 30
+        - 9
+        - 25
+        - 10
+        - 46
+        - 21
+        - 11
+        - 12
+        - 37
+        - 13
+        - 14
+        - 31
+        - 38
+        - 34
+        - 33
+        - 48
+        - 44
+        - 39
+        - 20
+        - 32
+        - 42
+        - 47
+        - 23
+        - 15
+        - 19
+        - 29
+        - 16
+        - 17
+        - 43
+        - 27
+        - 28
+        - 24
+        - 36
+        - 35
+        - 26
+        - 22
+        - 18
+      x-enum-varnames:
+        - ABANDONED_CHECKOUT
+        - ADMIN
+        - AI_AGENT
+        - APPOINTMENT_CLIENT
+        - APPOINTMENT_STAFF
+        - ATTENDANCE
+        - AUTOMATION
+        - BILLING_CLIENT
+        - BILLING_MEMBERSHIP
+        - BILLING_STAFF
+        - BUSINESS
+        - BUSINESS_SMS_CHAT
+        - CLASS_CLIENT
+        - CLASS_PROMOTE
+        - CLASS_STAFF
+        - CLIENT_BIRTHDAY
+        - CUSTOM
+        - CUSTOMER_REVIEW_CLIENT
+        - CUSTOMER_REVIEW_STAFF
+        - DEPRECATED
+        - ENROLLMENT_CLIENT
+        - ENROLLMENT_STAFF
+        - EVENT_PROMOTE
+        - FITBUILDER
+        - FORM_CLIENT
+        - FORM_STAFF
+        - FORM_SUBMITTED
+        - GUEST_PASS_NOTIFICATIONS
+        - ISAAC
+        - LEAD_CAPTURE
+        - LEAD_CAPTURE_STAFF
+        - MEMBER_GROUP_CLIENT
+        - NOTIFY_STAFF
+        - ONLINE_STORE
+        - PROFILE_NOTIFICATION
+        - PURCHASE_CAMPAIGN
+        - PURCHASES_STAFF
+        - REGISTRATION
+        - RETENTION
+        - REVIEW_CLIENT
+        - REWARD_POINTS_CLIENT
+        - REWARD_POINTS_STAFF
+        - STAFF_TASK
+        - SUPPORT
+        - SYSTEM_NOTIFICATION
+        - USER_CAMPAIGN
+        - VISIT_CAMPAIGN
+        - WIN_BACK
+      x-enum-descriptions:
+        - 'Abandoned checkout automation mails.'
+        - 'Notification mails for administrator.'
+        - 'AI Agent–triggered notifications.'
+        - 'Appointment notification mails for client.'
+        - 'Appointment notification mails for staff.'
+        - 'Attendance list notification mail.'
+        - 'Automation mails.'
+        - 'Billing mails fo client.'
+        - 'Billing memberships mails for staff.'
+        - 'Billing mails for staff.'
+        - 'Notification mails for business.'
+        - 'Business message chat notifications.'
+        - 'Class notification mails for client.'
+        - 'Group of emails with a type {@link \RsMailSid::CLASSES_PROMOTE}.'
+        - 'Class notification mails for staff.'
+        - 'Client Birthday automation mails.'
+        - 'Custom templates.'
+        - 'Review notification for client.'
+        - 'Review notification for staff.'
+        - 'Deprecated emails.'
+        - 'Enrollment notification mails for client.'
+        - 'Enrollment notification mails for staff.'
+        - 'Group of emails with a type {@link \RsMailSid::EVENT_PROMOTE}.'
+        - Fitbuilder.
+        - 'Forms group for clients.'
+        - 'Forms group for staff.'
+        - |-
+          The mails of the automations started by the trigger "Form submitted"
+          ({@link \Wl\Marketing\Automation\TriggerSid::FORM_SUBMITTED}).
+
+          A group of its own on the page of the automated marketing: the mails of {@link \RsMailGroupSid::FORM_CLIENT} are
+          client notifications and stay on the page of the client notifications.
+        - 'Guest Pass notifications group for clients.'
+        - 'Isaac AI Assistant.'
+        - 'Lead capture group.'
+        - 'Lead capture group staff.'
+        - 'Members groups for clients.'
+        - 'Notify staff automation action group.'
+        - 'Online Store Group.'
+        - 'Other notifications for client'
+        - 'Purchase campaign group.'
+        - 'Purchases for staff.'
+        - 'Group of mails that been used in registration'
+        - 'Retention mails.'
+        - 'Client review group.'
+        - 'Client reward points group.'
+        - 'Staff reward points group.'
+        - 'Staff tasks.'
+        - 'For emails from Wellnessliving to businesses on the issues of conducting their business with the help of our software.'
+        - 'System emails about businesses and subscriptions.'
+        - 'Group for {@link \RsMailSid::USER_CAMPAIGN} emails.'
+        - 'Visit campaign group.'
+        - 'Win bach group of mails.'
+    RsMailPageSid:
+      type: integer
+      format: int32
+      description: |-
+        Manages mail pages.
+
+        Last used ID: 5.
+
+        Values:
+        - 4 (`ADMIN_BUSINESS`): Page with business mails.
+        - 1 (`CLIENT_NOTIFICATION`): Page with client notification mails.
+        - 2 (`STAFF_NOTIFICATION`): Page with staff notification mails.
+      enum:
+        - 4
+        - 1
+        - 2
+      x-enum-varnames:
+        - ADMIN_BUSINESS
+        - CLIENT_NOTIFICATION
+        - STAFF_NOTIFICATION
+      x-enum-descriptions:
+        - 'Page with business mails.'
+        - 'Page with client notification mails.'
+        - 'Page with staff notification mails.'
     Wl.Business.Custom.Terms.CustomTermSid:
       type: integer
       format: int32
