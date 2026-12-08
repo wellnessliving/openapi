@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261207175441
+  version: 1.1.20261208092450
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -91,7 +91,7 @@ tags:
     description: 'Class session search and discovery endpoints.'
   -
     name: Classes
-    description: 'Group class listing and booking endpoints.'
+    description: 'Class and event setup endpoints.'
   -
     name: Collector
     description: 'Debt collection and payment management endpoints.'
@@ -12991,6 +12991,128 @@ paths:
                 - is_uid
                 - k_business
       x-instance-get-key: 'k_business,uid_staff'
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Classes/ClassDelete.json:
+    delete:
+      operationId: Wl.Classes.ClassDelete.delete
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_class_period:
+                    type: array
+                    description: |-
+                      The keys of the schedules of the class or the event that this call removed, an empty list if it had none. A
+                      schedule that was removed before the call is not in the list.
+                    items:
+                      type: string
+                  a_point_refund:
+                    type: array
+                    description: |-
+                      The claimed prizes of the clients whose points are returned, because the reward prize that they claimed is
+                      removed. An empty list if there are none. Each element has the following structure:
+                    items:
+                      type: object
+                      properties:
+                        i_score:
+                          type: integer
+                          format: int32
+                          description: 'The points returned to the client.'
+                        k_login_prize:
+                          type: string
+                          description: 'The key of the claimed prize.'
+                        k_reward_prize:
+                          type: string
+                          description: |-
+                            The key of the removed reward prize that the client claimed. One of the prizes of
+                            [ClassDeleteApi::$a_reward_prize](/Wl/Classes/ClassDelete.json).
+                        uid:
+                          type: string
+                          description: 'The key of the client.'
+                      required:
+                        - i_score
+                        - k_login_prize
+                        - k_reward_prize
+                        - uid
+                  a_reward_prize:
+                    type: array
+                    description: |-
+                      The reward prizes that give the class or the event for free and are removed with it, an empty list if there
+                      are none. Each element has the following structure:
+                    items:
+                      type: object
+                      properties:
+                        k_reward_prize:
+                          type: string
+                          description: 'The key of the removed reward prize.'
+                        text_description:
+                          type: string
+                          description: 'The description of the removed reward prize.'
+                      required:
+                        - k_reward_prize
+                        - text_description
+                  i_staff_note:
+                    type: integer
+                    format: int32
+                    description: |-
+                      The number of the deleted staff notes: the default note of the class, the notes of its schedules and the notes
+                      of its sessions.
+                  is_event:
+                    type: boolean
+                    description: '`true` if the deleted item is an event, `false` if it is a class.'
+                required:
+                  - a_class_period
+                  - a_point_refund
+                  - a_reward_prize
+                  - i_staff_note
+                  - is_event
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Deletes a class or an event.'
+      description: |-
+        The class or the event and all its schedules are marked as removed, the reward prizes that give it for free are
+        removed, the points of the clients who claimed such a prize are returned, and the staff notes of the class, its
+        schedules and its sessions are deleted. No client is emailed. The delete is refused while any visit of the class
+        or the event (a booking or a place on the wait list) is not cancelled. A class or an event that is already
+        deleted is refused as one that does not exist, so a repeated call deletes nothing. Returns what the delete
+        removed or changed.
+      tags:
+        - Classes
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'The key of the business of the class or the event.'
+        -
+          name: k_class
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'The key of the class or the event to delete.'
+      x-instance-get-key: k_business
       x-rate-limit:
         -
           limit: 200000
@@ -59458,11 +59580,14 @@ paths:
 
         <p>Besides, API returns an error (`sid_exception`) when:</p>
         <ul>
-          <li>`uid-conflict`: `s_uid` is empty, but `a_data` has `uid`;</li>
+          <li>`uid-conflict`: [NotificationSendApi::$s_uid](/Wl/Notification/Send/NotificationSend.json) is empty, but [NotificationSendApi::$a_data](/Wl/Notification/Send/NotificationSend.json) has
+            `uid`;</li>
           <li>`notification-unavailable`: the notification cannot be sent for the business (it is disabled, the business
             is a lost customer, or no delivery channel works);</li>
-          <li>`recipient-empty`: `s_uid` is empty and the business or location has no active clients;</li>
-          <li>`recipient-invalid`: a UID of `s_uid` is not an active client of the business.</li>
+          <li>`recipient-empty`: [NotificationSendApi::$s_uid](/Wl/Notification/Send/NotificationSend.json) is empty and the business or location has no active
+            clients;</li>
+          <li>`recipient-invalid`: a UID of [NotificationSendApi::$s_uid](/Wl/Notification/Send/NotificationSend.json) is not a key or is not an active client
+            of the business.</li>
         </ul>
       tags:
         - Notifications
@@ -59483,7 +59608,7 @@ paths:
 
                     Use [NotificationInfoApi](/Wl/Notification/Send/NotificationInfo.json) for more information about available fields.
 
-                    The field `uid` must be empty when [NotificationSendApi::$s_uid](/Wl/Notification/Send/NotificationSend.json) is empty: recipients are set by `s_uid`.
+                    The field `uid` must be empty when [NotificationSendApi::$s_uid](/Wl/Notification/Send/NotificationSend.json) is empty: recipients are set by [NotificationSendApi::$s_uid](/Wl/Notification/Send/NotificationSend.json).
                 dtu_send:
                   type: string
                   format: date-time
@@ -62722,6 +62847,8 @@ paths:
         promotions, products, events, and coupons - merged across the business's categories. The separate
         de-duplicated list and category list support both the flat and category-tabbed views.
 
+        With `is_visitor` and without `uid`, the events are the ones a visitor who is not signed in gets.
+
         In the paged mode, when `i_last` is set or `a_item` is not empty, the items are read from a list cached for
         10 minutes, filtered and sorted by `a_filter`, and one page of them is returned with the categories of the
         sidebar; or the items of `a_item` are looked up.
@@ -62926,6 +63053,20 @@ paths:
             `true` to consider the requirement to have a credit card for booking
             (this requirement can be set in business settings)
             `false` to ignore it.
+        -
+          name: is_visitor
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            Whether to return the events as the store shows them to a visitor who is not signed in.
+
+            `true` to not check the events against the signed-in user: the card on file, the booking rules, the flag of
+              the location and the restrictions are checked as for a visitor. Used only when [ListApi::$uid](/Wl/Catalog/CatalogList/List.json) is
+              empty; a given [ListApi::$uid](/Wl/Catalog/CatalogList/List.json) is still used.
+            `false` to check the events against [ListApi::$uid](/Wl/Catalog/CatalogList/List.json), or against the signed-in user when
+              [ListApi::$uid](/Wl/Catalog/CatalogList/List.json) is empty.
         -
           name: k_business
           in: query
@@ -67456,12 +67597,14 @@ paths:
             type: integer
             format: int32
             minimum: 1
+            maximum: 401
             default: 1
           description: |-
             Number of the page to return, `1` for the first one.
 
             A page beyond the end of the list is empty, while [PasskeyActivityApi::$i_count](/Wl/Staff/Passkey/PasskeyActivity.json) still tells how many
-            events the business has.
+            events the business has. The list never holds more events than the search of the log gives at once, so a page
+            number above the last possible page is refused.
         -
           name: k_business
           in: query
@@ -90726,6 +90869,891 @@ paths:
                 - k_business
                 - text_comment
                 - uid
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Holiday/Edit/HolidayAffect.json:
+    get:
+      operationId: Wl.Holiday.Edit.HolidayAffect.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_client:
+                    type: array
+                    description: 'The clients whose visits the closed day would cancel, a list. Each element is an array:'
+                    items:
+                      type: object
+                      properties:
+                        i_affect:
+                          type: integer
+                          format: int32
+                          description: 'The number of the visits of the client that the closed day would cancel.'
+                        text_mail:
+                          type:
+                            - string
+                            - 'null'
+                          description: 'The email address that the client is reached by. `null` if the client has no email address.'
+                        text_name:
+                          type: string
+                          description: 'The name of the client.'
+                        text_phone:
+                          type: string
+                          description: 'The phone number that the client is reached by. An empty string if the client has no phone number.'
+                        uid:
+                          type: string
+                          description: 'The key of the client.'
+                      required:
+                        - i_affect
+                        - text_mail
+                        - text_name
+                        - text_phone
+                        - uid
+                required:
+                  - a_client
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Returns the clients whose visits a closed day would cancel.'
+      description: |-
+        Lists the clients who have booked or wait-listed visits on the dates of the closed day, to the classes, the
+        events and the services that it cancels, in its location or, for the whole business, in all the locations of
+        the business. Nothing is saved.
+      tags:
+        - Holidays
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: a_class
+          in: query
+          required: false
+          schema:
+            type:
+              - array
+              - 'null'
+            items:
+              type: string
+          description: |-
+            The classes that the closed day cancels, a list of keys. Taken into account only when
+            [HolidayAffectApi::$is_all_class](/Wl/Holiday/Edit/HolidayAffect.json) is `false`.
+
+            `null` means an empty list.
+        -
+          name: a_event
+          in: query
+          required: false
+          schema:
+            type:
+              - array
+              - 'null'
+            items:
+              type: string
+          description: |-
+            The events that the closed day cancels, a list of keys. Taken into account only when
+            [HolidayAffectApi::$is_all_event](/Wl/Holiday/Edit/HolidayAffect.json) is `false`.
+
+            `null` means an empty list.
+        -
+          name: a_service
+          in: query
+          required: false
+          schema:
+            type:
+              - array
+              - 'null'
+            items:
+              type: string
+          description: |-
+            The services that the closed day cancels, a list of keys. Taken into account only when
+            [HolidayAffectApi::$is_all_service](/Wl/Holiday/Edit/HolidayAffect.json) is `false`.
+
+            `null` means an empty list.
+        -
+          name: dl_end
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+            format: date
+          description: |-
+            The last date of the closed day, in the time zone of its location or, for the whole business, of the business.
+            For example `2026-12-31`. Required.
+        -
+          name: dl_start
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+            format: date
+          description: |-
+            The first date of the closed day, in the time zone of its location or, for the whole business, of the
+            business. For example `2026-12-24`. Required.
+        -
+          name: is_all_class
+          in: query
+          required: false
+          schema:
+            type:
+              - boolean
+              - 'null'
+          description: |-
+            Whether the closed day cancels all the classes.
+
+            `true` cancels all the classes, `false` only the ones of [HolidayAffectApi::$a_class](/Wl/Holiday/Edit/HolidayAffect.json). `null` means
+            `false` when [HolidayAffectApi::$a_class](/Wl/Holiday/Edit/HolidayAffect.json) is sent, and `true` otherwise.
+        -
+          name: is_all_event
+          in: query
+          required: false
+          schema:
+            type:
+              - boolean
+              - 'null'
+          description: |-
+            Whether the closed day cancels all the events.
+
+            `true` cancels all the events, `false` only the ones of [HolidayAffectApi::$a_event](/Wl/Holiday/Edit/HolidayAffect.json). `null` means
+            `false` when [HolidayAffectApi::$a_event](/Wl/Holiday/Edit/HolidayAffect.json) is sent, and `true` otherwise.
+        -
+          name: is_all_service
+          in: query
+          required: false
+          schema:
+            type:
+              - boolean
+              - 'null'
+          description: |-
+            Whether the closed day cancels all the services.
+
+            `true` cancels all the services, `false` only the ones of [HolidayAffectApi::$a_service](/Wl/Holiday/Edit/HolidayAffect.json). `null` means
+            `false` when [HolidayAffectApi::$a_service](/Wl/Holiday/Edit/HolidayAffect.json) is sent, and `true` otherwise.
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'The key of the business of the closed day.'
+        -
+          name: k_location
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+          description: |-
+            The key of the location that the closed day closes. `null` or an empty string for a closed day of the whole
+            business.
+      x-instance-get-key: k_business
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Holiday/Edit/HolidayEdit.json:
+    delete:
+      operationId: Wl.Holiday.Edit.HolidayEdit.delete
+      responses:
+        '200':
+          description: 'Successful response.'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Removes a closed day.'
+      description: 'Removes the closed day of the business. The visits that the closed day canceled stay canceled.'
+      tags:
+        - Holidays
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'The key of the business of the closed day.'
+        -
+          name: k_holiday
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+          description: |-
+            The key of the closed day to show, to edit or to remove.
+
+            `null` for `get()` returns the values of a new closed day, and for
+            `post()` creates a new closed day. `delete()` requires the key.
+      x-instance-get-key: 'k_business,k_holiday'
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+    get:
+      operationId: Wl.Holiday.Edit.HolidayEdit.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_class:
+                    type:
+                      - array
+                      - 'null'
+                    description: |-
+                      The classes that the closed day cancels, a list of keys. Taken into account only when
+                      [HolidayEditApi::$is_all_class](/Wl/Holiday/Edit/HolidayEdit.json) is `false`.
+
+                      `get()` returns the stored list. For `post()` a sent list replaces
+                      the stored one, and sets [HolidayEditApi::$is_all_class](/Wl/Holiday/Edit/HolidayEdit.json) to `false` when that field is not sent. `null`
+                      keeps the stored list of an edited closed day, and gives a new closed day an empty one.
+                    items:
+                      type: string
+                  a_event:
+                    type:
+                      - array
+                      - 'null'
+                    description: |-
+                      The events that the closed day cancels, a list of keys. Taken into account only when
+                      [HolidayEditApi::$is_all_event](/Wl/Holiday/Edit/HolidayEdit.json) is `false`.
+
+                      `get()` returns the stored list. For `post()` a sent list replaces
+                      the stored one, and sets [HolidayEditApi::$is_all_event](/Wl/Holiday/Edit/HolidayEdit.json) to `false` when that field is not sent. `null`
+                      keeps the stored list of an edited closed day, and gives a new closed day an empty one.
+                    items:
+                      type: string
+                  a_inform_client:
+                    type:
+                      - array
+                      - 'null'
+                    description: |-
+                      The clients to inform about the cancellation of their visits, a list of keys of users.
+
+                      Each client must be one of the clients whose visits the closed day cancels, as [HolidayAffectApi](/Wl/Holiday/Edit/HolidayAffect.json) lists
+                      them. When every way to inform ([HolidayEditApi::$is_inform_mail](/Wl/Holiday/Edit/HolidayEdit.json), [HolidayEditApi::$is_inform_push](/Wl/Holiday/Edit/HolidayEdit.json),
+                      [HolidayEditApi::$is_inform_sms](/Wl/Holiday/Edit/HolidayEdit.json)) is switched off, nobody is informed. When a way to inform is switched on,
+                      only the clients of the list are informed; `null` informs every client whose visit the closed day cancels, and an
+                      empty list is refused.
+
+                      `get()` always returns `null`: the list is not stored with the closed day.
+                    items:
+                      type: string
+                  a_service:
+                    type:
+                      - array
+                      - 'null'
+                    description: |-
+                      The services that the closed day cancels, a list of keys. Taken into account only when
+                      [HolidayEditApi::$is_all_service](/Wl/Holiday/Edit/HolidayEdit.json) is `false`.
+
+                      `get()` returns the stored list. For `post()` a sent list replaces
+                      the stored one, and sets [HolidayEditApi::$is_all_service](/Wl/Holiday/Edit/HolidayEdit.json) to `false` when that field is not sent. `null`
+                      keeps the stored list of an edited closed day, and gives a new closed day an empty one.
+                    items:
+                      type: string
+                  dl_end:
+                    type:
+                      - string
+                      - 'null'
+                    format: date
+                    description: |-
+                      The last date of the closed day, in the time zone of its location or, for the whole business, of the business.
+                      For example `2026-12-31`.
+
+                      `get()` returns today for a new closed day. Required to create a closed day. `null` keeps
+                      the stored date of an edited closed day.
+                  dl_start:
+                    type:
+                      - string
+                      - 'null'
+                    format: date
+                    description: |-
+                      The first date of the closed day, in the time zone of its location or, for the whole business, of the
+                      business. For example `2026-12-24`.
+
+                      `get()` returns today for a new closed day. Required to create a closed day. `null` keeps
+                      the stored date of an edited closed day.
+                  html_mail:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      The HTML of the email that informs the clients, at most 1048576 bytes.
+
+                      `get()` returns the default text of the email about a visit canceled by the staff. `null`
+                      uses that default text. Required not to be empty when [HolidayEditApi::$is_inform_mail](/Wl/Holiday/Edit/HolidayEdit.json) is `true`.
+                  id_mail_copy_business:
+                    $ref: '#/components/schemas/RsMailCopySid'
+                    description: |-
+                      The kind of the copy of the email that informs the clients, sent to the address of the business: one of
+                      [RsMailCopySid](#/components/schemas/RsMailCopySid) constants, or `0` for no copy.
+
+                      `get()` returns `0`. `null` sends no copy.
+                  is_all_class:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the closed day cancels all the classes.
+
+                      `true` cancels all the classes, `false` only the ones of [HolidayEditApi::$a_class](/Wl/Holiday/Edit/HolidayEdit.json).
+
+                      For `post()`, `null` keeps the stored value of an edited closed day, or sets `false` when
+                      [HolidayEditApi::$a_class](/Wl/Holiday/Edit/HolidayEdit.json) is sent. For a new closed day `null` means `true` unless
+                      [HolidayEditApi::$a_class](/Wl/Holiday/Edit/HolidayEdit.json) is sent.
+                  is_all_event:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the closed day cancels all the events.
+
+                      `true` cancels all the events, `false` only the ones of [HolidayEditApi::$a_event](/Wl/Holiday/Edit/HolidayEdit.json).
+
+                      For `post()`, `null` keeps the stored value of an edited closed day, or sets `false` when
+                      [HolidayEditApi::$a_event](/Wl/Holiday/Edit/HolidayEdit.json) is sent. For a new closed day `null` means `true` unless
+                      [HolidayEditApi::$a_event](/Wl/Holiday/Edit/HolidayEdit.json) is sent.
+                  is_all_service:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the closed day cancels all the services.
+
+                      `true` cancels all the services, `false` only the ones of [HolidayEditApi::$a_service](/Wl/Holiday/Edit/HolidayEdit.json).
+
+                      For `post()`, `null` keeps the stored value of an edited closed day, or sets `false` when
+                      [HolidayEditApi::$a_service](/Wl/Holiday/Edit/HolidayEdit.json) is sent. For a new closed day `null` means `true` unless
+                      [HolidayEditApi::$a_service](/Wl/Holiday/Edit/HolidayEdit.json) is sent.
+                  is_business_scale:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the closed day closes the whole business, all of its locations.
+
+                      `true` closes the whole business: [HolidayEditApi::$k_location](/Wl/Holiday/Edit/HolidayEdit.json) must not be sent then. `false` closes one
+                      location: the sent [HolidayEditApi::$k_location](/Wl/Holiday/Edit/HolidayEdit.json), or the stored location of an edited closed day.
+
+                      For `post()`, `null` keeps the scale of an edited closed day, and closes the whole
+                      business by a new closed day unless [HolidayEditApi::$k_location](/Wl/Holiday/Edit/HolidayEdit.json) is sent. Only the staff that may manage
+                      all the locations may close a whole business that has several locations.
+                  is_inform_mail:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the clients of [HolidayEditApi::$a_inform_client](/Wl/Holiday/Edit/HolidayEdit.json) are informed by email.
+
+                      `get()` returns `false`. `null` does not inform by email.
+                  is_inform_push:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the clients of [HolidayEditApi::$a_inform_client](/Wl/Holiday/Edit/HolidayEdit.json) are informed by a push notification.
+
+                      `get()` returns `false`. `null` does not inform by a push notification.
+                  is_inform_sms:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the clients of [HolidayEditApi::$a_inform_client](/Wl/Holiday/Edit/HolidayEdit.json) are informed by SMS.
+
+                      `get()` returns `false`. `null` does not inform by SMS.
+                  k_location:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      The key of the location that the closed day closes.
+
+                      `get()` returns `null` for a closed day of the whole business. For
+                      `post()`, `null` or an empty string means that the location is not sent; see
+                      [HolidayEditApi::$is_business_scale](/Wl/Holiday/Edit/HolidayEdit.json).
+                  text_business_mail:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      The addresses that receive the copy of the email that informs the clients, separated by commas, at most 65535
+                      bytes.
+
+                      `get()` returns an empty string. `null` means an empty string.
+                  text_business_name:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      The name of the sender of the email that informs the clients, at most 65535 bytes.
+
+                      `get()` returns an empty string. `null` means an empty string: the name of the business.
+                  text_business_reply:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      The address for the replies to the email that informs the clients, at most 65535 bytes.
+
+                      `get()` returns an empty string. `null` means an empty string.
+                  text_campaign:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      The name of the campaign that tracks the email that informs the clients, at most 1024 bytes.
+
+                      `get()` returns an empty string. `null` means an empty string: no campaign.
+                  text_mail:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      The plain text of the email that informs the clients, at most 1048576 bytes.
+
+                      `get()` returns the default text of the email about a visit canceled by the staff. `null`
+                      uses that default text. Required not to be empty when [HolidayEditApi::$is_inform_mail](/Wl/Holiday/Edit/HolidayEdit.json) is `true`.
+                  text_mail_subject:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      The subject of the email that informs the clients, at most 65535 bytes.
+
+                      `get()` returns the default subject of the email about a visit canceled by the staff.
+                      `null` uses that default subject.
+                  text_push:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      The text of the push notification that informs the clients, at most 65535 bytes.
+
+                      `get()` returns the default text of the notification about a visit canceled by the staff.
+                      `null` uses that default text. Required not to be empty when [HolidayEditApi::$is_inform_push](/Wl/Holiday/Edit/HolidayEdit.json) is `true`.
+                  text_sms:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      The text of the SMS that informs the clients, at most 65535 bytes.
+
+                      `get()` returns the default text of the SMS about a visit canceled by the staff. `null`
+                      uses that default text. Required not to be empty when [HolidayEditApi::$is_inform_sms](/Wl/Holiday/Edit/HolidayEdit.json) is `true`.
+                  text_title:
+                    type:
+                      - string
+                      - 'null'
+                    maxLength: 1024
+                    description: |-
+                      The title of the closed day, at most 1024 characters. The spaces at its start and at its end are removed.
+
+                      `get()` returns an empty string for a new closed day. Required to create a closed day.
+                      `null` keeps the stored title of an edited closed day.
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Returns a closed day.'
+      description: |-
+        Returns the dates, the title, the scale and the classes, the events and the services of the closed day, and
+        the default texts that inform the clients about the cancellation of their visits. Without the key of a closed
+        day returns the values of a new closed day: today, for the whole business, cancelling all the classes, the
+        events and the services.
+      tags:
+        - Holidays
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'The key of the business of the closed day.'
+        -
+          name: k_holiday
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+          description: |-
+            The key of the closed day to show, to edit or to remove.
+
+            `null` for `get()` returns the values of a new closed day, and for
+            `post()` creates a new closed day. `delete()` requires the key.
+      x-instance-get-key: 'k_business,k_holiday'
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+    post:
+      operationId: Wl.Holiday.Edit.HolidayEdit.post
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  k_holiday_save:
+                    type:
+                      - string
+                      - 'null'
+                    description: 'The key of the saved closed day: the key of the new closed day when a closed day is created.'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Creates or edits a closed day.'
+      description: |-
+        Creates a new closed day of the business when no key of a closed day is sent, and edits the closed day
+        otherwise. An edit changes only the fields that are sent and keeps the stored values of the others. The saving
+        cancels the visits of the dates of the closed day and informs the clients of
+        [HolidayEditApi::$a_inform_client](/Wl/Holiday/Edit/HolidayEdit.json) in the ways that are switched on. Returns the key of the saved closed
+        day in the field [HolidayEditApi::$k_holiday_save](/Wl/Holiday/Edit/HolidayEdit.json).
+      tags:
+        - Holidays
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'The key of the business of the closed day.'
+        -
+          name: k_holiday
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+          description: |-
+            The key of the closed day to show, to edit or to remove.
+
+            `null` for `get()` returns the values of a new closed day, and for
+            `post()` creates a new closed day. `delete()` requires the key.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                a_class:
+                  type:
+                    - array
+                    - 'null'
+                  description: |-
+                    The classes that the closed day cancels, a list of keys. Taken into account only when
+                    [HolidayEditApi::$is_all_class](/Wl/Holiday/Edit/HolidayEdit.json) is `false`.
+
+                    `get()` returns the stored list. For `post()` a sent list replaces
+                    the stored one, and sets [HolidayEditApi::$is_all_class](/Wl/Holiday/Edit/HolidayEdit.json) to `false` when that field is not sent. `null`
+                    keeps the stored list of an edited closed day, and gives a new closed day an empty one.
+                  items:
+                    type: string
+                a_event:
+                  type:
+                    - array
+                    - 'null'
+                  description: |-
+                    The events that the closed day cancels, a list of keys. Taken into account only when
+                    [HolidayEditApi::$is_all_event](/Wl/Holiday/Edit/HolidayEdit.json) is `false`.
+
+                    `get()` returns the stored list. For `post()` a sent list replaces
+                    the stored one, and sets [HolidayEditApi::$is_all_event](/Wl/Holiday/Edit/HolidayEdit.json) to `false` when that field is not sent. `null`
+                    keeps the stored list of an edited closed day, and gives a new closed day an empty one.
+                  items:
+                    type: string
+                a_inform_client:
+                  type:
+                    - array
+                    - 'null'
+                  description: |-
+                    The clients to inform about the cancellation of their visits, a list of keys of users.
+
+                    Each client must be one of the clients whose visits the closed day cancels, as [HolidayAffectApi](/Wl/Holiday/Edit/HolidayAffect.json) lists
+                    them. When every way to inform ([HolidayEditApi::$is_inform_mail](/Wl/Holiday/Edit/HolidayEdit.json), [HolidayEditApi::$is_inform_push](/Wl/Holiday/Edit/HolidayEdit.json),
+                    [HolidayEditApi::$is_inform_sms](/Wl/Holiday/Edit/HolidayEdit.json)) is switched off, nobody is informed. When a way to inform is switched on,
+                    only the clients of the list are informed; `null` informs every client whose visit the closed day cancels, and an
+                    empty list is refused.
+
+                    `get()` always returns `null`: the list is not stored with the closed day.
+                  items:
+                    type: string
+                a_service:
+                  type:
+                    - array
+                    - 'null'
+                  description: |-
+                    The services that the closed day cancels, a list of keys. Taken into account only when
+                    [HolidayEditApi::$is_all_service](/Wl/Holiday/Edit/HolidayEdit.json) is `false`.
+
+                    `get()` returns the stored list. For `post()` a sent list replaces
+                    the stored one, and sets [HolidayEditApi::$is_all_service](/Wl/Holiday/Edit/HolidayEdit.json) to `false` when that field is not sent. `null`
+                    keeps the stored list of an edited closed day, and gives a new closed day an empty one.
+                  items:
+                    type: string
+                dl_end:
+                  type:
+                    - string
+                    - 'null'
+                  format: date
+                  description: |-
+                    The last date of the closed day, in the time zone of its location or, for the whole business, of the business.
+                    For example `2026-12-31`.
+
+                    `get()` returns today for a new closed day. Required to create a closed day. `null` keeps
+                    the stored date of an edited closed day.
+                dl_start:
+                  type:
+                    - string
+                    - 'null'
+                  format: date
+                  description: |-
+                    The first date of the closed day, in the time zone of its location or, for the whole business, of the
+                    business. For example `2026-12-24`.
+
+                    `get()` returns today for a new closed day. Required to create a closed day. `null` keeps
+                    the stored date of an edited closed day.
+                html_mail:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    The HTML of the email that informs the clients, at most 1048576 bytes.
+
+                    `get()` returns the default text of the email about a visit canceled by the staff. `null`
+                    uses that default text. Required not to be empty when [HolidayEditApi::$is_inform_mail](/Wl/Holiday/Edit/HolidayEdit.json) is `true`.
+                id_mail_copy_business:
+                  $ref: '#/components/schemas/RsMailCopySid'
+                  description: |-
+                    The kind of the copy of the email that informs the clients, sent to the address of the business: one of
+                    [RsMailCopySid](#/components/schemas/RsMailCopySid) constants, or `0` for no copy.
+
+                    `get()` returns `0`. `null` sends no copy.
+                is_all_class:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the closed day cancels all the classes.
+
+                    `true` cancels all the classes, `false` only the ones of [HolidayEditApi::$a_class](/Wl/Holiday/Edit/HolidayEdit.json).
+
+                    For `post()`, `null` keeps the stored value of an edited closed day, or sets `false` when
+                    [HolidayEditApi::$a_class](/Wl/Holiday/Edit/HolidayEdit.json) is sent. For a new closed day `null` means `true` unless
+                    [HolidayEditApi::$a_class](/Wl/Holiday/Edit/HolidayEdit.json) is sent.
+                is_all_event:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the closed day cancels all the events.
+
+                    `true` cancels all the events, `false` only the ones of [HolidayEditApi::$a_event](/Wl/Holiday/Edit/HolidayEdit.json).
+
+                    For `post()`, `null` keeps the stored value of an edited closed day, or sets `false` when
+                    [HolidayEditApi::$a_event](/Wl/Holiday/Edit/HolidayEdit.json) is sent. For a new closed day `null` means `true` unless
+                    [HolidayEditApi::$a_event](/Wl/Holiday/Edit/HolidayEdit.json) is sent.
+                is_all_service:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the closed day cancels all the services.
+
+                    `true` cancels all the services, `false` only the ones of [HolidayEditApi::$a_service](/Wl/Holiday/Edit/HolidayEdit.json).
+
+                    For `post()`, `null` keeps the stored value of an edited closed day, or sets `false` when
+                    [HolidayEditApi::$a_service](/Wl/Holiday/Edit/HolidayEdit.json) is sent. For a new closed day `null` means `true` unless
+                    [HolidayEditApi::$a_service](/Wl/Holiday/Edit/HolidayEdit.json) is sent.
+                is_business_scale:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the closed day closes the whole business, all of its locations.
+
+                    `true` closes the whole business: [HolidayEditApi::$k_location](/Wl/Holiday/Edit/HolidayEdit.json) must not be sent then. `false` closes one
+                    location: the sent [HolidayEditApi::$k_location](/Wl/Holiday/Edit/HolidayEdit.json), or the stored location of an edited closed day.
+
+                    For `post()`, `null` keeps the scale of an edited closed day, and closes the whole
+                    business by a new closed day unless [HolidayEditApi::$k_location](/Wl/Holiday/Edit/HolidayEdit.json) is sent. Only the staff that may manage
+                    all the locations may close a whole business that has several locations.
+                is_inform_mail:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the clients of [HolidayEditApi::$a_inform_client](/Wl/Holiday/Edit/HolidayEdit.json) are informed by email.
+
+                    `get()` returns `false`. `null` does not inform by email.
+                is_inform_push:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the clients of [HolidayEditApi::$a_inform_client](/Wl/Holiday/Edit/HolidayEdit.json) are informed by a push notification.
+
+                    `get()` returns `false`. `null` does not inform by a push notification.
+                is_inform_sms:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the clients of [HolidayEditApi::$a_inform_client](/Wl/Holiday/Edit/HolidayEdit.json) are informed by SMS.
+
+                    `get()` returns `false`. `null` does not inform by SMS.
+                k_location:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    The key of the location that the closed day closes.
+
+                    `get()` returns `null` for a closed day of the whole business. For
+                    `post()`, `null` or an empty string means that the location is not sent; see
+                    [HolidayEditApi::$is_business_scale](/Wl/Holiday/Edit/HolidayEdit.json).
+                text_business_mail:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    The addresses that receive the copy of the email that informs the clients, separated by commas, at most 65535
+                    bytes.
+
+                    `get()` returns an empty string. `null` means an empty string.
+                text_business_name:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    The name of the sender of the email that informs the clients, at most 65535 bytes.
+
+                    `get()` returns an empty string. `null` means an empty string: the name of the business.
+                text_business_reply:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    The address for the replies to the email that informs the clients, at most 65535 bytes.
+
+                    `get()` returns an empty string. `null` means an empty string.
+                text_campaign:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    The name of the campaign that tracks the email that informs the clients, at most 1024 bytes.
+
+                    `get()` returns an empty string. `null` means an empty string: no campaign.
+                text_mail:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    The plain text of the email that informs the clients, at most 1048576 bytes.
+
+                    `get()` returns the default text of the email about a visit canceled by the staff. `null`
+                    uses that default text. Required not to be empty when [HolidayEditApi::$is_inform_mail](/Wl/Holiday/Edit/HolidayEdit.json) is `true`.
+                text_mail_subject:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    The subject of the email that informs the clients, at most 65535 bytes.
+
+                    `get()` returns the default subject of the email about a visit canceled by the staff.
+                    `null` uses that default subject.
+                text_push:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    The text of the push notification that informs the clients, at most 65535 bytes.
+
+                    `get()` returns the default text of the notification about a visit canceled by the staff.
+                    `null` uses that default text. Required not to be empty when [HolidayEditApi::$is_inform_push](/Wl/Holiday/Edit/HolidayEdit.json) is `true`.
+                text_sms:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    The text of the SMS that informs the clients, at most 65535 bytes.
+
+                    `get()` returns the default text of the SMS about a visit canceled by the staff. `null`
+                    uses that default text. Required not to be empty when [HolidayEditApi::$is_inform_sms](/Wl/Holiday/Edit/HolidayEdit.json) is `true`.
+                text_title:
+                  type:
+                    - string
+                    - 'null'
+                  maxLength: 1024
+                  description: |-
+                    The title of the closed day, at most 1024 characters. The spaces at its start and at its end are removed.
+
+                    `get()` returns an empty string for a new closed day. Required to create a closed day.
+                    `null` keeps the stored title of an edited closed day.
+      x-instance-get-key: 'k_business,k_holiday'
       x-rate-limit:
         -
           limit: 200000
@@ -146779,7 +147807,7 @@ paths:
           required: true
           schema:
             type: string
-          description: 'The client the offer would be shown to.'
+          description: 'The client the offer would be shown to. It must be the signed-in user.'
       x-rate-limit:
         -
           limit: 200000
@@ -146835,7 +147863,7 @@ paths:
                   description: 'The offer the action is about.'
                 uid:
                   type: string
-                  description: 'The client the action is about.'
+                  description: 'The client the action is about. It must be the signed-in user.'
               required:
                 - id_action
                 - k_business
