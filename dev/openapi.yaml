@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261208114215
+  version: 1.1.20261208123814
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -29457,7 +29457,11 @@ paths:
                 properties:
                   a_location:
                     type: array
-                    description: 'The keys of the locations where this video is available.'
+                    description: |-
+                      The keys of the locations where this video is available.
+
+                      In POST requests, on an edit the stored locations are kept if this field is not sent. To remove all the
+                      locations, send an empty list (`a_location[]=` or `[]` in JSON). Empty items of the list are ignored.
                     items:
                       type: string
                   a_staff:
@@ -29490,20 +29494,35 @@ paths:
                       - text_name
                       - uid_staff
                   a_staff_uid:
-                    type: array
+                    type:
+                      - array
+                      - 'null'
                     description: |-
                       The user IDs of the staff members who are on the video (authoritative list for who is assigned to the video).
                       Use this field instead of [VideoElementApi::$a_staff](/Wl/Video/VideoElement.json) in POST requests.
+
+                      In POST requests, on an edit the stored staff members are kept if neither this field nor
+                      [VideoElementApi::$a_staff](/Wl/Video/VideoElement.json) is sent. To remove all the staff members, send an empty list
+                      (`a_staff_uid[]=` or `[]` in JSON). Empty items of the list are ignored.
+                      This will be `null` in a POST request that does not send this field.
                     items:
                       type: string
                   a_video_category:
                     type: array
-                    description: 'The video category keys where this video can be found.'
+                    description: |-
+                      The video category keys where this video can be found.
+
+                      In POST requests, at least one category is required: on a create this field must be sent, on an edit the stored
+                      categories are kept if this field is not sent. The list cannot be cleared. Empty items of the list are ignored.
                     items:
                       type: string
                   a_video_tag:
                     type: array
-                    description: 'The video tag keys.'
+                    description: |-
+                      The video tag keys.
+
+                      In POST requests, on an edit the stored tags are kept if this field is not sent. To remove all the tags, send an
+                      empty list (`a_video_tag[]=` or `[]` in JSON). Empty items of the list are ignored.
                     items:
                       type: string
                   dtl_publish:
@@ -29515,6 +29534,8 @@ paths:
                       The date and time when the video was published.
 
                       This will be `null` if the published date is not set yet.
+
+                      In POST requests, on an edit the stored date is kept if this field is not sent. An empty string clears the date.
                   dtl_unpublish:
                     type:
                       - string
@@ -29524,17 +29545,29 @@ paths:
                       The date and time when the video was unpublished.
 
                       This will be `null` if the unpublished date is not set yet.
+
+                      In POST requests, on an edit the stored date is kept if this field is not sent. An empty string clears the date.
                   dtl_upload:
                     type: string
                     format: date-time
                     description: 'The date when the video was uploaded.'
                   html_embed:
                     type: string
-                    description: 'The video embed code.'
+                    description: |-
+                      The video embed code.
+
+                      In POST requests, on an edit the stored embed code is kept if this field is not sent or is an empty string.
                   i_calorie:
-                    type: integer
+                    type:
+                      - integer
+                      - 'null'
                     format: int32
-                    description: 'The count of burned calories associated with the video.'
+                    description: |-
+                      The count of burned calories associated with the video.
+
+                      In POST requests, it may not be negative. On an edit the stored count is kept if this field is not sent, and
+                      on a create it is `0`. An empty string sets `0`.
+                      This will be `null` in a POST request that does not send this field.
                   i_current_percent:
                     type: integer
                     format: int32
@@ -29563,17 +29596,26 @@ paths:
                     description: |-
                       [YesNoSid::NO](#/components/schemas/Core.Sid.YesNoSid) if the video is available in all locations.
                       [YesNoSid::YES](#/components/schemas/Core.Sid.YesNoSid) if the video is available only in certain locations.
+
+                      In POST requests, on an edit the stored value is kept if this field is not sent.
                   id_source:
                     $ref: '#/components/schemas/Wl.Video.VideoSourceSid'
                     description: |-
                       Source of the video.
 
                       One of [VideoSourceSid](#/components/schemas/Wl.Video.VideoSourceSid) constants.
+
+                      In POST requests, on an edit the stored source is kept if this field is not sent, and on a create it is
+                      [VideoSourceSid::UPLOAD](#/components/schemas/Wl.Video.VideoSourceSid).
+                      This will be `null` in a POST request that does not send this field, and in a GET request for a video whose
+                      source is not stored.
                   is_calorie:
                     type: boolean
                     description: |-
                       If `true`, the calorie count will be displayed on the video.
                       If `false`, the calorie count will be hidden on the video.
+
+                      In POST requests, on an edit the stored value is kept if this field is not sent.
                   is_converted:
                     type: boolean
                     description: |-
@@ -29587,6 +29629,8 @@ paths:
                     description: |-
                       If `true`, the video level for the video is enabled.
                       If `false`, the video level for the video is disabled.
+
+                      In POST requests, on an edit the stored value is kept if this field is not sent.
                   json_setup:
                     type: string
                     description: |-
@@ -29606,12 +29650,19 @@ paths:
                     description: 'The binary string video key.'
                   k_video_category_primary:
                     type: string
-                    description: 'The video category primary key.'
+                    description: |-
+                      The video category primary key.
+
+                      In POST requests, it must be one of [VideoElementApi::$a_video_category](/Wl/Video/VideoElement.json). On an edit the stored primary
+                      category is kept if this field is not sent.
                   k_video_level:
                     type: string
                     description: |-
                       The video level key.
                       This will be `0` if `All Levels` is selected.
+
+                      In POST requests, on an edit the stored level is kept if this field is not sent. `0` or an empty string selects
+                      `All Levels`.
                   s_preview_video_key:
                     type:
                       - string
@@ -29633,8 +29684,18 @@ paths:
                     type: string
                     description: 'The video level name.'
                   text_title:
-                    type: string
-                    description: 'The video name.'
+                    type:
+                      - string
+                      - 'null'
+                    minLength: 3
+                    maxLength: 255
+                    description: |-
+                      The video name.
+
+                      In POST requests, it is trimmed and must be 3 to 255 characters long and at most 255 bytes long in UTF-8. It is
+                      required on a create. On an edit the stored name is kept if this field is not sent, and it cannot be cleared.
+                      This will be `null` in a POST request that does not send this field, and in a GET request for a video that has
+                      no name in any language.
                   url_thumbnail:
                     type: string
                     description: 'The URL of the video thumbnail.'
@@ -29667,24 +29728,31 @@ paths:
                     type: string
                     description: 'The direct URL of the video for iframe.'
                   xml_description:
-                    type: string
-                    description: 'The video description.'
+                    type:
+                      - string
+                      - 'null'
+                    maxLength: 10240
+                    description: |-
+                      The video description.
+
+                      In POST requests, it must be at most `DESCRIPTION_LENGTH_MAX` characters long. On an edit
+                      the stored description is kept if this field is not sent, and on a create it is empty. An empty string clears
+                      the description.
+                      This will be `null` in a POST request that does not send this field, and in a GET request for a video that has
+                      no name in any language.
                 required:
                   - a_location
                   - a_staff
                   - a_staff_info
-                  - a_staff_uid
                   - a_video_category
                   - a_video_tag
                   - dtl_upload
                   - html_embed
-                  - i_calorie
                   - i_current_percent
                   - i_current_time
                   - i_duration
                   - i_watch
                   - id_location_select
-                  - id_source
                   - is_calorie
                   - is_converted
                   - is_published
@@ -29697,11 +29765,9 @@ paths:
                   - show_level
                   - show_view
                   - text_level_title
-                  - text_title
                   - url_thumbnail
                   - url_video_direct
                   - url_video_frame
-                  - xml_description
         '400':
           $ref: '#/components/responses/400'
         '401':
@@ -29796,6 +29862,17 @@ paths:
         staff assignments, and access settings. When no video key is provided, a new record is
         created; otherwise the existing record is updated. Requires backend access with the
         video library management privilege and an active video subscription.
+
+        On an edit, a field that is not sent keeps its stored value, and the checks run on the values that are saved.
+        An empty string clears a scalar field: the publish dates, the description, the calories (to `0`) and the level
+        (to all levels). A list is cleared by an empty list: `name[]=` in a form or `[]` in JSON; empty items of a list
+        are ignored. The categories and the name cannot be cleared, and an empty embed code keeps the stored one.
+
+        The error codes: a missing name on a create is `title-empty`; a name shorter than 3 characters is
+        `value-too-short`; a name or a description that is too long is `value-too-long` (`value-byte-too-long` for a
+        name longer than 255 bytes); a missing or empty list of the categories is `category-empty`; a negative number of
+        calories is `rule-value-min`. An edit that sends the description without the name is refused with `title-empty`
+        when the video has no name in the language of the request.
       tags:
         - Videos
       parameters:
@@ -29846,7 +29923,11 @@ paths:
               properties:
                 a_location:
                   type: array
-                  description: 'The keys of the locations where this video is available.'
+                  description: |-
+                    The keys of the locations where this video is available.
+
+                    In POST requests, on an edit the stored locations are kept if this field is not sent. To remove all the
+                    locations, send an empty list (`a_location[]=` or `[]` in JSON). Empty items of the list are ignored.
                   items:
                     type: string
                 a_staff:
@@ -29862,20 +29943,35 @@ paths:
                   items:
                     type: string
                 a_staff_uid:
-                  type: array
+                  type:
+                    - array
+                    - 'null'
                   description: |-
                     The user IDs of the staff members who are on the video (authoritative list for who is assigned to the video).
                     Use this field instead of [VideoElementApi::$a_staff](/Wl/Video/VideoElement.json) in POST requests.
+
+                    In POST requests, on an edit the stored staff members are kept if neither this field nor
+                    [VideoElementApi::$a_staff](/Wl/Video/VideoElement.json) is sent. To remove all the staff members, send an empty list
+                    (`a_staff_uid[]=` or `[]` in JSON). Empty items of the list are ignored.
+                    This will be `null` in a POST request that does not send this field.
                   items:
                     type: string
                 a_video_category:
                   type: array
-                  description: 'The video category keys where this video can be found.'
+                  description: |-
+                    The video category keys where this video can be found.
+
+                    In POST requests, at least one category is required: on a create this field must be sent, on an edit the stored
+                    categories are kept if this field is not sent. The list cannot be cleared. Empty items of the list are ignored.
                   items:
                     type: string
                 a_video_tag:
                   type: array
-                  description: 'The video tag keys.'
+                  description: |-
+                    The video tag keys.
+
+                    In POST requests, on an edit the stored tags are kept if this field is not sent. To remove all the tags, send an
+                    empty list (`a_video_tag[]=` or `[]` in JSON). Empty items of the list are ignored.
                   items:
                     type: string
                 dtl_publish:
@@ -29887,6 +29983,8 @@ paths:
                     The date and time when the video was published.
 
                     This will be `null` if the published date is not set yet.
+
+                    In POST requests, on an edit the stored date is kept if this field is not sent. An empty string clears the date.
                 dtl_unpublish:
                   type:
                     - string
@@ -29896,17 +29994,29 @@ paths:
                     The date and time when the video was unpublished.
 
                     This will be `null` if the unpublished date is not set yet.
+
+                    In POST requests, on an edit the stored date is kept if this field is not sent. An empty string clears the date.
                 file_video:
                   type: string
                   format: binary
                   description: 'Video file.'
                 html_embed:
                   type: string
-                  description: 'The video embed code.'
+                  description: |-
+                    The video embed code.
+
+                    In POST requests, on an edit the stored embed code is kept if this field is not sent or is an empty string.
                 i_calorie:
-                  type: integer
+                  type:
+                    - integer
+                    - 'null'
                   format: int32
-                  description: 'The count of burned calories associated with the video.'
+                  description: |-
+                    The count of burned calories associated with the video.
+
+                    In POST requests, it may not be negative. On an edit the stored count is kept if this field is not sent, and
+                    on a create it is `0`. An empty string sets `0`.
+                    This will be `null` in a POST request that does not send this field.
                 i_duration:
                   type: integer
                   format: int32
@@ -29923,30 +30033,48 @@ paths:
                   description: |-
                     [YesNoSid::NO](#/components/schemas/Core.Sid.YesNoSid) if the video is available in all locations.
                     [YesNoSid::YES](#/components/schemas/Core.Sid.YesNoSid) if the video is available only in certain locations.
+
+                    In POST requests, on an edit the stored value is kept if this field is not sent.
                 id_source:
                   $ref: '#/components/schemas/Wl.Video.VideoSourceSid'
                   description: |-
                     Source of the video.
 
                     One of [VideoSourceSid](#/components/schemas/Wl.Video.VideoSourceSid) constants.
+
+                    In POST requests, on an edit the stored source is kept if this field is not sent, and on a create it is
+                    [VideoSourceSid::UPLOAD](#/components/schemas/Wl.Video.VideoSourceSid).
+                    This will be `null` in a POST request that does not send this field, and in a GET request for a video whose
+                    source is not stored.
                 is_calorie:
                   type: boolean
                   description: |-
                     If `true`, the calorie count will be displayed on the video.
                     If `false`, the calorie count will be hidden on the video.
+
+                    In POST requests, on an edit the stored value is kept if this field is not sent.
                 is_video_level:
                   type: boolean
                   description: |-
                     If `true`, the video level for the video is enabled.
                     If `false`, the video level for the video is disabled.
+
+                    In POST requests, on an edit the stored value is kept if this field is not sent.
                 k_video_category_primary:
                   type: string
-                  description: 'The video category primary key.'
+                  description: |-
+                    The video category primary key.
+
+                    In POST requests, it must be one of [VideoElementApi::$a_video_category](/Wl/Video/VideoElement.json). On an edit the stored primary
+                    category is kept if this field is not sent.
                 k_video_level:
                   type: string
                   description: |-
                     The video level key.
                     This will be `0` if `All Levels` is selected.
+
+                    In POST requests, on an edit the stored level is kept if this field is not sent. `0` or an empty string selects
+                    `All Levels`.
                 s_command:
                   type: string
                   description: 'The action that must be performed to the video thumbnail image.'
@@ -29970,24 +30098,41 @@ paths:
                   type: string
                   description: 'The video thumbnail.'
                 text_title:
-                  type: string
-                  description: 'The video name.'
+                  type:
+                    - string
+                    - 'null'
+                  minLength: 3
+                  maxLength: 255
+                  description: |-
+                    The video name.
+
+                    In POST requests, it is trimmed and must be 3 to 255 characters long and at most 255 bytes long in UTF-8. It is
+                    required on a create. On an edit the stored name is kept if this field is not sent, and it cannot be cleared.
+                    This will be `null` in a POST request that does not send this field, and in a GET request for a video that has
+                    no name in any language.
                 xml_description:
-                  type: string
-                  description: 'The video description.'
+                  type:
+                    - string
+                    - 'null'
+                  maxLength: 10240
+                  description: |-
+                    The video description.
+
+                    In POST requests, it must be at most `DESCRIPTION_LENGTH_MAX` characters long. On an edit
+                    the stored description is kept if this field is not sent, and on a create it is empty. An empty string clears
+                    the description.
+                    This will be `null` in a POST request that does not send this field, and in a GET request for a video that has
+                    no name in any language.
               required:
                 - a_location
                 - a_staff
-                - a_staff_uid
                 - a_video_category
                 - a_video_tag
                 - file_video
                 - html_embed
-                - i_calorie
                 - i_duration
                 - i_file_upload_size
                 - id_location_select
-                - id_source
                 - is_calorie
                 - is_video_level
                 - k_video_category_primary
@@ -29996,8 +30141,6 @@ paths:
                 - s_file_upload_id
                 - s_file_upload_name
                 - s_thumbnail
-                - text_title
-                - xml_description
       x-instance-get-key: 'k_business,k_video,is_backend'
       x-rate-limit:
         -
@@ -30067,7 +30210,10 @@ paths:
               properties:
                 html_embed:
                   type: string
-                  description: 'The video embed code.'
+                  description: |-
+                    The video embed code.
+
+                    In POST requests, on an edit the stored embed code is kept if this field is not sent or is an empty string.
               required:
                 - html_embed
       x-instance-get-key: 'k_business,k_video,is_backend'
@@ -30815,7 +30961,8 @@ paths:
                     description: |-
                       Key of the review that was featured before this call and is not featured now.
 
-                      Empty string if no review of the business was featured before, or if it is the review of this call.
+                      Empty string if no review of the business was featured before, if it is the review of this call, or if the call
+                      stops featuring.
                 required:
                   - k_review_replace
         '400':
@@ -30833,8 +30980,8 @@ paths:
       summary: 'Updates the featured status of the given review for the business.'
       description: |-
         If featuring the review, unfeatures the currently featured review of the business and marks the specified
-        review as featured; if unfeaturing, clears the featured flag of the business. Only a published review can be
-        featured. The current user must have the privilege to manage client reviews and access to the location of the
+        review as featured; if unfeaturing, clears the featured flag of the given review alone. Only a published review
+        can be featured. The current user must have the privilege to manage client reviews and access to the location of the
         review.
       tags:
         - Reviews
@@ -83162,6 +83309,9 @@ paths:
                   type: object
                   description: 'Data for Quick Buy. Empty array if this is not a Quick Buy session.'
                   properties:
+                    a_visit:
+                      type: array
+                      description: 'Visits of a group booking to pay for, the keys of the array.'
                     id_table:
                       $ref: '#/components/schemas/Wl.Catalog.QuickPurchaseTypeSid'
                       description: |-
@@ -83183,6 +83333,7 @@ paths:
                       type: string
                       description: 'User that Quick Buy performed for.'
                   required:
+                    - a_visit
                     - id_table
                     - is_quick_buy
                     - k_appointment
@@ -87052,6 +87203,9 @@ paths:
                   type: object
                   description: 'Data for Quick Buy. Empty array if this is not a Quick Buy session.'
                   properties:
+                    a_visit:
+                      type: array
+                      description: 'Visits of a group booking to pay for, the keys of the array.'
                     id_table:
                       $ref: '#/components/schemas/Wl.Catalog.QuickPurchaseTypeSid'
                       description: |-
@@ -87073,6 +87227,7 @@ paths:
                       type: string
                       description: 'User that Quick Buy performed for.'
                   required:
+                    - a_visit
                     - id_table
                     - is_quick_buy
                     - k_appointment
@@ -87370,6 +87525,1113 @@ paths:
             type: string
           description: 'Business key, to load resource types for.'
       x-instance-get-key: k_business
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Resource/Edit/ResourceEdit.json:
+    delete:
+      operationId: Wl.Resource.Edit.ResourceEdit.delete
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_delete:
+                    type: object
+                    description: |-
+                      Count of the records of the removed asset that were removed with it.
+
+                      Each count is the count of the records that existed right before the removal:
+                    properties:
+                      i_bundle:
+                        type: integer
+                        format: int32
+                        description: 'Records of the asset in the bundles of services.'
+                      i_busy:
+                        type: integer
+                        format: int32
+                        description: 'Records of the use of the asset by bookings.'
+                      i_class_tab:
+                        type: integer
+                        format: int32
+                        description: 'Records of the asset in the Book Now tabs.'
+                      i_discount_code:
+                        type: integer
+                        format: int32
+                        description: 'Records of the asset in the discount codes.'
+                      i_drop_in:
+                        type: integer
+                        format: int32
+                        description: 'Records of the asset in the drop-in purchases.'
+                      i_makeup_policy:
+                        type: integer
+                        format: int32
+                        description: 'Records of the asset in the make-up policy of the business.'
+                      i_promotion:
+                        type: integer
+                        format: int32
+                        description: 'Records of the asset in the purchase options.'
+                      i_session_pass:
+                        type: integer
+                        format: int32
+                        description: 'Session passes of the asset.'
+                      i_shop_product:
+                        type: integer
+                        format: int32
+                        description: 'Records of the QUICK buy products of the asset.'
+                      i_work_period:
+                        type: integer
+                        format: int32
+                        description: 'Records of the working hours of the asset.'
+                    required:
+                      - i_bundle
+                      - i_busy
+                      - i_class_tab
+                      - i_discount_code
+                      - i_drop_in
+                      - i_makeup_policy
+                      - i_promotion
+                      - i_session_pass
+                      - i_shop_product
+                      - i_work_period
+                required:
+                  - a_delete
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Removes the asset.'
+      description: |-
+        The asset is removed with every record of it: its bookings, its working hours, its records in the purchase
+        options, the discount codes and the bundles. An asset used by an active service, by a class session that is
+        not over, or reserved for a session that is not over, is not removed; nor is an asset bought in a purchase.
+        Returns the count of the records of each kind that were removed with the asset.
+      tags:
+        - Resources
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business of the asset.'
+        -
+          name: k_resource
+          in: query
+          required: true
+          schema:
+            type: string
+          description: "Key of the asset. `'0'` for a new asset."
+      x-instance-get-key: 'k_business,k_resource'
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+    get:
+      operationId: Wl.Resource.Edit.ResourceEdit.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_resource:
+                    type: object
+                    description: |-
+                      Settings of the asset.
+
+                      `get()` returns every setting. For an asset of an off-site venue category
+                       it returns only `i_quantity`, `is_active`, `k_city`,
+                      `k_location`, `s_description`, `s_title`, `text_address`, `text_guide` and `text_postal`; the keys in brackets
+                      are absent then.
+
+                      `post()` takes any part of the settings: a key that is not sent keeps its saved value,
+                      or the value of a new asset. A `null` value takes the default value of the setting. An asset of an off-site
+                      venue category takes only its own settings.
+
+                      While the booking is off (`is_book` is `false`), the prices, the purchase rule, the deposit, the taxes and the
+                      booking interval are kept as they are; the other settings of the booking are cleared, as on the page.
+
+                      The settings:
+                    properties:
+                      a_class_tab:
+                        type: array
+                        description: |-
+                          Keys of the Book Now tabs of the assets in which the asset is shown. `'0'` is the default tab of the assets
+                          of the business.
+                        items:
+                          type: string
+                      a_member_group_book_window:
+                        type: object
+                        description: |-
+                          Booking windows of the member groups, while `is_member_group_book_window` is set. The keys are the keys of
+                          the member groups ; each value:
+                        properties:
+                          i_book_future:
+                            type: integer
+                            format: int32
+                            description: 'Clients of the group may book at most this time before the start of a session.'
+                          id_book_future:
+                            $ref: '#/components/schemas/ADurationSid'
+                            description: 'Unit of `i_book_future`. One of [ADurationSid](#/components/schemas/ADurationSid) constants.'
+                        required:
+                          - i_book_future
+                          - id_book_future
+                      a_period:
+                        type: object
+                        description: 'Booking durations and their prices. The keys are the durations in minutes; each value:'
+                        properties:
+                          id_price:
+                            $ref: '#/components/schemas/RsServicePriceSid'
+                            description: 'Kind of the price. One of [RsServicePriceSid](#/components/schemas/RsServicePriceSid) constants.'
+                          m_price:
+                            type: string
+                            description: 'Price of the duration. `0.00` for a free duration.'
+                        required:
+                          - id_price
+                          - m_price
+                      a_search_tag:
+                        type: array
+                        description: 'Keys of the search tags of the asset.'
+                        items:
+                          type: string
+                      a_shop_product:
+                        type: array
+                        description: 'Keys of the QUICK buy products of the asset, while `is_quick_buy` is set.'
+                        items:
+                          type: string
+                      a_tag:
+                        type: object
+                        description: |-
+                          Revenue categories of the asset, while the booking is on. The keys are the keys of the categories
+                          ; each value:
+                        properties:
+                          is_primary:
+                            type: boolean
+                            description: '`true` if the category is the primary one, `false` otherwise.'
+                        required:
+                          - is_primary
+                      a_tax:
+                        type: array
+                        description: 'Keys of the taxes of the booking, while `is_tax_enable` is set.'
+                        items:
+                          type: string
+                      f_deposit:
+                        type: string
+                        description: |-
+                          Deposit of the booking, while `id_service_require` is [RsServiceRequireSid::ADVANCE](#/components/schemas/RsServiceRequireSid). A percent of
+                          the price while `is_deposit_percent` is set, an amount otherwise.
+                      hide_application:
+                        type: boolean
+                        description: |-
+                          `true` if the asset is hidden in the mobile application, `false` otherwise. Changed by an administrator
+                          only.
+                      i_age_from_month:
+                        type:
+                          - integer
+                          - 'null'
+                        format: int32
+                        description: 'Months of the minimum age of a client. `null` if not set.'
+                      i_age_from_year:
+                        type:
+                          - integer
+                          - 'null'
+                        format: int32
+                        description: 'Years of the minimum age of a client. `null` if not set.'
+                      i_age_to_month:
+                        type:
+                          - integer
+                          - 'null'
+                        format: int32
+                        description: 'Months of the maximum age of a client. `null` if not set.'
+                      i_age_to_year:
+                        type:
+                          - integer
+                          - 'null'
+                        format: int32
+                        description: 'Years of the maximum age of a client. `null` if not set.'
+                      i_angle:
+                        type: integer
+                        format: int32
+                        description: 'Rotation of the shape in degrees, from 0 to 359, while `id_image` is [ImageSid::SHAPE](#/components/schemas/Wl.Resource.Image.ImageSid).'
+                      i_book_before:
+                        type: integer
+                        format: int32
+                        description: 'Clients must book at least this time before the start of a session.'
+                      i_book_future:
+                        type: integer
+                        format: int32
+                        description: 'Clients may book at most this time before the start of a session.'
+                      i_book_open:
+                        type: integer
+                        format: int32
+                        description: 'Minutes after the start of a session in which a client may check in.'
+                      i_book_quick:
+                        type: integer
+                        format: int32
+                        description: 'Look ahead window of the staff.'
+                      i_book_quick_app:
+                        type: integer
+                        format: int32
+                        description: 'Look ahead window of the clients.'
+                      i_cancel:
+                        type: integer
+                        format: int32
+                        description: 'Clients must cancel at least this time before a session to avoid a penalty.'
+                      i_grace_period:
+                        type: integer
+                        format: int32
+                        description: 'Time after a booking in which a client may cancel it without a penalty.'
+                      i_interval:
+                        type: integer
+                        format: int32
+                        description: 'Booking interval in minutes. `0` for the custom interval of `i_interval_hour` and `i_interval_minute`.'
+                      i_interval_hour:
+                        type: integer
+                        format: int32
+                        description: 'Hours of the custom booking interval.'
+                      i_interval_minute:
+                        type: integer
+                        format: int32
+                        description: 'Minutes of the custom booking interval.'
+                      i_padding_after_hour:
+                        type: integer
+                        format: int32
+                        description: 'Hours of the time the asset is blocked after each booking, while `is_padding` is set.'
+                      i_padding_after_minute:
+                        type: integer
+                        format: int32
+                        description: 'Minutes of the time the asset is blocked after each booking, while `is_padding` is set.'
+                      i_padding_before_hour:
+                        type: integer
+                        format: int32
+                        description: 'Hours of the time the asset is blocked before each booking, while `is_padding` is set.'
+                      i_padding_before_minute:
+                        type: integer
+                        format: int32
+                        description: 'Minutes of the time the asset is blocked before each booking, while `is_padding` is set.'
+                      i_promote:
+                        type: integer
+                        format: int32
+                        description: 'Time before a session when a client is moved from the wait list to the active list.'
+                      i_promote_fastest_response:
+                        type: integer
+                        format: int32
+                        description: 'Time before a session in which the clients of the wait list are notified.'
+                      i_promote_require_confirm:
+                        type: integer
+                        format: int32
+                        description: 'Time in which a client must confirm the move from the wait list to the active list.'
+                      i_quantity:
+                        type: integer
+                        format: int32
+                        description: 'Count of the units of the asset, from 1 to 1024.'
+                      i_service_virtual_auto_start:
+                        type: integer
+                        format: int32
+                        description: 'Minutes before a virtual session when it starts automatically.'
+                      i_visit:
+                        type: integer
+                        format: int32
+                        description: 'Count of the visits of a purchase option that a booking takes, while `is_visit_multiple` is set.'
+                      i_wait_list_limit:
+                        type: integer
+                        format: int32
+                        description: 'The maximum count of the clients in the wait list, while `is_wait_list_limit` is set.'
+                      id_age_restrict:
+                        $ref: '#/components/schemas/Wl.Service.AgeRestrictionStatusSid'
+                        description: 'Kind of the age restriction. One of [AgeRestrictionStatusSid](#/components/schemas/Wl.Service.AgeRestrictionStatusSid) constants. `null` if not set.'
+                      id_book_before:
+                        $ref: '#/components/schemas/ADurationSid'
+                        description: 'Unit of `i_book_before`. One of [ADurationSid](#/components/schemas/ADurationSid) constants.'
+                      id_book_future:
+                        $ref: '#/components/schemas/ADurationSid'
+                        description: 'Unit of `i_book_future`. One of [ADurationSid](#/components/schemas/ADurationSid) constants.'
+                      id_book_quick:
+                        $ref: '#/components/schemas/ADurationSid'
+                        description: 'Unit of `i_book_quick`. One of [ADurationSid](#/components/schemas/ADurationSid) constants.'
+                      id_book_quick_app:
+                        $ref: '#/components/schemas/ADurationSid'
+                        description: 'Unit of `i_book_quick_app`. One of [ADurationSid](#/components/schemas/ADurationSid) constants.'
+                      id_cancel:
+                        $ref: '#/components/schemas/ADurationSid'
+                        description: 'Unit of `i_cancel`. One of [ADurationSid](#/components/schemas/ADurationSid) constants.'
+                      id_grace_period:
+                        $ref: '#/components/schemas/ADurationSid'
+                        description: 'Unit of `i_grace_period`. One of [ADurationSid](#/components/schemas/ADurationSid) constants.'
+                      id_image:
+                        $ref: '#/components/schemas/Wl.Resource.Image.ImageSid'
+                        description: 'Kind of the image of the asset. One of [ImageSid](#/components/schemas/Wl.Resource.Image.ImageSid) constants.'
+                      id_image_icon:
+                        $ref: '#/components/schemas/Wl.Resource.Image.ImageIconSid'
+                        description: 'Icon of the asset, while `id_image` is [ImageSid::ICON](#/components/schemas/Wl.Resource.Image.ImageSid). One of [ImageIconSid](#/components/schemas/Wl.Resource.Image.ImageIconSid) constants.'
+                      id_image_shape:
+                        $ref: '#/components/schemas/Wl.Resource.Image.ImageShapeSid'
+                        description: 'Shape of the asset, while `id_image` is [ImageSid::SHAPE](#/components/schemas/Wl.Resource.Image.ImageSid). One of [ImageShapeSid](#/components/schemas/Wl.Resource.Image.ImageShapeSid) constants.'
+                      id_note:
+                        $ref: '#/components/schemas/Wl.Visit.Note.Sid.NoteSid'
+                        description: 'Kind of the notes of the visits. One of [NoteSid](#/components/schemas/Wl.Visit.Note.Sid.NoteSid) constants. `0` if not set.'
+                      id_promote:
+                        $ref: '#/components/schemas/ADurationSid'
+                        description: 'Unit of `i_promote`. One of [ADurationSid](#/components/schemas/ADurationSid) constants.'
+                      id_promote_fastest_response:
+                        $ref: '#/components/schemas/ADurationSid'
+                        description: 'Unit of `i_promote_fastest_response`. One of [ADurationSid](#/components/schemas/ADurationSid) constants.'
+                      id_promote_require_confirm:
+                        $ref: '#/components/schemas/ADurationSid'
+                        description: 'Unit of `i_promote_require_confirm`. One of [ADurationSid](#/components/schemas/ADurationSid) constants.'
+                      id_promotion_mode:
+                        $ref: '#/components/schemas/Wl.Service.Edit.PromotionAvailableModeSid'
+                        description: 'Which purchase options are offered. One of [PromotionAvailableModeSid](#/components/schemas/Wl.Service.Edit.PromotionAvailableModeSid) constants.'
+                      id_service_require:
+                        $ref: '#/components/schemas/RsServiceRequireSid'
+                        description: 'What a client must pay to book. One of [RsServiceRequireSid](#/components/schemas/RsServiceRequireSid) constants.'
+                      id_visit_action:
+                        $ref: '#/components/schemas/RsVisitActionSid'
+                        description: 'Status given to a booking by default. One of [RsVisitActionSid](#/components/schemas/RsVisitActionSid) constants.'
+                      id_wait_list_promotion:
+                        $ref: '#/components/schemas/Wl.Business.Policy.BusinessPolicyWaitListPromotionEnum'
+                        description: 'How the clients of the wait list are promoted. One of [BusinessPolicyWaitListPromotionEnum](#/components/schemas/Wl.Business.Policy.BusinessPolicyWaitListPromotionEnum) cases.'
+                      is_active:
+                        type: boolean
+                        description: '`true` if the asset is active, `false` otherwise.'
+                      is_age_public:
+                        type: boolean
+                        description: '`true` if the age restriction is shown to the clients, `false` otherwise.'
+                      is_age_restrict:
+                        type:
+                          - boolean
+                          - 'null'
+                        description: '`true` if the age restriction is on, `false` otherwise. `null` for a new asset.'
+                      is_apply_already_scheduled:
+                        type: boolean
+                        description: |-
+                          `true` to apply the cancellation policy to the bookings that exist already, `false` otherwise. Not saved:
+                          `get()` returns `false`.
+                      is_attend_auto:
+                        type: boolean
+                        description: '`true` if the clients are checked in automatically, `false` otherwise.'
+                      is_attend_free:
+                        type: boolean
+                        description: '`true` if an unpaid client may check in, `false` otherwise.'
+                      is_attend_self:
+                        type: boolean
+                        description: '`true` if the clients may check in themselves, `false` otherwise.'
+                      is_attend_self_reception:
+                        type: boolean
+                        description: '`true` if the clients may check in through the attendance web application, `false` otherwise.'
+                      is_auto_charge_promotion:
+                        type: boolean
+                        description: '`true` if a client promoted from the wait list is charged automatically, `false` otherwise.'
+                      is_birthday_update_require:
+                        type: boolean
+                        description: |-
+                          `true` to make the birthday of a client required while the age restriction is on, `false` otherwise. Not
+                          saved: `get()` returns `false`.
+                      is_book:
+                        type: boolean
+                        description: '`true` if the asset may be booked apart from the services, `false` otherwise.'
+                      is_book_client:
+                        type: boolean
+                        description: '`true` if the clients may book the asset themselves, `false` otherwise.'
+                      is_book_for_guest:
+                        type: boolean
+                        description: '`true` if the clients may book the asset for a guest, `false` otherwise.'
+                      is_book_open:
+                        type: boolean
+                        description: '`true` if a client may check in to a session in progress, `false` otherwise.'
+                      is_client_notification:
+                        type: boolean
+                        description: '`true` if the clients get the reminders of their bookings, `false` otherwise.'
+                      is_config:
+                        type: boolean
+                        description: '`true` if the asset has booking policies of its own, `false` if it takes those of the business.'
+                      is_deposit_percent:
+                        type: boolean
+                        description: '`true` if `f_deposit` is a percent of the price, `false` if it is an amount.'
+                      is_enable_client_cancel:
+                        type: boolean
+                        description: '`true` if the clients may cancel their bookings, `false` otherwise.'
+                      is_enable_grace_period:
+                        type: boolean
+                        description: '`true` if `i_grace_period` is on, `false` otherwise.'
+                      is_member_group_book_window:
+                        type: boolean
+                        description: '`true` if `a_member_group_book_window` is on, `false` otherwise.'
+                      is_padding:
+                        type: boolean
+                        description: '`true` if the asset is blocked before and after each booking, `false` otherwise.'
+                      is_prevent_booking:
+                        type: boolean
+                        description: '`true` if a client with a negative balance may not book, `false` otherwise.'
+                      is_promote_waive_penalty:
+                        type: boolean
+                        description: |-
+                          `true` if a client promoted from the wait list after the late cancellation period started gets no penalty,
+                          `false` otherwise.
+                      is_quick_buy:
+                        type: boolean
+                        description: '`true` if the asset offers QUICK buy products, `false` otherwise.'
+                      is_reconcile_auto:
+                        type: boolean
+                        description: '`true` if the unpaid visits are reconciled at the check-in, `false` otherwise.'
+                      is_request_free:
+                        type: boolean
+                        description: '`true` if a requested booking is paid after the staff approves it, `false` if before.'
+                      is_select:
+                        type: boolean
+                        description: '`true` if a client selects the unit of the asset on the layout, `false` otherwise.'
+                      is_self_reception:
+                        type: boolean
+                        description: '`true` if the clients may check in through the self check-in kiosk, `false` otherwise.'
+                      is_service_virtual_auto_start:
+                        type: boolean
+                        description: '`true` if a virtual session starts automatically, `false` otherwise.'
+                      is_single_buy:
+                        type: boolean
+                        description: '`true` if a single session may be bought, `false` otherwise.'
+                      is_single_default:
+                        type: boolean
+                        description: '`true` if a single session is the default purchase option, `false` otherwise.'
+                      is_staff_confirm:
+                        type: boolean
+                        description: '`true` if the staff must approve a booking, `false` otherwise.'
+                      is_staff_notification:
+                        type: boolean
+                        description: '`true` if the staff get the reminders of the bookings, `false` otherwise.'
+                      is_tax_enable:
+                        type: boolean
+                        description: '`true` if `a_tax` is on, `false` otherwise.'
+                      is_visit_multiple:
+                        type: boolean
+                        description: '`true` if a booking takes `i_visit` visits of a purchase option, `false` if one visit.'
+                      is_wait:
+                        type: boolean
+                        description: '`true` if the wait list is on, `false` otherwise.'
+                      is_wait_list_limit:
+                        type: boolean
+                        description: '`true` if `i_wait_list_limit` is on, `false` otherwise.'
+                      is_wait_list_unpaid:
+                        type: boolean
+                        description: '`true` if a client of the wait list does not pay, `false` otherwise.'
+                      k_city:
+                        type: string
+                        description: "City of an off-site venue. `'0'` if not set."
+                      k_class_tab:
+                        type:
+                          - string
+                          - 'null'
+                        description: 'Key of the Book Now tab of the asset, while the booking is on. `null` if not set.'
+                      k_location:
+                        type: string
+                        description: 'Key of the location of the asset. The only location of the business when it has one.'
+                      k_promotion_default:
+                        type:
+                          - string
+                          - 'null'
+                        description: 'Key of the default purchase option. `null` if not set.'
+                      s_color:
+                        type: string
+                        description: 'Colors of the background and of the border in the calendar, separated by a space.'
+                      s_color_custom:
+                        type: string
+                        description: |-
+                          Color of the background in the calendar, used when `s_color` is empty. Not saved:
+                          `get()` returns an empty string.
+                      s_description:
+                        type: string
+                        description: 'Description of the asset.'
+                      s_select_prompt:
+                        type: string
+                        description: 'Prompt of the selection of a unit, while `is_select` is set. 256 characters at most.'
+                      s_title:
+                        type: string
+                        description: 'Title of the asset. From 1 to 256 characters.'
+                      text_address:
+                        type: string
+                        description: 'Address of an off-site venue. 1024 characters at most.'
+                      text_guide:
+                        type: string
+                        description: 'Second line of the address of an off-site venue. 1024 characters at most.'
+                      text_postal:
+                        type: string
+                        description: 'Postal code of an off-site venue. 32 characters at most.'
+                    required:
+                      - i_quantity
+                      - is_active
+                      - k_city
+                      - k_location
+                      - s_description
+                      - s_title
+                      - text_address
+                      - text_guide
+                      - text_postal
+                required:
+                  - a_resource
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Returns the settings of the asset.'
+      description: |-
+        For a new asset (`k_resource` is `'0'`) returns the settings that a new asset of the category `k_resource_type`
+        starts with, with the booking policies of the business.
+      tags:
+        - Resources
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business of the asset.'
+        -
+          name: k_resource
+          in: query
+          required: true
+          schema:
+            type: string
+          description: "Key of the asset. `'0'` for a new asset."
+        -
+          name: k_resource_type
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the category of a new asset. Not used for a saved asset.'
+      x-instance-get-key: 'k_business,k_resource'
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+    post:
+      operationId: Wl.Resource.Edit.ResourceEdit.post
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  k_resource_save:
+                    type: string
+                    description: 'Key of the saved asset. The key of the new asset when an asset is created.'
+                required:
+                  - k_resource_save
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Creates or edits the asset.'
+      description: |-
+        Saves the sent settings over the saved ones (over the settings of a new asset when `k_resource` is `'0'`), with
+        the checks and the effects of the page of the back office that edits an asset. While the booking is off, the
+        prices, the purchase rule, the deposit, the taxes and the booking interval are kept and checked as they are.
+        Returns the key of the saved asset.
+      tags:
+        - Resources
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business of the asset.'
+        -
+          name: k_resource
+          in: query
+          required: true
+          schema:
+            type: string
+          description: "Key of the asset. `'0'` for a new asset."
+        -
+          name: k_resource_type
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the category of a new asset. Not used for a saved asset.'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                a_resource:
+                  type: object
+                  description: |-
+                    Settings of the asset.
+
+                    `get()` returns every setting. For an asset of an off-site venue category
+                     it returns only `i_quantity`, `is_active`, `k_city`,
+                    `k_location`, `s_description`, `s_title`, `text_address`, `text_guide` and `text_postal`; the keys in brackets
+                    are absent then.
+
+                    `post()` takes any part of the settings: a key that is not sent keeps its saved value,
+                    or the value of a new asset. A `null` value takes the default value of the setting. An asset of an off-site
+                    venue category takes only its own settings.
+
+                    While the booking is off (`is_book` is `false`), the prices, the purchase rule, the deposit, the taxes and the
+                    booking interval are kept as they are; the other settings of the booking are cleared, as on the page.
+
+                    The settings:
+                  properties:
+                    a_class_tab:
+                      type: array
+                      description: |-
+                        Keys of the Book Now tabs of the assets in which the asset is shown. `'0'` is the default tab of the assets
+                        of the business.
+                      items:
+                        type: string
+                    a_member_group_book_window:
+                      type: object
+                      description: |-
+                        Booking windows of the member groups, while `is_member_group_book_window` is set. The keys are the keys of
+                        the member groups ; each value:
+                      properties:
+                        i_book_future:
+                          type: integer
+                          format: int32
+                          description: 'Clients of the group may book at most this time before the start of a session.'
+                        id_book_future:
+                          $ref: '#/components/schemas/ADurationSid'
+                          description: 'Unit of `i_book_future`. One of [ADurationSid](#/components/schemas/ADurationSid) constants.'
+                      required:
+                        - i_book_future
+                        - id_book_future
+                    a_period:
+                      type: object
+                      description: 'Booking durations and their prices. The keys are the durations in minutes; each value:'
+                      properties:
+                        id_price:
+                          $ref: '#/components/schemas/RsServicePriceSid'
+                          description: 'Kind of the price. One of [RsServicePriceSid](#/components/schemas/RsServicePriceSid) constants.'
+                        m_price:
+                          type: string
+                          description: 'Price of the duration. `0.00` for a free duration.'
+                      required:
+                        - id_price
+                        - m_price
+                    a_search_tag:
+                      type: array
+                      description: 'Keys of the search tags of the asset.'
+                      items:
+                        type: string
+                    a_shop_product:
+                      type: array
+                      description: 'Keys of the QUICK buy products of the asset, while `is_quick_buy` is set.'
+                      items:
+                        type: string
+                    a_tag:
+                      type: object
+                      description: |-
+                        Revenue categories of the asset, while the booking is on. The keys are the keys of the categories
+                        ; each value:
+                      properties:
+                        is_primary:
+                          type: boolean
+                          description: '`true` if the category is the primary one, `false` otherwise.'
+                      required:
+                        - is_primary
+                    a_tax:
+                      type: array
+                      description: 'Keys of the taxes of the booking, while `is_tax_enable` is set.'
+                      items:
+                        type: string
+                    f_deposit:
+                      type: string
+                      description: |-
+                        Deposit of the booking, while `id_service_require` is [RsServiceRequireSid::ADVANCE](#/components/schemas/RsServiceRequireSid). A percent of
+                        the price while `is_deposit_percent` is set, an amount otherwise.
+                    hide_application:
+                      type: boolean
+                      description: |-
+                        `true` if the asset is hidden in the mobile application, `false` otherwise. Changed by an administrator
+                        only.
+                    i_age_from_month:
+                      type:
+                        - integer
+                        - 'null'
+                      format: int32
+                      description: 'Months of the minimum age of a client. `null` if not set.'
+                    i_age_from_year:
+                      type:
+                        - integer
+                        - 'null'
+                      format: int32
+                      description: 'Years of the minimum age of a client. `null` if not set.'
+                    i_age_to_month:
+                      type:
+                        - integer
+                        - 'null'
+                      format: int32
+                      description: 'Months of the maximum age of a client. `null` if not set.'
+                    i_age_to_year:
+                      type:
+                        - integer
+                        - 'null'
+                      format: int32
+                      description: 'Years of the maximum age of a client. `null` if not set.'
+                    i_angle:
+                      type: integer
+                      format: int32
+                      description: 'Rotation of the shape in degrees, from 0 to 359, while `id_image` is [ImageSid::SHAPE](#/components/schemas/Wl.Resource.Image.ImageSid).'
+                    i_book_before:
+                      type: integer
+                      format: int32
+                      description: 'Clients must book at least this time before the start of a session.'
+                    i_book_future:
+                      type: integer
+                      format: int32
+                      description: 'Clients may book at most this time before the start of a session.'
+                    i_book_open:
+                      type: integer
+                      format: int32
+                      description: 'Minutes after the start of a session in which a client may check in.'
+                    i_book_quick:
+                      type: integer
+                      format: int32
+                      description: 'Look ahead window of the staff.'
+                    i_book_quick_app:
+                      type: integer
+                      format: int32
+                      description: 'Look ahead window of the clients.'
+                    i_cancel:
+                      type: integer
+                      format: int32
+                      description: 'Clients must cancel at least this time before a session to avoid a penalty.'
+                    i_grace_period:
+                      type: integer
+                      format: int32
+                      description: 'Time after a booking in which a client may cancel it without a penalty.'
+                    i_interval:
+                      type: integer
+                      format: int32
+                      description: 'Booking interval in minutes. `0` for the custom interval of `i_interval_hour` and `i_interval_minute`.'
+                    i_interval_hour:
+                      type: integer
+                      format: int32
+                      description: 'Hours of the custom booking interval.'
+                    i_interval_minute:
+                      type: integer
+                      format: int32
+                      description: 'Minutes of the custom booking interval.'
+                    i_padding_after_hour:
+                      type: integer
+                      format: int32
+                      description: 'Hours of the time the asset is blocked after each booking, while `is_padding` is set.'
+                    i_padding_after_minute:
+                      type: integer
+                      format: int32
+                      description: 'Minutes of the time the asset is blocked after each booking, while `is_padding` is set.'
+                    i_padding_before_hour:
+                      type: integer
+                      format: int32
+                      description: 'Hours of the time the asset is blocked before each booking, while `is_padding` is set.'
+                    i_padding_before_minute:
+                      type: integer
+                      format: int32
+                      description: 'Minutes of the time the asset is blocked before each booking, while `is_padding` is set.'
+                    i_promote:
+                      type: integer
+                      format: int32
+                      description: 'Time before a session when a client is moved from the wait list to the active list.'
+                    i_promote_fastest_response:
+                      type: integer
+                      format: int32
+                      description: 'Time before a session in which the clients of the wait list are notified.'
+                    i_promote_require_confirm:
+                      type: integer
+                      format: int32
+                      description: 'Time in which a client must confirm the move from the wait list to the active list.'
+                    i_quantity:
+                      type: integer
+                      format: int32
+                      description: 'Count of the units of the asset, from 1 to 1024.'
+                    i_service_virtual_auto_start:
+                      type: integer
+                      format: int32
+                      description: 'Minutes before a virtual session when it starts automatically.'
+                    i_visit:
+                      type: integer
+                      format: int32
+                      description: 'Count of the visits of a purchase option that a booking takes, while `is_visit_multiple` is set.'
+                    i_wait_list_limit:
+                      type: integer
+                      format: int32
+                      description: 'The maximum count of the clients in the wait list, while `is_wait_list_limit` is set.'
+                    id_age_restrict:
+                      $ref: '#/components/schemas/Wl.Service.AgeRestrictionStatusSid'
+                      description: 'Kind of the age restriction. One of [AgeRestrictionStatusSid](#/components/schemas/Wl.Service.AgeRestrictionStatusSid) constants. `null` if not set.'
+                    id_book_before:
+                      $ref: '#/components/schemas/ADurationSid'
+                      description: 'Unit of `i_book_before`. One of [ADurationSid](#/components/schemas/ADurationSid) constants.'
+                    id_book_future:
+                      $ref: '#/components/schemas/ADurationSid'
+                      description: 'Unit of `i_book_future`. One of [ADurationSid](#/components/schemas/ADurationSid) constants.'
+                    id_book_quick:
+                      $ref: '#/components/schemas/ADurationSid'
+                      description: 'Unit of `i_book_quick`. One of [ADurationSid](#/components/schemas/ADurationSid) constants.'
+                    id_book_quick_app:
+                      $ref: '#/components/schemas/ADurationSid'
+                      description: 'Unit of `i_book_quick_app`. One of [ADurationSid](#/components/schemas/ADurationSid) constants.'
+                    id_cancel:
+                      $ref: '#/components/schemas/ADurationSid'
+                      description: 'Unit of `i_cancel`. One of [ADurationSid](#/components/schemas/ADurationSid) constants.'
+                    id_grace_period:
+                      $ref: '#/components/schemas/ADurationSid'
+                      description: 'Unit of `i_grace_period`. One of [ADurationSid](#/components/schemas/ADurationSid) constants.'
+                    id_image:
+                      $ref: '#/components/schemas/Wl.Resource.Image.ImageSid'
+                      description: 'Kind of the image of the asset. One of [ImageSid](#/components/schemas/Wl.Resource.Image.ImageSid) constants.'
+                    id_image_icon:
+                      $ref: '#/components/schemas/Wl.Resource.Image.ImageIconSid'
+                      description: 'Icon of the asset, while `id_image` is [ImageSid::ICON](#/components/schemas/Wl.Resource.Image.ImageSid). One of [ImageIconSid](#/components/schemas/Wl.Resource.Image.ImageIconSid) constants.'
+                    id_image_shape:
+                      $ref: '#/components/schemas/Wl.Resource.Image.ImageShapeSid'
+                      description: 'Shape of the asset, while `id_image` is [ImageSid::SHAPE](#/components/schemas/Wl.Resource.Image.ImageSid). One of [ImageShapeSid](#/components/schemas/Wl.Resource.Image.ImageShapeSid) constants.'
+                    id_note:
+                      $ref: '#/components/schemas/Wl.Visit.Note.Sid.NoteSid'
+                      description: 'Kind of the notes of the visits. One of [NoteSid](#/components/schemas/Wl.Visit.Note.Sid.NoteSid) constants. `0` if not set.'
+                    id_promote:
+                      $ref: '#/components/schemas/ADurationSid'
+                      description: 'Unit of `i_promote`. One of [ADurationSid](#/components/schemas/ADurationSid) constants.'
+                    id_promote_fastest_response:
+                      $ref: '#/components/schemas/ADurationSid'
+                      description: 'Unit of `i_promote_fastest_response`. One of [ADurationSid](#/components/schemas/ADurationSid) constants.'
+                    id_promote_require_confirm:
+                      $ref: '#/components/schemas/ADurationSid'
+                      description: 'Unit of `i_promote_require_confirm`. One of [ADurationSid](#/components/schemas/ADurationSid) constants.'
+                    id_promotion_mode:
+                      $ref: '#/components/schemas/Wl.Service.Edit.PromotionAvailableModeSid'
+                      description: 'Which purchase options are offered. One of [PromotionAvailableModeSid](#/components/schemas/Wl.Service.Edit.PromotionAvailableModeSid) constants.'
+                    id_service_require:
+                      $ref: '#/components/schemas/RsServiceRequireSid'
+                      description: 'What a client must pay to book. One of [RsServiceRequireSid](#/components/schemas/RsServiceRequireSid) constants.'
+                    id_visit_action:
+                      $ref: '#/components/schemas/RsVisitActionSid'
+                      description: 'Status given to a booking by default. One of [RsVisitActionSid](#/components/schemas/RsVisitActionSid) constants.'
+                    id_wait_list_promotion:
+                      $ref: '#/components/schemas/Wl.Business.Policy.BusinessPolicyWaitListPromotionEnum'
+                      description: 'How the clients of the wait list are promoted. One of [BusinessPolicyWaitListPromotionEnum](#/components/schemas/Wl.Business.Policy.BusinessPolicyWaitListPromotionEnum) cases.'
+                    is_active:
+                      type: boolean
+                      description: '`true` if the asset is active, `false` otherwise.'
+                    is_age_public:
+                      type: boolean
+                      description: '`true` if the age restriction is shown to the clients, `false` otherwise.'
+                    is_age_restrict:
+                      type:
+                        - boolean
+                        - 'null'
+                      description: '`true` if the age restriction is on, `false` otherwise. `null` for a new asset.'
+                    is_apply_already_scheduled:
+                      type: boolean
+                      description: |-
+                        `true` to apply the cancellation policy to the bookings that exist already, `false` otherwise. Not saved:
+                        `get()` returns `false`.
+                    is_attend_auto:
+                      type: boolean
+                      description: '`true` if the clients are checked in automatically, `false` otherwise.'
+                    is_attend_free:
+                      type: boolean
+                      description: '`true` if an unpaid client may check in, `false` otherwise.'
+                    is_attend_self:
+                      type: boolean
+                      description: '`true` if the clients may check in themselves, `false` otherwise.'
+                    is_attend_self_reception:
+                      type: boolean
+                      description: '`true` if the clients may check in through the attendance web application, `false` otherwise.'
+                    is_auto_charge_promotion:
+                      type: boolean
+                      description: '`true` if a client promoted from the wait list is charged automatically, `false` otherwise.'
+                    is_birthday_update_require:
+                      type: boolean
+                      description: |-
+                        `true` to make the birthday of a client required while the age restriction is on, `false` otherwise. Not
+                        saved: `get()` returns `false`.
+                    is_book:
+                      type: boolean
+                      description: '`true` if the asset may be booked apart from the services, `false` otherwise.'
+                    is_book_client:
+                      type: boolean
+                      description: '`true` if the clients may book the asset themselves, `false` otherwise.'
+                    is_book_for_guest:
+                      type: boolean
+                      description: '`true` if the clients may book the asset for a guest, `false` otherwise.'
+                    is_book_open:
+                      type: boolean
+                      description: '`true` if a client may check in to a session in progress, `false` otherwise.'
+                    is_client_notification:
+                      type: boolean
+                      description: '`true` if the clients get the reminders of their bookings, `false` otherwise.'
+                    is_config:
+                      type: boolean
+                      description: '`true` if the asset has booking policies of its own, `false` if it takes those of the business.'
+                    is_deposit_percent:
+                      type: boolean
+                      description: '`true` if `f_deposit` is a percent of the price, `false` if it is an amount.'
+                    is_enable_client_cancel:
+                      type: boolean
+                      description: '`true` if the clients may cancel their bookings, `false` otherwise.'
+                    is_enable_grace_period:
+                      type: boolean
+                      description: '`true` if `i_grace_period` is on, `false` otherwise.'
+                    is_member_group_book_window:
+                      type: boolean
+                      description: '`true` if `a_member_group_book_window` is on, `false` otherwise.'
+                    is_padding:
+                      type: boolean
+                      description: '`true` if the asset is blocked before and after each booking, `false` otherwise.'
+                    is_prevent_booking:
+                      type: boolean
+                      description: '`true` if a client with a negative balance may not book, `false` otherwise.'
+                    is_promote_waive_penalty:
+                      type: boolean
+                      description: |-
+                        `true` if a client promoted from the wait list after the late cancellation period started gets no penalty,
+                        `false` otherwise.
+                    is_quick_buy:
+                      type: boolean
+                      description: '`true` if the asset offers QUICK buy products, `false` otherwise.'
+                    is_reconcile_auto:
+                      type: boolean
+                      description: '`true` if the unpaid visits are reconciled at the check-in, `false` otherwise.'
+                    is_request_free:
+                      type: boolean
+                      description: '`true` if a requested booking is paid after the staff approves it, `false` if before.'
+                    is_select:
+                      type: boolean
+                      description: '`true` if a client selects the unit of the asset on the layout, `false` otherwise.'
+                    is_self_reception:
+                      type: boolean
+                      description: '`true` if the clients may check in through the self check-in kiosk, `false` otherwise.'
+                    is_service_virtual_auto_start:
+                      type: boolean
+                      description: '`true` if a virtual session starts automatically, `false` otherwise.'
+                    is_single_buy:
+                      type: boolean
+                      description: '`true` if a single session may be bought, `false` otherwise.'
+                    is_single_default:
+                      type: boolean
+                      description: '`true` if a single session is the default purchase option, `false` otherwise.'
+                    is_staff_confirm:
+                      type: boolean
+                      description: '`true` if the staff must approve a booking, `false` otherwise.'
+                    is_staff_notification:
+                      type: boolean
+                      description: '`true` if the staff get the reminders of the bookings, `false` otherwise.'
+                    is_tax_enable:
+                      type: boolean
+                      description: '`true` if `a_tax` is on, `false` otherwise.'
+                    is_visit_multiple:
+                      type: boolean
+                      description: '`true` if a booking takes `i_visit` visits of a purchase option, `false` if one visit.'
+                    is_wait:
+                      type: boolean
+                      description: '`true` if the wait list is on, `false` otherwise.'
+                    is_wait_list_limit:
+                      type: boolean
+                      description: '`true` if `i_wait_list_limit` is on, `false` otherwise.'
+                    is_wait_list_unpaid:
+                      type: boolean
+                      description: '`true` if a client of the wait list does not pay, `false` otherwise.'
+                    k_city:
+                      type: string
+                      description: "City of an off-site venue. `'0'` if not set."
+                    k_class_tab:
+                      type:
+                        - string
+                        - 'null'
+                      description: 'Key of the Book Now tab of the asset, while the booking is on. `null` if not set.'
+                    k_location:
+                      type: string
+                      description: 'Key of the location of the asset. The only location of the business when it has one.'
+                    k_promotion_default:
+                      type:
+                        - string
+                        - 'null'
+                      description: 'Key of the default purchase option. `null` if not set.'
+                    s_color:
+                      type: string
+                      description: 'Colors of the background and of the border in the calendar, separated by a space.'
+                    s_color_custom:
+                      type: string
+                      description: |-
+                        Color of the background in the calendar, used when `s_color` is empty. Not saved:
+                        `get()` returns an empty string.
+                    s_description:
+                      type: string
+                      description: 'Description of the asset.'
+                    s_select_prompt:
+                      type: string
+                      description: 'Prompt of the selection of a unit, while `is_select` is set. 256 characters at most.'
+                    s_title:
+                      type: string
+                      description: 'Title of the asset. From 1 to 256 characters.'
+                    text_address:
+                      type: string
+                      description: 'Address of an off-site venue. 1024 characters at most.'
+                    text_guide:
+                      type: string
+                      description: 'Second line of the address of an off-site venue. 1024 characters at most.'
+                    text_postal:
+                      type: string
+                      description: 'Postal code of an off-site venue. 32 characters at most.'
+                  required:
+                    - i_quantity
+                    - is_active
+                    - k_city
+                    - k_location
+                    - s_description
+                    - s_title
+                    - text_address
+                    - text_guide
+                    - text_postal
+              required:
+                - a_resource
+      x-instance-get-key: 'k_business,k_resource'
       x-rate-limit:
         -
           limit: 200000
@@ -89577,6 +90839,152 @@ paths:
             type: string
           description: 'Visit ID to get status for.'
       x-instance-get-key: 'k_visit,k_business'
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Visit/Receipt/ReceiptMail.json:
+    post:
+      operationId: Wl.Visit.Receipt.ReceiptMail.post
+      responses:
+        '200':
+          description: 'Successful response.'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Sends the Visit Receipt email of a visit to its client.'
+      description: |-
+        The caller must be signed in as a staff member who has access to the business and may see the profile of the
+        client of the visit. The email can be sent only when the business has the Visit Receipt email turned on, and only
+        for a visit of an appointment that has a client: any other visit gets an error. The email goes to the client of
+        the visit.
+
+        Errors, by their codes:
+        <ul>
+          <li>`access-uid`: nobody is signed in.</li>
+          <li>`id-empty`, `id-invalid`, `id-nx`: the key of the business or of the visit is empty, has a wrong form or
+            does not exist; the field of the error names the key.</li>
+          <li>`access-business`: the caller has no access to the business.</li>
+          <li>`mail-disable`: the business has the Visit Receipt email turned off.</li>
+          <li>`visit-guest`: the visit is of a walk-in client, who has no email.</li>
+          <li>`visit-data`: the visit is not a visit of an appointment.</li>
+          <li>`access-profile`: the caller may not see the profile of the client of the visit.</li>
+          <li>`mail-error`: the email could not be sent.</li>
+        </ul>
+        Another error of the sending of the email is returned with its own code.
+      tags:
+        - Visits
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business in which the visit is located.'
+        -
+          name: k_visit
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the visit whose receipt is sent.'
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Visit/Receipt/ReceiptUrl.json:
+    get:
+      operationId: Wl.Visit.Receipt.ReceiptUrl.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url_pdf:
+                    type: string
+                    description: |-
+                      Link that opens the receipt of the visit as a PDF file, without a login.
+
+                      Example of the end of the link:
+                      `.../Wl/Visit/Receipt/Receipt.html?is_pdf=1&k_business=7&k_visit=11&s_secret=1767225600-0f3a...&uid_secret=13`.
+                  url_print:
+                    type: string
+                    description: |-
+                      Link that opens the receipt of the visit as a page to print, without a login.
+
+                      Example of the end of the link:
+                      `.../Wl/Visit/Receipt/Receipt.html?k_business=7&k_visit=11&s_secret=1767225600-0f3a...&uid_secret=13`.
+                required:
+                  - url_pdf
+                  - url_print
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Gives the links to the receipt of a visit.'
+      description: |-
+        The caller must be signed in as a staff member who has access to the business and may see the profile of the
+        client of the visit. A visit of a walk-in client gets the links too.
+
+        The links open the receipt without a login for one hour
+        . The receipt shows what
+        the caller may see: the diagnostic billing codes are shown only to a staff member who may assign billing codes.
+        Each opening of a link is saved as a view of the receipt by the caller. When a link is opened, the access of the
+        caller is checked again, so a link given to a staff member who has lost the access since does not open the
+        receipt.
+        Whoever has a link opens the receipt until the link expires, so a link is given only to the person who asked for
+        it.
+
+        Errors, by their codes:
+        <ul>
+          <li>`access-uid`: nobody is signed in.</li>
+          <li>`id-empty`, `id-invalid`, `id-nx`: the key of the business or of the visit is empty, has a wrong form or
+            does not exist; the field of the error names the key.</li>
+          <li>`access-business`: the caller has no access to the business.</li>
+          <li>`access-profile`: the caller may not see the profile of the client of the visit.</li>
+        </ul>
+      tags:
+        - Visits
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business in which the visit is located.'
+        -
+          name: k_visit
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the visit whose receipt the links open.'
       x-rate-limit:
         -
           limit: 200000
@@ -124025,6 +125433,849 @@ paths:
             The words to search in the titles of the Purchase Options, and the beginning of their barcodes. `null` to show
             every Purchase Option.
       x-instance-get-key: k_business
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Shop/Product/Edit/ProductEdit.json:
+    delete:
+      operationId: Wl.Shop.Product.Edit.ProductEdit.delete
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_delete_link:
+                    type: object
+                    description: |-
+                      The links of the deleted product that were removed together with it. A kind of links that the product did not
+                      have is absent:
+                    properties:
+                      a_addon:
+                        type: object
+                        description: 'The appointment types that offered the product as an add-on. Each element:'
+                        properties:
+                          k_service:
+                            type: string
+                            description: 'The key of the appointment type.'
+                          text_title:
+                            type: string
+                            description: 'The title of the appointment type, in the language of the request.'
+                        required:
+                          - k_service
+                          - text_title
+                      a_appointment:
+                        type: object
+                        description: 'The booked appointments that held the product as an add-on. Each element:'
+                        properties:
+                          dtu_date:
+                            type: string
+                            description: 'The date and time of the appointment, in UTC.'
+                          k_appointment:
+                            type: string
+                            description: 'The key of the appointment.'
+                        required:
+                          - dtu_date
+                          - k_appointment
+                      a_automation:
+                        type: object
+                        description: 'The automations that used the product. Each element:'
+                        properties:
+                          k_automation:
+                            type: string
+                            description: 'The key of the automation.'
+                          text_title:
+                            type: string
+                            description: 'The title of the automation.'
+                        required:
+                          - k_automation
+                          - text_title
+                      a_class:
+                        type: object
+                        description: 'The classes that offered the product for a QUICK buy. Each element:'
+                        properties:
+                          k_class:
+                            type: string
+                            description: 'The key of the class.'
+                          text_title:
+                            type: string
+                            description: 'The title of the class, in the language of the request.'
+                        required:
+                          - k_class
+                          - text_title
+                      a_coupon:
+                        type: object
+                        description: 'The gift cards that included the product. Each element:'
+                        properties:
+                          k_coupon:
+                            type: string
+                            description: 'The key of the gift card.'
+                          text_title:
+                            type: string
+                            description: 'The title of the gift card, in the language of the request.'
+                        required:
+                          - k_coupon
+                          - text_title
+                      a_discount_code:
+                        type: object
+                        description: 'The discount codes that applied to the product. Each element:'
+                        properties:
+                          k_discount_code:
+                            type: string
+                            description: 'The key of the discount code.'
+                          text_title:
+                            type: string
+                            description: 'The title of the discount code, in the language of the request.'
+                        required:
+                          - k_discount_code
+                          - text_title
+                      a_package:
+                        type: object
+                        description: 'The packages that included the product. Each element:'
+                        properties:
+                          k_promotion:
+                            type: string
+                            description: 'The key of the package.'
+                          text_title:
+                            type: string
+                            description: 'The title of the package, in the language of the request.'
+                        required:
+                          - k_promotion
+                          - text_title
+                      a_purchase_batch:
+                        type: object
+                        description: 'The bulk billing batches that included the product. Each element:'
+                        properties:
+                          k_purchase_batch:
+                            type: string
+                            description: 'The key of the bulk billing batch.'
+                        required:
+                          - k_purchase_batch
+                      a_quiz:
+                        type: object
+                        description: 'The forms that were required for the product. Each element:'
+                        properties:
+                          k_quiz:
+                            type: string
+                            description: 'The key of the form.'
+                          text_title:
+                            type: string
+                            description: 'The title of the form, in the language of the request.'
+                        required:
+                          - k_quiz
+                          - text_title
+                      a_resource:
+                        type: object
+                        description: 'The assets that offered the product for a QUICK buy. Each element:'
+                        properties:
+                          k_resource:
+                            type: string
+                            description: 'The key of the asset.'
+                          text_title:
+                            type: string
+                            description: 'The title of the asset, in the language of the request.'
+                        required:
+                          - k_resource
+                          - text_title
+                      a_service:
+                        type: object
+                        description: 'The appointment types that offered the product for a QUICK buy. Each element:'
+                        properties:
+                          k_service:
+                            type: string
+                            description: 'The key of the appointment type.'
+                          text_title:
+                            type: string
+                            description: 'The title of the appointment type, in the language of the request.'
+                        required:
+                          - k_service
+                          - text_title
+                required:
+                  - a_delete_link
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Deletes a product.'
+      description: |-
+        Deletes a product of the business that was never sold, together with its options and its links to packages,
+        gift cards, discount codes, add-ons, QUICK buy, forms, automations and bulk billing batches. Returns the removed
+        links in the field `a_delete_link`. The delete cannot be undone.
+      tags:
+        - Shop
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'The key of the business of the product.'
+        -
+          name: k_shop_product
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+          description: |-
+            The key of the product.
+
+            `null` for `get()` returns the values of a new product, and for
+            `post()` creates a new product. `delete()` requires the key.
+      x-instance-get-key: 'k_business,k_shop_product'
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+    get:
+      operationId: Wl.Shop.Product.Edit.ProductEdit.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_product:
+                    type: object
+                    description: |-
+                      The product.
+
+                      `get()` returns all the keys. `post()` takes the same keys, and every
+                      key may be left out: a key that is not sent keeps the stored value of an edited product, and takes the value
+                      that `get()` returns for a new product. So the result of `get()` may
+                      be sent back with the changed keys only. A value that the user may not change is refused only when it differs
+                      from the stored one.
+                    properties:
+                      a_group_only:
+                        type: array
+                        description: |-
+                          The keys of the member groups whose clients may buy the product when `id_restriction` is
+                          [PurchaseRestrictionSid::TYPE](#/components/schemas/Wl.Shop.Product.PurchaseRestrictionSid).
+                        items:
+                          type: string
+                      a_option:
+                        type: object
+                        description: |-
+                          The options of the product, in the order of `i_order`. A product of one option has one. A sent list is the
+                          full list of the options: a saved option that is left out is removed, and an option without
+                          `k_shop_product_option` is created. Each element:
+                        properties:
+                          a_addon:
+                            type: object
+                            description: |-
+                              The appointment types that offer the option as an add-on. Not sent: the stored add-ons of the option
+                              stay. Each element:
+                            properties:
+                              i_duration:
+                                type: integer
+                                format: int32
+                                description: 'The time that the add-on adds to the appointment, in minutes, from 0 to 779.'
+                              is_active:
+                                type: boolean
+                                description: 'Whether the add-on is offered. Not sent: `true`.'
+                              k_service:
+                                type: string
+                                description: 'The key of the appointment type.'
+                              m_amount:
+                                type: string
+                                description: 'The price that the add-on adds to the appointment, not negative.'
+                            required:
+                              - i_duration
+                              - is_active
+                              - k_service
+                              - m_amount
+                          a_inventory:
+                            type: object
+                            description: |-
+                              The stock of the option at the locations that the user may edit. The stock at other locations is not
+                              returned and stays as it is. Each element:
+                            properties:
+                              i_current:
+                                type: integer
+                                format: int32
+                                description: 'The number of items in stock. May be negative.'
+                              i_reorder:
+                                type: integer
+                                format: int32
+                                description: 'The number of items in stock at which the option is to be reordered.'
+                              k_location:
+                                type: string
+                                description: 'The key of the location. `0` for the stock of a product that does not track the stock.'
+                            required:
+                              - i_current
+                              - i_reorder
+                              - k_location
+                          f_price:
+                            type: string
+                            description: 'The price.'
+                          f_price_discount:
+                            type: string
+                            description: 'The discount price. Used only when `is_discount` is set.'
+                          f_weight:
+                            type: string
+                            description: 'The weight, in the unit of `id_unit`. Saved only for a product that is shipped.'
+                          f_wholesale:
+                            type: string
+                            description: 'The cost.'
+                          i_order:
+                            type: integer
+                            format: int32
+                            description: 'The position of the option among the options. Not sent for a new option: its place in the list.'
+                          id_unit:
+                            $ref: '#/components/schemas/RsShopProductUnitSid'
+                            description: |-
+                              The unit of the weight. One of the [RsShopProductUnitSid](#/components/schemas/RsShopProductUnitSid) constants. Saved only for a product
+                              that is shipped.
+                          is_discount:
+                            type: boolean
+                            description: 'Whether the option is sold at the discount price. Only a product of one option has a discount.'
+                          k_shop_product_option:
+                            type: string
+                            description: 'The key of the option. An empty string for an option that is not saved yet.'
+                          s_title:
+                            type: string
+                            description: 'The title of the option, in the language of the request. Required for a product of several options.'
+                        required:
+                          - a_addon
+                          - a_inventory
+                          - f_price
+                          - f_price_discount
+                          - f_weight
+                          - f_wholesale
+                          - i_order
+                          - id_unit
+                          - is_discount
+                          - k_shop_product_option
+                          - s_title
+                      a_quick_buy_class:
+                        type: array
+                        description: 'The keys of the classes that offer the product for a QUICK buy.'
+                        items:
+                          type: string
+                      a_quick_buy_service:
+                        type: array
+                        description: 'The keys of the appointment types that offer the product for a QUICK buy.'
+                        items:
+                          type: string
+                      a_shop_category:
+                        type: array
+                        description: 'The keys of the categories of the store of the product.'
+                        items:
+                          type: string
+                      a_staff_rate:
+                        type: object
+                        description: 'The commissions of the active staff members for the sales of the product. Each element:'
+                        properties:
+                          k_staff_pay:
+                            type: string
+                            description: 'The key of the pay rate.'
+                          uid_staff:
+                            type: string
+                            description: 'The key of the user of the staff member.'
+                        required:
+                          - k_staff_pay
+                          - uid_staff
+                      a_tag:
+                        type: object
+                        description: 'The revenue categories of the product. Each element:'
+                        properties:
+                          is_primary:
+                            type: boolean
+                            description: 'Whether the category is the primary one.'
+                          k_tag:
+                            type: string
+                            description: 'The key of the revenue category.'
+                        required:
+                          - is_primary
+                          - k_tag
+                      a_tax:
+                        type: array
+                        description: |-
+                          The keys of the taxes of the product. A new product has the taxes of the business that have a rate when the
+                          business charges taxes on products.
+                        items:
+                          type: string
+                      a_type_only:
+                        type: array
+                        description: |-
+                          The keys of the client types whose clients may buy the product when `id_restriction` is
+                          [PurchaseRestrictionSid::TYPE](#/components/schemas/Wl.Shop.Product.PurchaseRestrictionSid).
+                        items:
+                          type: string
+                      hide_application:
+                        type: boolean
+                        description: 'Whether the product is hidden in the application. Only an administrator may change it.'
+                      id_restriction:
+                        $ref: '#/components/schemas/Wl.Shop.Product.PurchaseRestrictionSid'
+                        description: 'Who may buy the product. One of the [PurchaseRestrictionSid](#/components/schemas/Wl.Shop.Product.PurchaseRestrictionSid) constants.'
+                      is_active:
+                        type: boolean
+                        description: 'Whether the product is active. A product that is switched off is removed from all the packages.'
+                      is_component:
+                        type: boolean
+                        description: 'Whether the product may be a component of a package only.'
+                      is_inventory:
+                        type: boolean
+                        description: 'Whether the stock of the product is tracked.'
+                      is_multiple:
+                        type: boolean
+                        description: 'Whether the product has several options.'
+                      is_online_sell:
+                        type: boolean
+                        description: 'Whether the product is sold online.'
+                      is_quick_buy:
+                        type: boolean
+                        description: 'Whether the product is offered for a QUICK buy.'
+                      is_ship:
+                        type: boolean
+                        description: 'Whether the product is shipped.'
+                      is_track:
+                        type: boolean
+                        description: |-
+                          Whether the purchased quantity of the product is shown on the profile of a client. May be changed only when
+                          the business shows the purchased quantity of products.
+                      k_shop_supplier:
+                        type: string
+                        description: 'The key of the supplier of the product. An empty string for none.'
+                      s_barcode:
+                        type: string
+                        description: 'The barcode, unique in the business, at most 15 characters.'
+                      s_description:
+                        type: string
+                        description: 'The description, in the language of the request. Only staff who may create products may change it.'
+                      s_manufacture:
+                        type: string
+                        description: 'The manufacturer, at most 255 bytes.'
+                      s_sku:
+                        type: string
+                        description: 'The SKU, at most 255 bytes.'
+                      s_title:
+                        type: string
+                        description: |-
+                          The title, in the language of the request, from 3 to 100 characters. Only staff who may create products may
+                          change it.
+                    required:
+                      - a_group_only
+                      - a_option
+                      - a_quick_buy_class
+                      - a_quick_buy_service
+                      - a_shop_category
+                      - a_staff_rate
+                      - a_tag
+                      - a_tax
+                      - a_type_only
+                      - hide_application
+                      - id_restriction
+                      - is_active
+                      - is_component
+                      - is_inventory
+                      - is_multiple
+                      - is_online_sell
+                      - is_quick_buy
+                      - is_ship
+                      - is_track
+                      - k_shop_supplier
+                      - s_barcode
+                      - s_description
+                      - s_manufacture
+                      - s_sku
+                      - s_title
+                required:
+                  - a_product
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Returns a product.'
+      description: |-
+        Returns the product in the field `a_product`, or the values of a new product when no product key is sent. The
+        stock is returned for the locations that the user may edit.
+      tags:
+        - Shop
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'The key of the business of the product.'
+        -
+          name: k_shop_product
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+          description: |-
+            The key of the product.
+
+            `null` for `get()` returns the values of a new product, and for
+            `post()` creates a new product. `delete()` requires the key.
+      x-instance-get-key: 'k_business,k_shop_product'
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+    post:
+      operationId: Wl.Shop.Product.Edit.ProductEdit.post
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_package_remove:
+                    type: array
+                    description: |-
+                      The packages from which the product was removed because the save switched it off. Empty when the product is
+                      new, stays active or no package included it. Each element:
+                    items:
+                      type: object
+                      properties:
+                        k_promotion:
+                          type: string
+                          description: 'The key of the package.'
+                        text_title:
+                          type: string
+                          description: 'The title of the package, in the language of the request.'
+                      required:
+                        - k_promotion
+                        - text_title
+                  k_shop_product_save:
+                    type: string
+                    description: 'The key of the saved product: the key of the new product when a product is created.'
+                required:
+                  - a_package_remove
+                  - k_shop_product_save
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Creates or edits a product.'
+      description: |-
+        Creates a new product of the business when no product key is sent, and edits the product otherwise. An edit
+        changes only the keys of `a_product` that are sent and keeps the stored values of the others. The checks are
+        the ones of the page of a product. Returns the key of the saved product in the field `k_shop_product_save`, and
+        the packages from which a switched off product was removed in the field `a_package_remove`.
+      tags:
+        - Shop
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'The key of the business of the product.'
+        -
+          name: k_shop_product
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+          description: |-
+            The key of the product.
+
+            `null` for `get()` returns the values of a new product, and for
+            `post()` creates a new product. `delete()` requires the key.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                a_product:
+                  type: object
+                  description: |-
+                    The product.
+
+                    `get()` returns all the keys. `post()` takes the same keys, and every
+                    key may be left out: a key that is not sent keeps the stored value of an edited product, and takes the value
+                    that `get()` returns for a new product. So the result of `get()` may
+                    be sent back with the changed keys only. A value that the user may not change is refused only when it differs
+                    from the stored one.
+                  properties:
+                    a_group_only:
+                      type: array
+                      description: |-
+                        The keys of the member groups whose clients may buy the product when `id_restriction` is
+                        [PurchaseRestrictionSid::TYPE](#/components/schemas/Wl.Shop.Product.PurchaseRestrictionSid).
+                      items:
+                        type: string
+                    a_option:
+                      type: object
+                      description: |-
+                        The options of the product, in the order of `i_order`. A product of one option has one. A sent list is the
+                        full list of the options: a saved option that is left out is removed, and an option without
+                        `k_shop_product_option` is created. Each element:
+                      properties:
+                        a_addon:
+                          type: object
+                          description: |-
+                            The appointment types that offer the option as an add-on. Not sent: the stored add-ons of the option
+                            stay. Each element:
+                          properties:
+                            i_duration:
+                              type: integer
+                              format: int32
+                              description: 'The time that the add-on adds to the appointment, in minutes, from 0 to 779.'
+                            is_active:
+                              type: boolean
+                              description: 'Whether the add-on is offered. Not sent: `true`.'
+                            k_service:
+                              type: string
+                              description: 'The key of the appointment type.'
+                            m_amount:
+                              type: string
+                              description: 'The price that the add-on adds to the appointment, not negative.'
+                          required:
+                            - i_duration
+                            - is_active
+                            - k_service
+                            - m_amount
+                        a_inventory:
+                          type: object
+                          description: |-
+                            The stock of the option at the locations that the user may edit. The stock at other locations is not
+                            returned and stays as it is. Each element:
+                          properties:
+                            i_current:
+                              type: integer
+                              format: int32
+                              description: 'The number of items in stock. May be negative.'
+                            i_reorder:
+                              type: integer
+                              format: int32
+                              description: 'The number of items in stock at which the option is to be reordered.'
+                            k_location:
+                              type: string
+                              description: 'The key of the location. `0` for the stock of a product that does not track the stock.'
+                          required:
+                            - i_current
+                            - i_reorder
+                            - k_location
+                        f_price:
+                          type: string
+                          description: 'The price.'
+                        f_price_discount:
+                          type: string
+                          description: 'The discount price. Used only when `is_discount` is set.'
+                        f_weight:
+                          type: string
+                          description: 'The weight, in the unit of `id_unit`. Saved only for a product that is shipped.'
+                        f_wholesale:
+                          type: string
+                          description: 'The cost.'
+                        i_order:
+                          type: integer
+                          format: int32
+                          description: 'The position of the option among the options. Not sent for a new option: its place in the list.'
+                        id_unit:
+                          $ref: '#/components/schemas/RsShopProductUnitSid'
+                          description: |-
+                            The unit of the weight. One of the [RsShopProductUnitSid](#/components/schemas/RsShopProductUnitSid) constants. Saved only for a product
+                            that is shipped.
+                        is_discount:
+                          type: boolean
+                          description: 'Whether the option is sold at the discount price. Only a product of one option has a discount.'
+                        k_shop_product_option:
+                          type: string
+                          description: 'The key of the option. An empty string for an option that is not saved yet.'
+                        s_title:
+                          type: string
+                          description: 'The title of the option, in the language of the request. Required for a product of several options.'
+                      required:
+                        - a_addon
+                        - a_inventory
+                        - f_price
+                        - f_price_discount
+                        - f_weight
+                        - f_wholesale
+                        - i_order
+                        - id_unit
+                        - is_discount
+                        - k_shop_product_option
+                        - s_title
+                    a_quick_buy_class:
+                      type: array
+                      description: 'The keys of the classes that offer the product for a QUICK buy.'
+                      items:
+                        type: string
+                    a_quick_buy_service:
+                      type: array
+                      description: 'The keys of the appointment types that offer the product for a QUICK buy.'
+                      items:
+                        type: string
+                    a_shop_category:
+                      type: array
+                      description: 'The keys of the categories of the store of the product.'
+                      items:
+                        type: string
+                    a_staff_rate:
+                      type: object
+                      description: 'The commissions of the active staff members for the sales of the product. Each element:'
+                      properties:
+                        k_staff_pay:
+                          type: string
+                          description: 'The key of the pay rate.'
+                        uid_staff:
+                          type: string
+                          description: 'The key of the user of the staff member.'
+                      required:
+                        - k_staff_pay
+                        - uid_staff
+                    a_tag:
+                      type: object
+                      description: 'The revenue categories of the product. Each element:'
+                      properties:
+                        is_primary:
+                          type: boolean
+                          description: 'Whether the category is the primary one.'
+                        k_tag:
+                          type: string
+                          description: 'The key of the revenue category.'
+                      required:
+                        - is_primary
+                        - k_tag
+                    a_tax:
+                      type: array
+                      description: |-
+                        The keys of the taxes of the product. A new product has the taxes of the business that have a rate when the
+                        business charges taxes on products.
+                      items:
+                        type: string
+                    a_type_only:
+                      type: array
+                      description: |-
+                        The keys of the client types whose clients may buy the product when `id_restriction` is
+                        [PurchaseRestrictionSid::TYPE](#/components/schemas/Wl.Shop.Product.PurchaseRestrictionSid).
+                      items:
+                        type: string
+                    hide_application:
+                      type: boolean
+                      description: 'Whether the product is hidden in the application. Only an administrator may change it.'
+                    id_restriction:
+                      $ref: '#/components/schemas/Wl.Shop.Product.PurchaseRestrictionSid'
+                      description: 'Who may buy the product. One of the [PurchaseRestrictionSid](#/components/schemas/Wl.Shop.Product.PurchaseRestrictionSid) constants.'
+                    is_active:
+                      type: boolean
+                      description: 'Whether the product is active. A product that is switched off is removed from all the packages.'
+                    is_component:
+                      type: boolean
+                      description: 'Whether the product may be a component of a package only.'
+                    is_inventory:
+                      type: boolean
+                      description: 'Whether the stock of the product is tracked.'
+                    is_multiple:
+                      type: boolean
+                      description: 'Whether the product has several options.'
+                    is_online_sell:
+                      type: boolean
+                      description: 'Whether the product is sold online.'
+                    is_quick_buy:
+                      type: boolean
+                      description: 'Whether the product is offered for a QUICK buy.'
+                    is_ship:
+                      type: boolean
+                      description: 'Whether the product is shipped.'
+                    is_track:
+                      type: boolean
+                      description: |-
+                        Whether the purchased quantity of the product is shown on the profile of a client. May be changed only when
+                        the business shows the purchased quantity of products.
+                    k_shop_supplier:
+                      type: string
+                      description: 'The key of the supplier of the product. An empty string for none.'
+                    s_barcode:
+                      type: string
+                      description: 'The barcode, unique in the business, at most 15 characters.'
+                    s_description:
+                      type: string
+                      description: 'The description, in the language of the request. Only staff who may create products may change it.'
+                    s_manufacture:
+                      type: string
+                      description: 'The manufacturer, at most 255 bytes.'
+                    s_sku:
+                      type: string
+                      description: 'The SKU, at most 255 bytes.'
+                    s_title:
+                      type: string
+                      description: |-
+                        The title, in the language of the request, from 3 to 100 characters. Only staff who may create products may
+                        change it.
+                  required:
+                    - a_group_only
+                    - a_option
+                    - a_quick_buy_class
+                    - a_quick_buy_service
+                    - a_shop_category
+                    - a_staff_rate
+                    - a_tag
+                    - a_tax
+                    - a_type_only
+                    - hide_application
+                    - id_restriction
+                    - is_active
+                    - is_component
+                    - is_inventory
+                    - is_multiple
+                    - is_online_sell
+                    - is_quick_buy
+                    - is_ship
+                    - is_track
+                    - k_shop_supplier
+                    - s_barcode
+                    - s_description
+                    - s_manufacture
+                    - s_sku
+                    - s_title
+              required:
+                - a_product
+      x-instance-get-key: 'k_business,k_shop_product'
       x-rate-limit:
         -
           limit: 200000
@@ -167560,7 +169811,9 @@ components:
         - Wistia.
         - YouTube.
     Wl.Video.VideoSourceSid:
-      type: integer
+      type:
+        - integer
+        - 'null'
       format: int32
       description: |-
         List of video types.
@@ -167579,7 +169832,6 @@ components:
       x-enum-descriptions:
         - 'Embedded video.'
         - 'Uploaded video.'
-      default: 1
     Core.Sid.SortOrderSid:
       type:
         - integer
@@ -172979,28 +175231,84 @@ components:
         - 'Quiz response received by direct link.'
         - 'Quiz response received during purchase process.'
         - 'Quiz response received during registration process.'
-    Wl.Resource.Layout.Shape.LayoutShapeSid:
+    RsServicePriceSid:
       type: integer
       format: int32
       description: |-
-        Types of the shapes.
+        A list of service price types.
 
         Values:
-        - 2 (`CIRCLE`): Circles.
-        - 3 (`PIE`): Pies.
-        - 1 (`RECTANGLE`): Rectangles and squares.
+        - 1 (`FIXED`): Fixed price.
+        - 2 (`FREE`): No need to pay.
+        - 4 (`HIDE`): Hide price.
+        - 3 (`VARIES`): Various price.
+      enum:
+        - 1
+        - 2
+        - 4
+        - 3
+      x-enum-varnames:
+        - FIXED
+        - FREE
+        - HIDE
+        - VARIES
+      x-enum-descriptions:
+        - 'Fixed price.'
+        - 'No need to pay.'
+        - 'Hide price.'
+        - 'Various price.'
+    Wl.Service.AgeRestrictionStatusSid:
+      type:
+        - integer
+        - 'null'
+      format: int32
+      description: |-
+        Age restriction statuses.
+
+        Values:
+        - 2 (`AGE_BETWEEN`): Client age must be between limits.
+        - 1 (`AVAILABLE`): Client is available to book service.
+        - 3 (`MAX_AGE`): Client age must be less then max age.
+        - 4 (`MIN_AGE`): Client age must be great then min age.
+      enum:
+        - 2
+        - 1
+        - 3
+        - 4
+      x-enum-varnames:
+        - AGE_BETWEEN
+        - AVAILABLE
+        - MAX_AGE
+        - MIN_AGE
+      x-enum-descriptions:
+        - 'Client age must be between limits.'
+        - 'Client is available to book service.'
+        - 'Client age must be less then max age.'
+        - 'Client age must be great then min age.'
+    Wl.Resource.Image.ImageSid:
+      type: integer
+      format: int32
+      description: |-
+        Types of assets' images.
+
+        Last used ID: 3.
+
+        Values:
+        - 2 (`ICON`): Predefined icon.
+        - 3 (`PICTURE`): Manually uploaded picture.
+        - 1 (`SHAPE`): Geometric figure.
       enum:
         - 2
         - 3
         - 1
       x-enum-varnames:
-        - CIRCLE
-        - PIE
-        - RECTANGLE
+        - ICON
+        - PICTURE
+        - SHAPE
       x-enum-descriptions:
-        - Circles.
-        - Pies.
-        - 'Rectangles and squares.'
+        - 'Predefined icon.'
+        - 'Manually uploaded picture.'
+        - 'Geometric figure.'
     Wl.Resource.Image.ImageIconSid:
       type: integer
       format: int32
@@ -173129,6 +175437,168 @@ components:
         - TV.
         - Twines.
         - Weight.
+    Wl.Resource.Image.ImageShapeSid:
+      type: integer
+      format: int32
+      description: |-
+        The kinds of shapes that can be used as an assets' images.
+
+        Values:
+        - 1 (`CIRCLE`): Circle.
+        - 2 (`RECTANGLE`): Rectangle.
+        - 3 (`SQUARE`): Square.
+        - 4 (`TRIANGLE`): Triangle.
+      enum:
+        - 1
+        - 2
+        - 3
+        - 4
+      x-enum-varnames:
+        - CIRCLE
+        - RECTANGLE
+        - SQUARE
+        - TRIANGLE
+      x-enum-descriptions:
+        - Circle.
+        - Rectangle.
+        - Square.
+        - Triangle.
+    Wl.Service.Edit.PromotionAvailableModeSid:
+      type: integer
+      format: int32
+      description: |-
+        State of displaying applicable purchase options during booking for staff and client.
+
+        Values:
+        - 1 (`DISPLAY`): Display applicable purchase options during booking for clients and staff members.
+        - 3 (`HIDE`): Hide applicable purchase options from clients and staff members.
+        - 2 (`HIDE_FROM_CLIENTS`): Hide applicable purchase options from clients.
+      enum:
+        - 1
+        - 3
+        - 2
+      x-enum-varnames:
+        - DISPLAY
+        - HIDE
+        - HIDE_FROM_CLIENTS
+      x-enum-descriptions:
+        - 'Display applicable purchase options during booking for clients and staff members.'
+        - 'Hide applicable purchase options from clients and staff members.'
+        - 'Hide applicable purchase options from clients.'
+    RsServiceRequireSid:
+      type: integer
+      format: int32
+      description: |-
+        A list of client booking flow types.
+
+        3 - is reserved for deprecated "advanced percent" that was combined with "flat advance" into "ADVANCE".
+
+        Last used ID: 6
+
+        Values:
+        - 4 (`ADVANCE`): Some part of the price is required. Type of the deposit can be flat or percentage.
+          Type of the deposit depends on `is_deposit_percent`.
+          Size of the deposit is specified in `f_deposit`
+        - 2 (`FULL`): Full payment is required.
+        - 1 (`NOTHING`): Nothing is required.
+          Online Payment is optional.
+        - 6 (`OFFLINE`): Clients can book, but online purchase is not available.
+          Clients can pay only when they visit.
+        - 5 (`ZERO`): Credit card authorisation without payment is required.
+      enum:
+        - 4
+        - 2
+        - 1
+        - 6
+        - 5
+      x-enum-varnames:
+        - ADVANCE
+        - FULL
+        - NOTHING
+        - OFFLINE
+        - ZERO
+      x-enum-descriptions:
+        - |-
+          Some part of the price is required. Type of the deposit can be flat or percentage.
+          Type of the deposit depends on `is_deposit_percent`.
+          Size of the deposit is specified in `f_deposit`
+        - 'Full payment is required.'
+        - |-
+          Nothing is required.
+          Online Payment is optional.
+        - |-
+          Clients can book, but online purchase is not available.
+          Clients can pay only when they visit.
+        - 'Credit card authorisation without payment is required.'
+    RsVisitActionSid:
+      type: integer
+      format: int32
+      description: |-
+        Manages types of users action.
+
+        Values:
+        - 3 (`PENDING`): User action undefined and must be set manually.
+        - 2 (`TRUANCY`): User no show on visit.
+        - 1 (`VISIT`): User made visit.
+      enum:
+        - 3
+        - 2
+        - 1
+      x-enum-varnames:
+        - PENDING
+        - TRUANCY
+        - VISIT
+      x-enum-descriptions:
+        - 'User action undefined and must be set manually.'
+        - 'User no show on visit.'
+        - 'User made visit.'
+    Wl.Business.Policy.BusinessPolicyWaitListPromotionEnum:
+      type: integer
+      format: int32
+      description: |-
+        Wait List promotion setting.
+
+        Values:
+        - 1 (`AUTOMATIC_PROMOTION`): Clients are promoted automatically in the order they joined the wait list.
+        - 2 (`FASTEST_RESPONSE`): All clients are notified at once. The first to confirm is promoted.
+          A pending offer does not reserve the spot: any client can book an open spot directly.
+        - 3 (`PRIORITY_CONFIRMATION`): Clients are notified in the order they joined the wait list and must confirm.
+      enum:
+        - 1
+        - 2
+        - 3
+      x-enum-varnames:
+        - AUTOMATIC_PROMOTION
+        - FASTEST_RESPONSE
+        - PRIORITY_CONFIRMATION
+      x-enum-descriptions:
+        - 'Clients are promoted automatically in the order they joined the wait list.'
+        - |-
+          All clients are notified at once. The first to confirm is promoted.
+          A pending offer does not reserve the spot: any client can book an open spot directly.
+        - 'Clients are notified in the order they joined the wait list and must confirm.'
+    Wl.Resource.Layout.Shape.LayoutShapeSid:
+      type: integer
+      format: int32
+      description: |-
+        Types of the shapes.
+
+        Values:
+        - 2 (`CIRCLE`): Circles.
+        - 3 (`PIE`): Pies.
+        - 1 (`RECTANGLE`): Rectangles and squares.
+      enum:
+        - 2
+        - 3
+        - 1
+      x-enum-varnames:
+        - CIRCLE
+        - PIE
+        - RECTANGLE
+      x-enum-descriptions:
+        - Circles.
+        - Pies.
+        - 'Rectangles and squares.'
     Wl.Resource.Layout.LayoutItemSizeSid:
       type:
         - integer
@@ -176457,6 +178927,24 @@ components:
         - 'Purchase Options of every status.'
         - 'Inactive Purchase Options: switched off or expired.'
       default: 3
+    RsShopProductUnitSid:
+      type: integer
+      format: int32
+      description: |-
+        A list of weight units.
+
+        Values:
+        - 2 (`KG`): Kilogram.
+        - 1 (`LB`): Pound.
+      enum:
+        - 2
+        - 1
+      x-enum-varnames:
+        - KG
+        - LB
+      x-enum-descriptions:
+        - Kilogram.
+        - Pound.
     Wl.Page.Backend.Feature.FeatureSid:
       type: integer
       format: int32
@@ -176676,51 +179164,6 @@ components:
         - 'Client selects the date and time and then the staff member.'
         - 'Client selects their preferred booking order should be staff member / calendar.'
         - 'Client selects the staff member and then the date and time.'
-    RsServiceRequireSid:
-      type: integer
-      format: int32
-      description: |-
-        A list of client booking flow types.
-
-        3 - is reserved for deprecated "advanced percent" that was combined with "flat advance" into "ADVANCE".
-
-        Last used ID: 6
-
-        Values:
-        - 4 (`ADVANCE`): Some part of the price is required. Type of the deposit can be flat or percentage.
-          Type of the deposit depends on `is_deposit_percent`.
-          Size of the deposit is specified in `f_deposit`
-        - 2 (`FULL`): Full payment is required.
-        - 1 (`NOTHING`): Nothing is required.
-          Online Payment is optional.
-        - 6 (`OFFLINE`): Clients can book, but online purchase is not available.
-          Clients can pay only when they visit.
-        - 5 (`ZERO`): Credit card authorisation without payment is required.
-      enum:
-        - 4
-        - 2
-        - 1
-        - 6
-        - 5
-      x-enum-varnames:
-        - ADVANCE
-        - FULL
-        - NOTHING
-        - OFFLINE
-        - ZERO
-      x-enum-descriptions:
-        - |-
-          Some part of the price is required. Type of the deposit can be flat or percentage.
-          Type of the deposit depends on `is_deposit_percent`.
-          Size of the deposit is specified in `f_deposit`
-        - 'Full payment is required.'
-        - |-
-          Nothing is required.
-          Online Payment is optional.
-        - |-
-          Clients can book, but online purchase is not available.
-          Clients can pay only when they visit.
-        - 'Credit card authorisation without payment is required.'
     RsAppointmentEditConflictSid:
       type: integer
       format: int32
@@ -176772,32 +179215,6 @@ components:
         - 'Guest role. User that is not logged in.'
         - 'Staff member role.'
       default: 2
-    RsServicePriceSid:
-      type: integer
-      format: int32
-      description: |-
-        A list of service price types.
-
-        Values:
-        - 1 (`FIXED`): Fixed price.
-        - 2 (`FREE`): No need to pay.
-        - 4 (`HIDE`): Hide price.
-        - 3 (`VARIES`): Various price.
-      enum:
-        - 1
-        - 2
-        - 4
-        - 3
-      x-enum-varnames:
-        - FIXED
-        - FREE
-        - HIDE
-        - VARIES
-      x-enum-descriptions:
-        - 'Fixed price.'
-        - 'No need to pay.'
-        - 'Hide price.'
-        - 'Various price.'
     Wl.Lead.Conversion.LeadConversionTypeSid:
       type:
         - integer
