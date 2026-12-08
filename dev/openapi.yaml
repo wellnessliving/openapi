@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261208134242
+  version: 1.1.20261208152937
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -13713,7 +13713,9 @@ paths:
                 properties:
                   a_promotion:
                     type: array
-                    description: 'Promotion information.'
+                    description: |-
+                      Promotion information.
+                      When an existing promotion is edited (`k_promotion` is set), a key that is not sent keeps the stored value.
                     items:
                       type: object
                       properties:
@@ -14089,7 +14091,9 @@ paths:
       summary: 'Saves promotion data.'
       description: |-
         Accepts the full promotion configuration including title, description, access rules, duration, tags, and guest
-        pass settings, then validates and persists the changes.
+        pass settings, then validates and persists the changes. When an existing promotion is edited (`k_promotion` is
+        set), a key of `a_promotion` that is not sent keeps the stored value, and the type of the promotion is the stored
+        one.
       tags:
         - Promotions
       parameters:
@@ -14118,7 +14122,9 @@ paths:
               properties:
                 a_promotion:
                   type: array
-                  description: 'Promotion information.'
+                  description: |-
+                    Promotion information.
+                    When an existing promotion is edited (`k_promotion` is set), a key that is not sent keeps the stored value.
                   items:
                     type: object
                     properties:
@@ -29806,6 +29812,249 @@ paths:
         -
           limit: 200000
           period: 3600
+  /Wl/Rank/RankElement.json:
+    post:
+      operationId: Wl.Rank.RankElement.post
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  k_rank:
+                    type: string
+                    description: |-
+                      The belt key.
+
+                      The belt to edit, or `''` to create a belt; the key of the saved belt is returned.
+                required:
+                  - k_rank
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Creates or edits a belt.'
+      description: |-
+        Creates a belt in the category `k_rank_category` when `k_rank` is empty, and edits the belt `k_rank`
+        otherwise. An edit changes only the fields that the request sends. The name and the description are saved in
+        the language of the user. Returns the key of the saved belt.
+      tags:
+        - Ranks
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Business key.'
+        -
+          name: k_rank
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            The belt key.
+
+            The belt to edit, or `''` to create a belt; the key of the saved belt is returned.
+        -
+          name: k_rank_category
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            The key of the category of the belt.
+
+            Required to create a belt. The category of a belt does not change: an edit may send the category of the belt or
+            `''`.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                a_condition:
+                  type:
+                    - array
+                    - 'null'
+                  description: |-
+                    The visit conditions of the belt: the belt requires the visits of these conditions when `is_class_attend` is
+                    `true`. Each element is an array with the following information:
+
+
+
+                    The stored conditions that the list does not hold are deleted. `null` if the request does not send this field:
+                    an edit keeps the stored conditions, and a create saves no conditions.
+                  items:
+                    type: object
+                    properties:
+                      a_class:
+                        type: array
+                        description: 'The keys of the classes to visit. Empty or absent means any class.'
+                        items:
+                          type: string
+                      i_visit:
+                        type: integer
+                        format: int32
+                        description: 'The number of the visits to the classes. A whole positive number, not more than 65535.'
+                      k_rank_group:
+                        type:
+                          - string
+                          - 'null'
+                        description: 'The key of a stored condition of this belt, to change it. Empty, `null` or absent for a new condition.'
+                    required:
+                      - i_visit
+                i_duration:
+                  type:
+                    - integer
+                    - 'null'
+                  format: int32
+                  description: |-
+                    The number of the periods that a client must hold the previous belt to get this belt. Used when `is_duration` is
+                    `true`. A whole positive number, not more than 2147483647, whatever `is_duration` is.
+
+                    `null` if the request does not send this field: an edit keeps the stored number, and a create saves `1`.
+                id_duration:
+                  $ref: '#/components/schemas/ADurationSid'
+                  description: |-
+                    The period of `i_duration`.
+
+                    `null` if the request does not send this field: an edit keeps the stored period, and a create saves days.
+                is_active:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    `true` if the belt is active, `false` otherwise.
+
+                    `null` if the request does not send this field: an edit keeps the stored value, and a create makes an active
+                    belt.
+                is_class_attend:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    `true` if the belt requires the visits of `a_condition`, `false` otherwise.
+
+                    `null` if the request does not send this field: an edit keeps the stored value, and a create saves `false`.
+                is_duration:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    `true` if the belt requires the time of `i_duration` and `id_duration`, `false` otherwise.
+
+                    `null` if the request does not send this field: an edit keeps the stored value, and a create saves `false`.
+                s_command:
+                  type: string
+                  description: |-
+                    Command for the image of the belt.
+
+                    `delete` removes the image. `upload` with the parameters of the crop saves the image that was uploaded before by
+                    [ImageUploadTemporaryApi](/Core/Drive/ImageUpload/ImageUploadTemporary.json), with `s_class`=`RsRankLogo` and `k_id` equal to the key of the belt, or `new`
+                    for a new belt, in the same session. The parameters are the left offset, the top offset, the width, the height
+                    and the angle of the rotation, separated by spaces, for example `upload 0 0 300 300 0`.
+
+                    `''` keeps the image that the belt has. At most 255 bytes.
+                text_description:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    The description of the belt, at most 10240 characters. `''` removes the description.
+
+                    `null` if the request does not send this field: an edit keeps the stored description, and a create saves no
+                    description.
+                text_rank:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    The name of the belt, at most 255 bytes.
+
+                    Required to create a belt. `null` if the request does not send this field: an edit keeps the stored name.
+              required:
+                - s_command
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Rank/RankOrder.json:
+    post:
+      operationId: Wl.Rank.RankOrder.post
+      responses:
+        '200':
+          description: 'Successful response.'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Saves the new order of the active belts of a category.'
+      description: |-
+        `a_rank` must hold every active belt of the category, and nothing else. The error `data-wrong` means an empty
+        list or category, `category-wrong` means a category that is not of the business, and `data-outdated` means a
+        list that is not the list of the active belts of the category: the client shows an old list and must load it
+        again.
+      tags:
+        - Ranks
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Business key.'
+        -
+          name: k_rank_category
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'The key of the category of the belts.'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                a_rank:
+                  type: array
+                  description: 'The keys of all the active belts of the category, in their new order.'
+                  items:
+                    type: string
+              required:
+                - a_rank
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
   /Wl/Video/VideoElement.json:
     delete:
       operationId: Wl.Video.VideoElement.delete
@@ -31325,7 +31574,8 @@ paths:
                     The staff members of the visit whom the review is about, as the client picked them.
 
                     Empty if the client picked nobody: then the review is about every staff member of the visit. Each picked staff
-                    member must be a staff member of the visit. Ignored without `k_visit`, where only an empty list is accepted.
+                    member must be a staff member of the visit. A review without a visit of the client at the location has no staff
+                    members, so a list that is not empty is refused for it with the error `review-staff-visit`.
                   items:
                     type: string
                 i_rate:
@@ -31402,8 +31652,8 @@ paths:
       description: |-
         If featuring the review, unfeatures the currently featured review of the business and marks the specified
         review as featured; if unfeaturing, clears the featured flag of the given review alone. Only a published review
-        can be featured. The current user must have the privilege to manage client reviews and access to the location of the
-        review.
+        can be featured, besides the one that is featured already. The current user must have the privilege to manage
+        client reviews and access to the location of the review.
       tags:
         - Reviews
       parameters:
@@ -55509,6 +55759,1376 @@ paths:
           limit: 200000
           period: 3600
       security: []
+  /Wl/Business/Config/BusinessPolicy.json:
+    get:
+      operationId: Wl.Business.Config.BusinessPolicy.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_member_group_book_window:
+                    type:
+                      - object
+                      - 'null'
+                    description: |-
+                      Custom booking windows of the client groups: how long before a session the clients of a group may book it.
+
+                      The keys are the keys of the client groups of the business
+                      . Each value: 
+
+                      The windows are used while `is_member_group_book_window` is `true`. An empty list turns the custom booking
+                      windows off.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                    additionalProperties:
+                      type: object
+                      properties:
+                        i_book_future:
+                          type: integer
+                          format: int32
+                          description: 'The clients of the group may book at most this time before the start of a session.'
+                        id_book_future:
+                          $ref: '#/components/schemas/ADurationSid'
+                          description: 'Unit of `i_book_future`. One of {@link \ADurationSid} constants.'
+                      required:
+                        - i_book_future
+                        - id_book_future
+                  a_penalty:
+                    type:
+                      - array
+                      - 'null'
+                    description: |-
+                      The penalties for a late cancellation and a no-show. Each element: 
+
+                      In a request, a key that a penalty does not have takes its default value. The list replaces all the penalties
+                      of the business; an empty list removes them.
+
+                      `null` in a request keeps the penalties that the business has. The result always has a value.
+                    items:
+                      type: object
+                      properties:
+                        a_appointment:
+                          type: array
+                          description: 'The appointment types the penalty applies to, while `is_appointment_all` is `false`.'
+                          items:
+                            type: string
+                        a_class:
+                          type: array
+                          description: 'The classes the penalty applies to, while `is_class_all` is `false`.'
+                          items:
+                            type: string
+                        a_event:
+                          type: array
+                          description: 'The events the penalty applies to, while `is_event_all` is `false`.'
+                          items:
+                            type: string
+                        a_login_type:
+                          type: array
+                          description: 'The client types the penalty applies to. Must not be empty.'
+                          items:
+                            type: string
+                        a_resource:
+                          type: array
+                          description: 'The assets the penalty applies to, while `is_resource_all` is `false`.'
+                          items:
+                            type: string
+                        i_blame:
+                          type: integer
+                          format: int32
+                          description: 'The number of late cancellations or no-shows after which the penalty is applied.'
+                        i_cancel_period:
+                          type: integer
+                          format: int32
+                          description: 'The period in which the late cancellations and no-shows are counted, in the unit of `id_cancel_period`.'
+                        i_charge_measure:
+                          type: integer
+                          format: int32
+                          description: 'The size of the charge: an amount of money or a percentage, see `is_charge_measure_money`.'
+                        id_blame:
+                          $ref: '#/components/schemas/Wl.Business.Policy.BlameSid'
+                          description: 'What is counted: late cancellations, no-shows or both. One of [BlameSid](#/components/schemas/Wl.Business.Policy.BlameSid) constants.'
+                        id_cancel_period:
+                          $ref: '#/components/schemas/ADurationSid'
+                          description: 'Unit of `i_cancel_period`. One of [ADurationSid](#/components/schemas/ADurationSid) constants.'
+                        id_charge:
+                          $ref: '#/components/schemas/Wl.Business.Policy.ChargeSid'
+                          description: 'The kind of the penalty. One of [ChargeSid](#/components/schemas/Wl.Business.Policy.ChargeSid) constants.'
+                        is_appointment_all:
+                          type: boolean
+                          description: '`true` if the penalty applies to all the appointment types, `false` to the ones of `a_appointment`.'
+                        is_charge_measure_money:
+                          type: boolean
+                          description: '`true` if `i_charge_measure` is an amount of money, `false` if it is a percentage.'
+                        is_class_all:
+                          type: boolean
+                          description: '`true` if the penalty applies to all the classes, `false` to the ones of `a_class`.'
+                        is_enable_cancel_charge:
+                          type: boolean
+                          description: '`true` if the penalty is on, `false` otherwise.'
+                        is_event_all:
+                          type: boolean
+                          description: '`true` if the penalty applies to all the events, `false` to the ones of `a_event`.'
+                        is_resource_all:
+                          type: boolean
+                          description: '`true` if the penalty applies to all the assets, `false` to the ones of `a_resource`.'
+                        is_service_all:
+                          type: boolean
+                          description: '`true` if the penalty applies to all the services, `false` to the ones chosen by the other keys.'
+                      required:
+                        - a_appointment
+                        - a_class
+                        - a_event
+                        - a_login_type
+                        - a_resource
+                        - i_blame
+                        - i_cancel_period
+                        - i_charge_measure
+                        - id_blame
+                        - id_cancel_period
+                        - id_charge
+                        - is_appointment_all
+                        - is_charge_measure_money
+                        - is_class_all
+                        - is_enable_cancel_charge
+                        - is_event_all
+                        - is_resource_all
+                        - is_service_all
+                  a_wait_service:
+                    type:
+                      - object
+                      - 'null'
+                    description: |-
+                      The services that have a wait list.
+
+                      The keys are the IDs of the services, of [ServiceSid](#/components/schemas/Wl.Service.ServiceSid) constants: classes, events, appointments and assets.
+                      Each value is `1` if the service has a wait list, `0` otherwise. A service that is not in the list has no wait
+                      list. While `is_wait` is `true` at least one service must be listed.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                    additionalProperties:
+                      type: integer
+                      format: int32
+                  i_book_before:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      How long before the start of a session the clients may book it at the latest, in the unit of `id_book_before`.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  i_book_future:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      How long before the start of a session the clients may book it at the earliest, in the unit of
+                      `id_book_future`. Must not be less than `i_book_before`.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  i_book_in_progress:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      For how many minutes after its start a session may be booked, while `is_book_in_progress` is `true`.
+
+                      `null` in a request keeps the value that the business has. `0` keeps it too. The result always has a value.
+                  i_cancel:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      The late cancellation period: a cancellation later than this time before the start of a session is late. In the
+                      unit of `id_cancel`.
+
+                      While `is_enable_client_cancel` is `false` the value that the business has is kept.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  i_cancel_attendance:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      The low attendance cancellation: a class session is cancelled if fewer clients than this are booked.
+
+                      While `is_cancel_attendance` is `false` the value that the business has is kept.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  i_cancel_attendance_check:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      The low attendance cancellation: how long before the start of a session the bookings are counted, in the unit of
+                      `id_cancel_attendance_check`. From 1 hour to 7 days.
+
+                      While `is_cancel_attendance` is `false` the value that the business has is kept.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  i_grace_period:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      The grace period, in the unit of `id_grace_period`.
+
+                      While `is_enable_grace_period` is `false` the value that the business has is kept.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  i_promote:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      The automatic promotion from the wait list: how long before the start of a session the clients are promoted, in
+                      the unit of `id_promote`.
+
+                      Kept as the business has it while another promotion mode is chosen in `id_wait_list_promotion`.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  i_promote_fastest_response:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      The promotion to the fastest response: how long before the start of a session the clients of the wait list are
+                      asked, in the unit of `id_promote_fastest_response`.
+
+                      Kept as the business has it while another promotion mode is chosen in `id_wait_list_promotion`.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  i_promote_require_confirm:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      The promotion in the order of priority with a confirmation: how long a client has to confirm the promotion, in
+                      the unit of `id_promote_require_confirm`.
+
+                      Kept as the business has it while another promotion mode is chosen in `id_wait_list_promotion`.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  i_wait_list_limit:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      The capacity of the wait list of a session, while `is_wait_list_limit` is `true`.
+
+                      While `is_wait_list_limit` is `false` the value that the business has is kept.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  id_book_before:
+                    $ref: '#/components/schemas/ADurationSid'
+                    description: |-
+                      Unit of `i_book_before`. One of [ADurationSid](#/components/schemas/ADurationSid) constants: minutes, hours, days, weeks or months.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  id_book_future:
+                    $ref: '#/components/schemas/ADurationSid'
+                    description: |-
+                      Unit of `i_book_future`. One of [ADurationSid](#/components/schemas/ADurationSid) constants: minutes, hours, days, weeks or months.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  id_cancel:
+                    $ref: '#/components/schemas/ADurationSid'
+                    description: |-
+                      Unit of `i_cancel`. One of [ADurationSid](#/components/schemas/ADurationSid) constants: minutes, hours, days, weeks or months.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  id_cancel_attendance_check:
+                    $ref: '#/components/schemas/ADurationSid'
+                    description: |-
+                      Unit of `i_cancel_attendance_check`. One of [ADurationSid](#/components/schemas/ADurationSid) constants: hours or days.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  id_grace_period:
+                    $ref: '#/components/schemas/ADurationSid'
+                    description: |-
+                      Unit of `i_grace_period`. One of [ADurationSid](#/components/schemas/ADurationSid) constants: minutes, hours, days, weeks or months.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  id_promote:
+                    $ref: '#/components/schemas/ADurationSid'
+                    description: |-
+                      Unit of `i_promote`. One of [ADurationSid](#/components/schemas/ADurationSid) constants: minutes, hours, days, weeks or months.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  id_promote_fastest_response:
+                    $ref: '#/components/schemas/ADurationSid'
+                    description: |-
+                      Unit of `i_promote_fastest_response`. One of [ADurationSid](#/components/schemas/ADurationSid) constants: minutes, hours, days, weeks or
+                      months.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  id_promote_require_confirm:
+                    $ref: '#/components/schemas/ADurationSid'
+                    description: |-
+                      Unit of `i_promote_require_confirm`. One of [ADurationSid](#/components/schemas/ADurationSid) constants: minutes, hours, days, weeks or
+                      months.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  id_wait_list_promotion:
+                    $ref: '#/components/schemas/Wl.Business.Policy.BusinessPolicyWaitListPromotionEnum'
+                    description: |-
+                      How the clients are promoted from the wait list. One of [BusinessPolicyWaitListPromotionEnum](#/components/schemas/Wl.Business.Policy.BusinessPolicyWaitListPromotionEnum) constants.
+
+                      The timing of the chosen mode is in `i_promote`, `i_promote_fastest_response` or `i_promote_require_confirm`.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  is_auto_charge_promotion:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether a client promoted from the wait list is charged automatically.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  is_auto_charge_promotion_default:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the automatic charge of a promoted client is chosen by default when a client joins the wait list.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  is_book_in_progress:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether a session may be booked after its start, during `i_book_in_progress` minutes.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  is_cancel_attendance:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether class sessions are cancelled automatically when fewer than `i_cancel_attendance` clients are booked.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  is_enable_client_cancel:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the clients may cancel their bookings themselves.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  is_enable_grace_period:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the grace period of `i_grace_period` is on.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  is_member_group_book_window:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the custom booking windows of the client groups, `a_member_group_book_window`, are on.
+
+                      The windows are turned off when the list of the windows is empty.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  is_promote_waive_penalty:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether a client promoted from the wait list after the start of the late cancellation period gets no penalty.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  is_wait:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the wait list is on.
+
+                      Turning the wait list off turns off its capacity, `is_wait_list_limit`.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  is_wait_list_limit:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the capacity of the wait list, `i_wait_list_limit`, is on.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  is_wait_list_unpaid:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether a client may join the wait list without paying.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  show_cancel_attendance:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether a session cancelled for low attendance stays on the schedule of the clients as cancelled. `false` if the
+                      clients no longer see it.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Gets the booking, cancellation and wait list policies of a business, and its penalties.'
+      description: |-
+        The result holds the values of the page "Business Policies" of the setup of the business, the same values that
+        the method POST takes. The current user needs the privilege to edit the business policies in the business.
+      tags:
+        - Business
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business.'
+      x-instance-get-key: k_business
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+    post:
+      operationId: Wl.Business.Config.BusinessPolicy.post
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_member_group_book_window:
+                    type:
+                      - object
+                      - 'null'
+                    description: |-
+                      Custom booking windows of the client groups: how long before a session the clients of a group may book it.
+
+                      The keys are the keys of the client groups of the business
+                      . Each value: 
+
+                      The windows are used while `is_member_group_book_window` is `true`. An empty list turns the custom booking
+                      windows off.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                    additionalProperties:
+                      type: object
+                      properties:
+                        i_book_future:
+                          type: integer
+                          format: int32
+                          description: 'The clients of the group may book at most this time before the start of a session.'
+                        id_book_future:
+                          $ref: '#/components/schemas/ADurationSid'
+                          description: 'Unit of `i_book_future`. One of {@link \ADurationSid} constants.'
+                      required:
+                        - i_book_future
+                        - id_book_future
+                  a_penalty:
+                    type:
+                      - array
+                      - 'null'
+                    description: |-
+                      The penalties for a late cancellation and a no-show. Each element: 
+
+                      In a request, a key that a penalty does not have takes its default value. The list replaces all the penalties
+                      of the business; an empty list removes them.
+
+                      `null` in a request keeps the penalties that the business has. The result always has a value.
+                    items:
+                      type: object
+                      properties:
+                        a_appointment:
+                          type: array
+                          description: 'The appointment types the penalty applies to, while `is_appointment_all` is `false`.'
+                          items:
+                            type: string
+                        a_class:
+                          type: array
+                          description: 'The classes the penalty applies to, while `is_class_all` is `false`.'
+                          items:
+                            type: string
+                        a_event:
+                          type: array
+                          description: 'The events the penalty applies to, while `is_event_all` is `false`.'
+                          items:
+                            type: string
+                        a_login_type:
+                          type: array
+                          description: 'The client types the penalty applies to. Must not be empty.'
+                          items:
+                            type: string
+                        a_resource:
+                          type: array
+                          description: 'The assets the penalty applies to, while `is_resource_all` is `false`.'
+                          items:
+                            type: string
+                        i_blame:
+                          type: integer
+                          format: int32
+                          description: 'The number of late cancellations or no-shows after which the penalty is applied.'
+                        i_cancel_period:
+                          type: integer
+                          format: int32
+                          description: 'The period in which the late cancellations and no-shows are counted, in the unit of `id_cancel_period`.'
+                        i_charge_measure:
+                          type: integer
+                          format: int32
+                          description: 'The size of the charge: an amount of money or a percentage, see `is_charge_measure_money`.'
+                        id_blame:
+                          $ref: '#/components/schemas/Wl.Business.Policy.BlameSid'
+                          description: 'What is counted: late cancellations, no-shows or both. One of [BlameSid](#/components/schemas/Wl.Business.Policy.BlameSid) constants.'
+                        id_cancel_period:
+                          $ref: '#/components/schemas/ADurationSid'
+                          description: 'Unit of `i_cancel_period`. One of [ADurationSid](#/components/schemas/ADurationSid) constants.'
+                        id_charge:
+                          $ref: '#/components/schemas/Wl.Business.Policy.ChargeSid'
+                          description: 'The kind of the penalty. One of [ChargeSid](#/components/schemas/Wl.Business.Policy.ChargeSid) constants.'
+                        is_appointment_all:
+                          type: boolean
+                          description: '`true` if the penalty applies to all the appointment types, `false` to the ones of `a_appointment`.'
+                        is_charge_measure_money:
+                          type: boolean
+                          description: '`true` if `i_charge_measure` is an amount of money, `false` if it is a percentage.'
+                        is_class_all:
+                          type: boolean
+                          description: '`true` if the penalty applies to all the classes, `false` to the ones of `a_class`.'
+                        is_enable_cancel_charge:
+                          type: boolean
+                          description: '`true` if the penalty is on, `false` otherwise.'
+                        is_event_all:
+                          type: boolean
+                          description: '`true` if the penalty applies to all the events, `false` to the ones of `a_event`.'
+                        is_resource_all:
+                          type: boolean
+                          description: '`true` if the penalty applies to all the assets, `false` to the ones of `a_resource`.'
+                        is_service_all:
+                          type: boolean
+                          description: '`true` if the penalty applies to all the services, `false` to the ones chosen by the other keys.'
+                      required:
+                        - a_appointment
+                        - a_class
+                        - a_event
+                        - a_login_type
+                        - a_resource
+                        - i_blame
+                        - i_cancel_period
+                        - i_charge_measure
+                        - id_blame
+                        - id_cancel_period
+                        - id_charge
+                        - is_appointment_all
+                        - is_charge_measure_money
+                        - is_class_all
+                        - is_enable_cancel_charge
+                        - is_event_all
+                        - is_resource_all
+                        - is_service_all
+                  a_wait_service:
+                    type:
+                      - object
+                      - 'null'
+                    description: |-
+                      The services that have a wait list.
+
+                      The keys are the IDs of the services, of [ServiceSid](#/components/schemas/Wl.Service.ServiceSid) constants: classes, events, appointments and assets.
+                      Each value is `1` if the service has a wait list, `0` otherwise. A service that is not in the list has no wait
+                      list. While `is_wait` is `true` at least one service must be listed.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                    additionalProperties:
+                      type: integer
+                      format: int32
+                  i_book_before:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      How long before the start of a session the clients may book it at the latest, in the unit of `id_book_before`.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  i_book_future:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      How long before the start of a session the clients may book it at the earliest, in the unit of
+                      `id_book_future`. Must not be less than `i_book_before`.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  i_book_in_progress:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      For how many minutes after its start a session may be booked, while `is_book_in_progress` is `true`.
+
+                      `null` in a request keeps the value that the business has. `0` keeps it too. The result always has a value.
+                  i_cancel:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      The late cancellation period: a cancellation later than this time before the start of a session is late. In the
+                      unit of `id_cancel`.
+
+                      While `is_enable_client_cancel` is `false` the value that the business has is kept.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  i_cancel_attendance:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      The low attendance cancellation: a class session is cancelled if fewer clients than this are booked.
+
+                      While `is_cancel_attendance` is `false` the value that the business has is kept.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  i_cancel_attendance_check:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      The low attendance cancellation: how long before the start of a session the bookings are counted, in the unit of
+                      `id_cancel_attendance_check`. From 1 hour to 7 days.
+
+                      While `is_cancel_attendance` is `false` the value that the business has is kept.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  i_grace_period:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      The grace period, in the unit of `id_grace_period`.
+
+                      While `is_enable_grace_period` is `false` the value that the business has is kept.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  i_promote:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      The automatic promotion from the wait list: how long before the start of a session the clients are promoted, in
+                      the unit of `id_promote`.
+
+                      Kept as the business has it while another promotion mode is chosen in `id_wait_list_promotion`.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  i_promote_fastest_response:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      The promotion to the fastest response: how long before the start of a session the clients of the wait list are
+                      asked, in the unit of `id_promote_fastest_response`.
+
+                      Kept as the business has it while another promotion mode is chosen in `id_wait_list_promotion`.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  i_promote_require_confirm:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      The promotion in the order of priority with a confirmation: how long a client has to confirm the promotion, in
+                      the unit of `id_promote_require_confirm`.
+
+                      Kept as the business has it while another promotion mode is chosen in `id_wait_list_promotion`.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  i_wait_list_limit:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      The capacity of the wait list of a session, while `is_wait_list_limit` is `true`.
+
+                      While `is_wait_list_limit` is `false` the value that the business has is kept.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  id_book_before:
+                    $ref: '#/components/schemas/ADurationSid'
+                    description: |-
+                      Unit of `i_book_before`. One of [ADurationSid](#/components/schemas/ADurationSid) constants: minutes, hours, days, weeks or months.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  id_book_future:
+                    $ref: '#/components/schemas/ADurationSid'
+                    description: |-
+                      Unit of `i_book_future`. One of [ADurationSid](#/components/schemas/ADurationSid) constants: minutes, hours, days, weeks or months.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  id_cancel:
+                    $ref: '#/components/schemas/ADurationSid'
+                    description: |-
+                      Unit of `i_cancel`. One of [ADurationSid](#/components/schemas/ADurationSid) constants: minutes, hours, days, weeks or months.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  id_cancel_attendance_check:
+                    $ref: '#/components/schemas/ADurationSid'
+                    description: |-
+                      Unit of `i_cancel_attendance_check`. One of [ADurationSid](#/components/schemas/ADurationSid) constants: hours or days.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  id_grace_period:
+                    $ref: '#/components/schemas/ADurationSid'
+                    description: |-
+                      Unit of `i_grace_period`. One of [ADurationSid](#/components/schemas/ADurationSid) constants: minutes, hours, days, weeks or months.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  id_promote:
+                    $ref: '#/components/schemas/ADurationSid'
+                    description: |-
+                      Unit of `i_promote`. One of [ADurationSid](#/components/schemas/ADurationSid) constants: minutes, hours, days, weeks or months.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  id_promote_fastest_response:
+                    $ref: '#/components/schemas/ADurationSid'
+                    description: |-
+                      Unit of `i_promote_fastest_response`. One of [ADurationSid](#/components/schemas/ADurationSid) constants: minutes, hours, days, weeks or
+                      months.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  id_promote_require_confirm:
+                    $ref: '#/components/schemas/ADurationSid'
+                    description: |-
+                      Unit of `i_promote_require_confirm`. One of [ADurationSid](#/components/schemas/ADurationSid) constants: minutes, hours, days, weeks or
+                      months.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  id_wait_list_promotion:
+                    $ref: '#/components/schemas/Wl.Business.Policy.BusinessPolicyWaitListPromotionEnum'
+                    description: |-
+                      How the clients are promoted from the wait list. One of [BusinessPolicyWaitListPromotionEnum](#/components/schemas/Wl.Business.Policy.BusinessPolicyWaitListPromotionEnum) constants.
+
+                      The timing of the chosen mode is in `i_promote`, `i_promote_fastest_response` or `i_promote_require_confirm`.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  is_auto_charge_promotion:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether a client promoted from the wait list is charged automatically.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  is_auto_charge_promotion_default:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the automatic charge of a promoted client is chosen by default when a client joins the wait list.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  is_book_in_progress:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether a session may be booked after its start, during `i_book_in_progress` minutes.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  is_cancel_attendance:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether class sessions are cancelled automatically when fewer than `i_cancel_attendance` clients are booked.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  is_enable_client_cancel:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the clients may cancel their bookings themselves.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  is_enable_grace_period:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the grace period of `i_grace_period` is on.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  is_member_group_book_window:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the custom booking windows of the client groups, `a_member_group_book_window`, are on.
+
+                      The windows are turned off when the list of the windows is empty.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  is_promote_waive_penalty:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether a client promoted from the wait list after the start of the late cancellation period gets no penalty.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  is_wait:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the wait list is on.
+
+                      Turning the wait list off turns off its capacity, `is_wait_list_limit`.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  is_wait_list_limit:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the capacity of the wait list, `i_wait_list_limit`, is on.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  is_wait_list_unpaid:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether a client may join the wait list without paying.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+                  show_cancel_attendance:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether a session cancelled for low attendance stays on the schedule of the clients as cancelled. `false` if the
+                      clients no longer see it.
+
+                      `null` in a request keeps the value that the business has. The result always has a value.
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Saves the booking, cancellation and wait list policies of a business, and its penalties.'
+      description: |-
+        Only the fields that are sent are changed: a field that is not sent, or is `null`, keeps the value that the
+        business has. The other settings of the business stay as they are. The checks and the values kept while a
+        switch is off are the ones of the page "Business Policies" of the setup of the business. The result holds all
+        the policies and the penalties after the change. The current user needs the privilege to edit the business
+        policies in the business.
+      tags:
+        - Business
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business.'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                a_member_group_book_window:
+                  type:
+                    - object
+                    - 'null'
+                  description: |-
+                    Custom booking windows of the client groups: how long before a session the clients of a group may book it.
+
+                    The keys are the keys of the client groups of the business
+                    . Each value: 
+
+                    The windows are used while `is_member_group_book_window` is `true`. An empty list turns the custom booking
+                    windows off.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                  additionalProperties:
+                    type: object
+                    properties:
+                      i_book_future:
+                        type: integer
+                        format: int32
+                        description: 'The clients of the group may book at most this time before the start of a session.'
+                      id_book_future:
+                        $ref: '#/components/schemas/ADurationSid'
+                        description: 'Unit of `i_book_future`. One of {@link \ADurationSid} constants.'
+                    required:
+                      - i_book_future
+                      - id_book_future
+                a_penalty:
+                  type:
+                    - array
+                    - 'null'
+                  description: |-
+                    The penalties for a late cancellation and a no-show. Each element: 
+
+                    In a request, a key that a penalty does not have takes its default value. The list replaces all the penalties
+                    of the business; an empty list removes them.
+
+                    `null` in a request keeps the penalties that the business has. The result always has a value.
+                  items:
+                    type: object
+                    properties:
+                      a_appointment:
+                        type: array
+                        description: 'The appointment types the penalty applies to, while `is_appointment_all` is `false`.'
+                        items:
+                          type: string
+                      a_class:
+                        type: array
+                        description: 'The classes the penalty applies to, while `is_class_all` is `false`.'
+                        items:
+                          type: string
+                      a_event:
+                        type: array
+                        description: 'The events the penalty applies to, while `is_event_all` is `false`.'
+                        items:
+                          type: string
+                      a_login_type:
+                        type: array
+                        description: 'The client types the penalty applies to. Must not be empty.'
+                        items:
+                          type: string
+                      a_resource:
+                        type: array
+                        description: 'The assets the penalty applies to, while `is_resource_all` is `false`.'
+                        items:
+                          type: string
+                      i_blame:
+                        type: integer
+                        format: int32
+                        description: 'The number of late cancellations or no-shows after which the penalty is applied.'
+                      i_cancel_period:
+                        type: integer
+                        format: int32
+                        description: 'The period in which the late cancellations and no-shows are counted, in the unit of `id_cancel_period`.'
+                      i_charge_measure:
+                        type: integer
+                        format: int32
+                        description: 'The size of the charge: an amount of money or a percentage, see `is_charge_measure_money`.'
+                      id_blame:
+                        $ref: '#/components/schemas/Wl.Business.Policy.BlameSid'
+                        description: 'What is counted: late cancellations, no-shows or both. One of [BlameSid](#/components/schemas/Wl.Business.Policy.BlameSid) constants.'
+                      id_cancel_period:
+                        $ref: '#/components/schemas/ADurationSid'
+                        description: 'Unit of `i_cancel_period`. One of [ADurationSid](#/components/schemas/ADurationSid) constants.'
+                      id_charge:
+                        $ref: '#/components/schemas/Wl.Business.Policy.ChargeSid'
+                        description: 'The kind of the penalty. One of [ChargeSid](#/components/schemas/Wl.Business.Policy.ChargeSid) constants.'
+                      is_appointment_all:
+                        type: boolean
+                        description: '`true` if the penalty applies to all the appointment types, `false` to the ones of `a_appointment`.'
+                      is_charge_measure_money:
+                        type: boolean
+                        description: '`true` if `i_charge_measure` is an amount of money, `false` if it is a percentage.'
+                      is_class_all:
+                        type: boolean
+                        description: '`true` if the penalty applies to all the classes, `false` to the ones of `a_class`.'
+                      is_enable_cancel_charge:
+                        type: boolean
+                        description: '`true` if the penalty is on, `false` otherwise.'
+                      is_event_all:
+                        type: boolean
+                        description: '`true` if the penalty applies to all the events, `false` to the ones of `a_event`.'
+                      is_resource_all:
+                        type: boolean
+                        description: '`true` if the penalty applies to all the assets, `false` to the ones of `a_resource`.'
+                      is_service_all:
+                        type: boolean
+                        description: '`true` if the penalty applies to all the services, `false` to the ones chosen by the other keys.'
+                    required:
+                      - a_appointment
+                      - a_class
+                      - a_event
+                      - a_login_type
+                      - a_resource
+                      - i_blame
+                      - i_cancel_period
+                      - i_charge_measure
+                      - id_blame
+                      - id_cancel_period
+                      - id_charge
+                      - is_appointment_all
+                      - is_charge_measure_money
+                      - is_class_all
+                      - is_enable_cancel_charge
+                      - is_event_all
+                      - is_resource_all
+                      - is_service_all
+                a_wait_service:
+                  type:
+                    - object
+                    - 'null'
+                  description: |-
+                    The services that have a wait list.
+
+                    The keys are the IDs of the services, of [ServiceSid](#/components/schemas/Wl.Service.ServiceSid) constants: classes, events, appointments and assets.
+                    Each value is `1` if the service has a wait list, `0` otherwise. A service that is not in the list has no wait
+                    list. While `is_wait` is `true` at least one service must be listed.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                  additionalProperties:
+                    type: integer
+                    format: int32
+                i_book_before:
+                  type:
+                    - integer
+                    - 'null'
+                  format: int32
+                  description: |-
+                    How long before the start of a session the clients may book it at the latest, in the unit of `id_book_before`.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                i_book_future:
+                  type:
+                    - integer
+                    - 'null'
+                  format: int32
+                  description: |-
+                    How long before the start of a session the clients may book it at the earliest, in the unit of
+                    `id_book_future`. Must not be less than `i_book_before`.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                i_book_in_progress:
+                  type:
+                    - integer
+                    - 'null'
+                  format: int32
+                  description: |-
+                    For how many minutes after its start a session may be booked, while `is_book_in_progress` is `true`.
+
+                    `null` in a request keeps the value that the business has. `0` keeps it too. The result always has a value.
+                i_cancel:
+                  type:
+                    - integer
+                    - 'null'
+                  format: int32
+                  description: |-
+                    The late cancellation period: a cancellation later than this time before the start of a session is late. In the
+                    unit of `id_cancel`.
+
+                    While `is_enable_client_cancel` is `false` the value that the business has is kept.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                i_cancel_attendance:
+                  type:
+                    - integer
+                    - 'null'
+                  format: int32
+                  description: |-
+                    The low attendance cancellation: a class session is cancelled if fewer clients than this are booked.
+
+                    While `is_cancel_attendance` is `false` the value that the business has is kept.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                i_cancel_attendance_check:
+                  type:
+                    - integer
+                    - 'null'
+                  format: int32
+                  description: |-
+                    The low attendance cancellation: how long before the start of a session the bookings are counted, in the unit of
+                    `id_cancel_attendance_check`. From 1 hour to 7 days.
+
+                    While `is_cancel_attendance` is `false` the value that the business has is kept.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                i_grace_period:
+                  type:
+                    - integer
+                    - 'null'
+                  format: int32
+                  description: |-
+                    The grace period, in the unit of `id_grace_period`.
+
+                    While `is_enable_grace_period` is `false` the value that the business has is kept.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                i_promote:
+                  type:
+                    - integer
+                    - 'null'
+                  format: int32
+                  description: |-
+                    The automatic promotion from the wait list: how long before the start of a session the clients are promoted, in
+                    the unit of `id_promote`.
+
+                    Kept as the business has it while another promotion mode is chosen in `id_wait_list_promotion`.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                i_promote_fastest_response:
+                  type:
+                    - integer
+                    - 'null'
+                  format: int32
+                  description: |-
+                    The promotion to the fastest response: how long before the start of a session the clients of the wait list are
+                    asked, in the unit of `id_promote_fastest_response`.
+
+                    Kept as the business has it while another promotion mode is chosen in `id_wait_list_promotion`.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                i_promote_require_confirm:
+                  type:
+                    - integer
+                    - 'null'
+                  format: int32
+                  description: |-
+                    The promotion in the order of priority with a confirmation: how long a client has to confirm the promotion, in
+                    the unit of `id_promote_require_confirm`.
+
+                    Kept as the business has it while another promotion mode is chosen in `id_wait_list_promotion`.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                i_wait_list_limit:
+                  type:
+                    - integer
+                    - 'null'
+                  format: int32
+                  description: |-
+                    The capacity of the wait list of a session, while `is_wait_list_limit` is `true`.
+
+                    While `is_wait_list_limit` is `false` the value that the business has is kept.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                id_book_before:
+                  $ref: '#/components/schemas/ADurationSid'
+                  description: |-
+                    Unit of `i_book_before`. One of [ADurationSid](#/components/schemas/ADurationSid) constants: minutes, hours, days, weeks or months.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                id_book_future:
+                  $ref: '#/components/schemas/ADurationSid'
+                  description: |-
+                    Unit of `i_book_future`. One of [ADurationSid](#/components/schemas/ADurationSid) constants: minutes, hours, days, weeks or months.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                id_cancel:
+                  $ref: '#/components/schemas/ADurationSid'
+                  description: |-
+                    Unit of `i_cancel`. One of [ADurationSid](#/components/schemas/ADurationSid) constants: minutes, hours, days, weeks or months.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                id_cancel_attendance_check:
+                  $ref: '#/components/schemas/ADurationSid'
+                  description: |-
+                    Unit of `i_cancel_attendance_check`. One of [ADurationSid](#/components/schemas/ADurationSid) constants: hours or days.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                id_grace_period:
+                  $ref: '#/components/schemas/ADurationSid'
+                  description: |-
+                    Unit of `i_grace_period`. One of [ADurationSid](#/components/schemas/ADurationSid) constants: minutes, hours, days, weeks or months.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                id_promote:
+                  $ref: '#/components/schemas/ADurationSid'
+                  description: |-
+                    Unit of `i_promote`. One of [ADurationSid](#/components/schemas/ADurationSid) constants: minutes, hours, days, weeks or months.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                id_promote_fastest_response:
+                  $ref: '#/components/schemas/ADurationSid'
+                  description: |-
+                    Unit of `i_promote_fastest_response`. One of [ADurationSid](#/components/schemas/ADurationSid) constants: minutes, hours, days, weeks or
+                    months.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                id_promote_require_confirm:
+                  $ref: '#/components/schemas/ADurationSid'
+                  description: |-
+                    Unit of `i_promote_require_confirm`. One of [ADurationSid](#/components/schemas/ADurationSid) constants: minutes, hours, days, weeks or
+                    months.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                id_wait_list_promotion:
+                  $ref: '#/components/schemas/Wl.Business.Policy.BusinessPolicyWaitListPromotionEnum'
+                  description: |-
+                    How the clients are promoted from the wait list. One of [BusinessPolicyWaitListPromotionEnum](#/components/schemas/Wl.Business.Policy.BusinessPolicyWaitListPromotionEnum) constants.
+
+                    The timing of the chosen mode is in `i_promote`, `i_promote_fastest_response` or `i_promote_require_confirm`.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                is_apply_already_scheduled:
+                  type: boolean
+                  description: |-
+                    `true` to apply the late cancellation period also to the visits that are booked already, `false` to apply it
+                    only to the bookings made after the change.
+                is_auto_charge_promotion:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether a client promoted from the wait list is charged automatically.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                is_auto_charge_promotion_default:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the automatic charge of a promoted client is chosen by default when a client joins the wait list.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                is_book_in_progress:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether a session may be booked after its start, during `i_book_in_progress` minutes.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                is_cancel_attendance:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether class sessions are cancelled automatically when fewer than `i_cancel_attendance` clients are booked.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                is_enable_client_cancel:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the clients may cancel their bookings themselves.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                is_enable_grace_period:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the grace period of `i_grace_period` is on.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                is_member_group_book_window:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the custom booking windows of the client groups, `a_member_group_book_window`, are on.
+
+                    The windows are turned off when the list of the windows is empty.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                is_promote_waive_penalty:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether a client promoted from the wait list after the start of the late cancellation period gets no penalty.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                is_wait:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the wait list is on.
+
+                    Turning the wait list off turns off its capacity, `is_wait_list_limit`.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                is_wait_list_limit:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the capacity of the wait list, `i_wait_list_limit`, is on.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                is_wait_list_unpaid:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether a client may join the wait list without paying.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+                show_cancel_attendance:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether a session cancelled for low attendance stays on the schedule of the clients as cancelled. `false` if the
+                    clients no longer see it.
+
+                    `null` in a request keeps the value that the business has. The result always has a value.
+              required:
+                - is_apply_already_scheduled
+      x-instance-get-key: k_business
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
   /Wl/Business/Waiver/Waiver.json:
     get:
       operationId: Wl.Business.Waiver.Waiver.get
@@ -69004,6 +70624,34 @@ paths:
                           required:
                             - a_family_relation
                             - a_family_relation_login_allow
+                        a_resource_type:
+                          type: object
+                          description: |-
+                            The asset categories that the class needs. An empty array if the class needs none.
+                            Returned only to the staff of the business in `k_business`; absent for the other users.
+                            Each element has the next structure:
+                          properties:
+                            is_client:
+                              type: boolean
+                              description: |-
+                                `true` if the client selects the asset when booking the class.
+                                `false` if the asset is selected automatically.
+                            is_share:
+                              type: boolean
+                              description: |-
+                                `true` if one asset is used for the whole session.
+                                `false` if one asset is used for each client.
+                            k_resource_type:
+                              type: string
+                              description: 'The asset category key.'
+                            text_title:
+                              type: string
+                              description: 'The title of the asset category.'
+                          required:
+                            - is_client
+                            - is_share
+                            - k_resource_type
+                            - text_title
                         a_login_type_restriction:
                           type: object
                           description: |-
@@ -78036,7 +79684,11 @@ paths:
                         description: 'Title of next appointment.'
                       text_staff_name:
                         type: string
-                        description: 'Full staff name or empty if no staff assigned.'
+                        description: |-
+                          Name of the staff member. For a request from the back office of the business, the full first and last name,
+                            for example `Anne Smith`. Otherwise in the form that the business shows to clients (the setting of the
+                            business, one of [StaffNameSid](#/components/schemas/Wl.Schedule.Design.StaffNameSid) constants).
+                          <p>Empty if no staff assigned.</p>
                     required:
                       - dt_date_local
                       - has_note
@@ -78074,7 +79726,11 @@ paths:
                         description: 'Title of previous appointment.'
                       text_staff_name:
                         type: string
-                        description: 'Full staff name or empty if no staff assigned.'
+                        description: |-
+                          Name of the staff member. For a request from the back office of the business, the full first and last name,
+                            for example `Anne Smith`. Otherwise in the form that the business shows to clients (the setting of the
+                            business, one of [StaffNameSid](#/components/schemas/Wl.Schedule.Design.StaffNameSid) constants).
+                          <p>Empty if no staff assigned.</p>
                     required:
                       - dt_date_local
                       - has_note
@@ -83731,8 +85387,14 @@ paths:
                   description: 'Data for Quick Buy. Empty array if this is not a Quick Buy session.'
                   properties:
                     a_visit:
-                      type: array
-                      description: 'Visits of a group booking to pay for, the keys of the array.'
+                      type: object
+                      description: 'Visits of a group booking to pay for, the keys of the array. The values are not read.'
+                      properties:
+                        k_visit:
+                          type: string
+                          description: 'Visit to pay for.'
+                      required:
+                        - k_visit
                     id_table:
                       $ref: '#/components/schemas/Wl.Catalog.QuickPurchaseTypeSid'
                       description: |-
@@ -87625,8 +89287,14 @@ paths:
                   description: 'Data for Quick Buy. Empty array if this is not a Quick Buy session.'
                   properties:
                     a_visit:
-                      type: array
-                      description: 'Visits of a group booking to pay for, the keys of the array.'
+                      type: object
+                      description: 'Visits of a group booking to pay for, the keys of the array. The values are not read.'
+                      properties:
+                        k_visit:
+                          type: string
+                          description: 'Visit to pay for.'
+                      required:
+                        - k_visit
                     id_table:
                       $ref: '#/components/schemas/Wl.Catalog.QuickPurchaseTypeSid'
                       description: |-
@@ -89079,6 +90747,13 @@ paths:
                           description: |-
                             Whether resource will be hidden in the White Label mobile application.
                              `true` means that resource will not be displayed, `false` otherwise.
+                        i_quantity:
+                          type: integer
+                          format: int32
+                          description: |-
+                            The number of units of the asset.
+                            Returned only to the staff of the business in `k_business`, and only for the assets of that business:
+                            the assets of franchisees listed with `is_franchise` have no value.
                         is_active:
                           type: boolean
                           description: 'Whether resource is active.'
@@ -103125,6 +104800,218 @@ paths:
         -
           limit: 200000
           period: 3600
+  /Wl/Rank/Category/RankCategory.json:
+    delete:
+      operationId: Wl.Rank.Category.RankCategory.delete
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_rank_delete:
+                    type: array
+                    description: 'The belts that the delete removed with the category. Each element is an array with the following information:'
+                    items:
+                      type: object
+                      properties:
+                        k_rank:
+                          type: string
+                          description: 'The belt key.'
+                        text_rank:
+                          type: string
+                          description: 'The belt title.'
+                      required:
+                        - k_rank
+                        - text_rank
+                  i_client_delete:
+                    type: integer
+                    format: int32
+                    description: |-
+                      The number of the clients who had a belt of the deleted category. The delete removed these belts of the
+                      clients.
+                required:
+                  - a_rank_delete
+                  - i_client_delete
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Deletes a belt category.'
+      description: |-
+        Deletes the category together with all its belts and with the belts of the clients in it. The delete cannot be
+        undone. Returns the deleted belts and the number of the clients who had a belt of the category.
+      tags:
+        - Ranks
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Business key.'
+        -
+          name: k_rank_category
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            The belt category key.
+
+            POST: the category to rename, or `''` to create a category; the key of the saved category is returned.
+            DELETE: the category to delete.
+      x-instance-get-key: k_business
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+    get:
+      operationId: Wl.Rank.Category.RankCategory.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_rank_category_list:
+                    type: array
+                    description: 'A list of belts categories, keys, and information. Each element is an array with the following information:'
+                    items:
+                      type: object
+                      properties:
+                        k_rank_category:
+                          type: string
+                          description: 'A belt category key.'
+                        text_rank_category:
+                          type: string
+                          description: 'Belt category title.'
+                      required:
+                        - k_rank_category
+                        - text_rank_category
+                required:
+                  - a_rank_category_list
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Gets belts categories list of a business.'
+      description: 'Returns the key and the title of every belt category of the business, in no particular order.'
+      tags:
+        - Ranks
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Business key.'
+      x-instance-get-key: k_business
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+    post:
+      operationId: Wl.Rank.Category.RankCategory.post
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  k_rank_category:
+                    type: string
+                    description: |-
+                      The belt category key.
+
+                      POST: the category to rename, or `''` to create a category; the key of the saved category is returned.
+                      DELETE: the category to delete.
+                required:
+                  - k_rank_category
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Creates or renames a belt category.'
+      description: |-
+        Creates a category when `k_rank_category` is empty, and renames the given category otherwise. The name is saved
+        in the language of the user. Returns the key of the saved category.
+      tags:
+        - Ranks
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Business key.'
+        -
+          name: k_rank_category
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            The belt category key.
+
+            POST: the category to rename, or `''` to create a category; the key of the saved category is returned.
+            DELETE: the category to delete.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                text_rank_category:
+                  type: string
+                  description: 'The name of the belt category, at most 1024 bytes.'
+              required:
+                - text_rank_category
+      x-instance-get-key: k_business
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
   /Wl/Video/Level/Level.json:
     delete:
       operationId: Wl.Video.Level.Level.delete
@@ -104231,8 +106118,8 @@ paths:
                           type: object
                           description: |-
                             The staff members of the visit whom the review is about, sorted by name. Empty for a review of a location.
-                            A staff member of the business or an administrator gets the full names, anybody else the names as the
-                            business shows the staff members to the clients. Each element:
+                            A staff member of the business or an admin of the project gets the full names, anybody else the names as
+                            the business shows the staff members to the clients. Each element:
                           properties:
                             text_staff:
                               type: string
@@ -104474,8 +106361,8 @@ paths:
                         type: object
                         description: |-
                           The staff members of the visit whom the review is about, sorted by name. Empty for a review of a location.
-                          A staff member of the business or an administrator gets the full names, anybody else the names as the
-                          business shows the staff members to the clients. Each element:
+                          A staff member of the business or an admin of the project gets the full names, anybody else the names as
+                          the business shows the staff members to the clients. Each element:
                         properties:
                           text_staff:
                             type: string
@@ -140635,7 +142522,12 @@ paths:
                           description: 'Position of the staff member in the business.'
                         s_staff:
                           type: string
-                          description: 'Name of the staff member.'
+                          description: |-
+                            Name of the staff member, in the form that the business shows to clients (the setting of the business, one
+                              of [StaffNameSid](#/components/schemas/Wl.Schedule.Design.StaffNameSid) constants).
+                            <p>When [ListApi::$id_role](/Wl/Appointment/Book/Staff/List.json) is [LoginRoleSid::STAFF](#/components/schemas/Wl.Login.LoginRoleSid) and the current user has the access to the
+                              back office of the business, the full first and last name of the staff member, for example
+                              `Anne Smith`.</p>
                         uid:
                           type: string
                           description: 'UID of the staff member.'
@@ -140729,6 +142621,8 @@ paths:
           description: |-
             User role by whom this api called.
             For different roles different results might be generated.
+            [LoginRoleSid::STAFF](#/components/schemas/Wl.Login.LoginRoleSid) also gives the full names of the staff in `s_staff` of [ListApi::$a_staff](/Wl/Appointment/Book/Staff/List.json) to
+            a user who has the access to the back office of the business.
         -
           name: is_dt_next
           in: query
@@ -140889,7 +142783,12 @@ paths:
                           description: 'Position of the staff member in the business.'
                         s_staff:
                           type: string
-                          description: 'Name of the staff member.'
+                          description: |-
+                            Name of the staff member, in the form that the business shows to clients (the setting of the business, one
+                              of [StaffNameSid](#/components/schemas/Wl.Schedule.Design.StaffNameSid) constants).
+                            <p>When [ListApi::$id_role](/Wl/Appointment/Book/Staff/List.json) is [LoginRoleSid::STAFF](#/components/schemas/Wl.Login.LoginRoleSid) and the current user has the access to the
+                              back office of the business, the full first and last name of the staff member, for example
+                              `Anne Smith`.</p>
                         uid:
                           type: string
                           description: 'UID of the staff member.'
@@ -140995,6 +142894,8 @@ paths:
           description: |-
             User role by whom this api called.
             For different roles different results might be generated.
+            [LoginRoleSid::STAFF](#/components/schemas/Wl.Login.LoginRoleSid) also gives the full names of the staff in `s_staff` of [ListApi::$a_staff](/Wl/Appointment/Book/Staff/List.json) to
+            a user who has the access to the back office of the business.
         -
           name: is_dt_next
           in: query
@@ -141153,7 +143054,12 @@ paths:
                           description: 'Position of the staff member in the business.'
                         s_staff:
                           type: string
-                          description: 'Name of the staff member.'
+                          description: |-
+                            Name of the staff member, in the form that the business shows to clients (the setting of the business, one
+                              of [StaffNameSid](#/components/schemas/Wl.Schedule.Design.StaffNameSid) constants).
+                            <p>When [ListApi::$id_role](/Wl/Appointment/Book/Staff/List.json) is [LoginRoleSid::STAFF](#/components/schemas/Wl.Login.LoginRoleSid) and the current user has the access to the
+                              back office of the business, the full first and last name of the staff member, for example
+                              `Anne Smith`.</p>
                         uid:
                           type: string
                           description: 'UID of the staff member.'
@@ -141274,6 +143180,8 @@ paths:
           description: |-
             User role by whom this api called.
             For different roles different results might be generated.
+            [LoginRoleSid::STAFF](#/components/schemas/Wl.Login.LoginRoleSid) also gives the full names of the staff in `s_staff` of [ListApi::$a_staff](/Wl/Appointment/Book/Staff/List.json) to
+            a user who has the access to the back office of the business.
         -
           name: is_dt_next
           in: query
@@ -173388,6 +175296,33 @@ components:
       x-enum-descriptions:
         - 'The client should be to pay a penalty.'
         - 'Mark account as has "Late cancel" and "No shows" sessions.'
+    Wl.Business.Policy.BusinessPolicyWaitListPromotionEnum:
+      type:
+        - integer
+        - 'null'
+      format: int32
+      description: |-
+        Wait List promotion setting.
+
+        Values:
+        - 1 (`AUTOMATIC_PROMOTION`): Clients are promoted automatically in the order they joined the wait list.
+        - 2 (`FASTEST_RESPONSE`): All clients are notified at once. The first to confirm is promoted.
+          A pending offer does not reserve the spot: any client can book an open spot directly.
+        - 3 (`PRIORITY_CONFIRMATION`): Clients are notified in the order they joined the wait list and must confirm.
+      enum:
+        - 1
+        - 2
+        - 3
+      x-enum-varnames:
+        - AUTOMATIC_PROMOTION
+        - FASTEST_RESPONSE
+        - PRIORITY_CONFIRMATION
+      x-enum-descriptions:
+        - 'Clients are promoted automatically in the order they joined the wait list.'
+        - |-
+          All clients are notified at once. The first to confirm is promoted.
+          A pending offer does not reserve the spot: any client can book an open spot directly.
+        - 'Clients are notified in the order they joined the wait list and must confirm.'
     RsPageFrontendHeaderLayoutSid:
       type: integer
       format: int32
@@ -174811,12 +176746,8 @@ components:
         - 77 (`NOTIFICATION_PRODUCT_INVENTORY`): Staff with this role will receive the inventory mails.
         - 162 (`NOTIFICATION_QUIZ`): Receive new quiz notification form staff.
         - 260 (`NOTIFICATION_RANK_READY`): Staff with this role will receive belt promotion notifications.
-        - 262 (`NOTIFICATION_RECURRING_ENDING`): Receive recurring appointment ending notification
-
-          Staff with this role will receive notifications that a recurring appointment series is about to end.
-        - 261 (`NOTIFICATION_RECURRING_NOT_BOOKED`): Receive recurring appointment not booked notification
-
-          Staff with this role will receive notifications that some visits of a recurring appointment could not be booked.
+        - 262 (`NOTIFICATION_RECURRING_ENDING`): Staff with this role will receive notifications that a recurring appointment series is about to end.
+        - 261 (`NOTIFICATION_RECURRING_NOT_BOOKED`): Staff with this role will receive notifications that some visits of a recurring appointment could not be booked.
         - 66 (`NOTIFICATION_REVIEW`): Staff with this role will receive customer review notifications.
         - 136 (`NOTIFICATION_SALE_STAFF`): Staff with this role will receive the sale receipts mails.
         - 216 (`NOTIFICATION_STAFF_CALLBACK_REQUEST`): Receive Staff Callback Request notification.
@@ -175590,14 +177521,8 @@ components:
         - 'Staff with this role will receive the inventory mails.'
         - 'Receive new quiz notification form staff.'
         - 'Staff with this role will receive belt promotion notifications.'
-        - |-
-          Receive recurring appointment ending notification
-
-          Staff with this role will receive notifications that a recurring appointment series is about to end.
-        - |-
-          Receive recurring appointment not booked notification
-
-          Staff with this role will receive notifications that some visits of a recurring appointment could not be booked.
+        - 'Staff with this role will receive notifications that a recurring appointment series is about to end.'
+        - 'Staff with this role will receive notifications that some visits of a recurring appointment could not be booked.'
         - 'Staff with this role will receive customer review notifications.'
         - 'Staff with this role will receive the sale receipts mails.'
         - 'Receive Staff Callback Request notification.'
@@ -176689,31 +178614,6 @@ components:
         - 'User action undefined and must be set manually.'
         - 'User no show on visit.'
         - 'User made visit.'
-    Wl.Business.Policy.BusinessPolicyWaitListPromotionEnum:
-      type: integer
-      format: int32
-      description: |-
-        Wait List promotion setting.
-
-        Values:
-        - 1 (`AUTOMATIC_PROMOTION`): Clients are promoted automatically in the order they joined the wait list.
-        - 2 (`FASTEST_RESPONSE`): All clients are notified at once. The first to confirm is promoted.
-          A pending offer does not reserve the spot: any client can book an open spot directly.
-        - 3 (`PRIORITY_CONFIRMATION`): Clients are notified in the order they joined the wait list and must confirm.
-      enum:
-        - 1
-        - 2
-        - 3
-      x-enum-varnames:
-        - AUTOMATIC_PROMOTION
-        - FASTEST_RESPONSE
-        - PRIORITY_CONFIRMATION
-      x-enum-descriptions:
-        - 'Clients are promoted automatically in the order they joined the wait list.'
-        - |-
-          All clients are notified at once. The first to confirm is promoted.
-          A pending offer does not reserve the spot: any client can book an open spot directly.
-        - 'Clients are notified in the order they joined the wait list and must confirm.'
     Wl.Resource.Layout.Shape.LayoutShapeSid:
       type: integer
       format: int32
