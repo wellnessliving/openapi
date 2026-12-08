@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261208100951
+  version: 1.1.20261208110354
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -12772,6 +12772,28 @@ paths:
                   $ref: '#/components/schemas/RsPrivilegeRoleSid'
                   description: |-
                     ID of the default system role. One of [RsPrivilegeRoleSid](#/components/schemas/RsPrivilegeRoleSid).
+
+                    `null` means to not change the current value of the field.
+                is_active:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the staff member is active in the business.
+
+                    `false` deactivates the staff member in the business, the same way as the profile page of the staff member does:
+                    this is how a staff member is removed from the business. The end date of the employment becomes today, unless
+                    [StaffElementApi::$dl_end](/Wl/Staff/StaffElement.json) or the saved end date names a date. Unless the staff member is active in another
+                    business, the staff member is also removed from the videos of the business. The deactivation is refused while the
+                    staff member has upcoming events, classes, bookings of the classes or appointments in the business.
+
+                    `true` activates an inactive staff member again. The end date of the employment is cleared, whatever
+                    [StaffElementApi::$dl_end](/Wl/Staff/StaffElement.json) is. The activation is refused when the plan of the business allows no more
+                    staff members.
+
+                    A change of the state is refused while the staff members of the business are imported. A refused change saves
+                    nothing of the request. A new staff member is always active, so `false` is refused when a staff member is
+                    created. A value equal to the current state changes nothing.
 
                     `null` means to not change the current value of the field.
                 is_appointment:
@@ -53971,6 +53993,134 @@ paths:
         -
           limit: 200000
           period: 3600
+  /Wl/Mail/Campaign/CampaignRecipientList.json:
+    get:
+      operationId: Wl.Mail.Campaign.CampaignRecipientList.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_recipient:
+                    type: array
+                    description: 'Messages of the campaign on the requested page, the newest first.'
+                    items:
+                      type: object
+                      properties:
+                        dtu_date:
+                          type: string
+                          description: 'Date and time of the message record, in UTC.'
+                        id_channel:
+                          $ref: '#/components/schemas/Wl.Contact.ContactSid'
+                          description: 'Channel of the message: e-mail, SMS or push notification. One of [ContactSid](#/components/schemas/Wl.Contact.ContactSid) constants.'
+                        id_mail_history:
+                          $ref: '#/components/schemas/RsMailHistorySid'
+                          description: |-
+                            Status of an e-mail. One of [RsMailHistorySid](#/components/schemas/RsMailHistorySid) constants.
+                            `null` if the message is not an e-mail.
+                        id_push_status:
+                          $ref: '#/components/schemas/Core.Push.StatusSid'
+                          description: |-
+                            Status of a push notification. One of [StatusSid](#/components/schemas/Core.Push.StatusSid) constants.
+                            `null` if the message is not a push notification.
+                        id_sms_status:
+                          $ref: '#/components/schemas/Core.Sms.SmsStatusSid'
+                          description: |-
+                            Status of an SMS. One of [SmsStatusSid](#/components/schemas/Core.Sms.SmsStatusSid) constants.
+                            `null` if the message is not an SMS.
+                        text_name:
+                          type: string
+                          description: 'Full name of the recipient. An empty string if the user does not exist any more.'
+                        text_reason:
+                          type: string
+                          description: 'Reason why the message was not delivered. An empty string if there is no such reason.'
+                        text_status:
+                          type: string
+                          description: 'Title of the status of the message.'
+                        uid:
+                          type: string
+                          description: 'Key of the recipient.'
+                      required:
+                        - dtu_date
+                        - id_channel
+                        - id_mail_history
+                        - id_push_status
+                        - id_sms_status
+                        - text_name
+                        - text_reason
+                        - text_status
+                        - uid
+                  i_count:
+                    type: integer
+                    format: int32
+                    description: |-
+                      Number of the messages of the campaign, the page not applied.
+
+                      A client knows by it how many pages the list has, see `PAGE_SIZE`. `0` while
+                      the campaign sent no message.
+                required:
+                  - a_recipient
+                  - i_count
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Lists the messages that the campaign sent and the delivery status of each one.'
+      description: |-
+        The list is paged: a page holds `PAGE_SIZE` messages, and the page with the
+        number [CampaignRecipientListApi::$i_page](/Wl/Mail/Campaign/CampaignRecipientList.json) is returned, the newest messages first. The messages of the
+        same moment are ordered by the recipient. An e-mail that was sent to an address without a user is not listed.
+        The current user must be a staff member of the business, and the plan of the business must give the access to
+        the campaigns.
+      tags:
+        - Notifications
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: i_page
+          in: query
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            default: 1
+          description: |-
+            Number of the page to return, `1` for the first one.
+
+            A page beyond the end of the list is empty, while [CampaignRecipientListApi::$i_count](/Wl/Mail/Campaign/CampaignRecipientList.json) still tells how
+            many messages the campaign has.
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business of the campaign.'
+        -
+          name: k_mail_pattern_live
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the campaign whose recipients to list.'
+      x-instance-get-key: k_business
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
   /Wl/Business/Sms/SmsSend.json:
     post:
       operationId: Wl.Business.Sms.SmsSend.post
@@ -87708,6 +87858,85 @@ paths:
           schema:
             type: string
           description: 'Key of the business.'
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Sms/A2p/A2pRegistrationStatus.json:
+    get:
+      operationId: Wl.Sms.A2p.A2pRegistrationStatus.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_registration_error:
+                    type: array
+                    description: |-
+                      Errors of the registration, each one an HTML text.
+
+                      The details of the errors are shown to an administrator of the system alone. Another user gets one message
+                      that the application is reviewed, if there are errors. An empty array if the registration has no errors.
+                    items:
+                      type: string
+                  dtu_registration_deadline:
+                    type:
+                      - string
+                      - 'null'
+                    format: date-time
+                    description: |-
+                      Date and time in UTC by which the business must complete the registration.
+
+                      `null` if the business has no such date.
+                  id_brand_status:
+                    $ref: '#/components/schemas/Core.Sms.A2p.BrandRegistrationStatusSid'
+                    description: 'Status of the registration of the brand of the business. One of [BrandRegistrationStatusSid](#/components/schemas/Core.Sms.A2p.BrandRegistrationStatusSid) constants.'
+                  id_campaign_status:
+                    $ref: '#/components/schemas/Core.Sms.A2p.CampaignRegistrationStatusSid'
+                    description: |-
+                      Status of the registration of the campaign of the business. One of [CampaignRegistrationStatusSid](#/components/schemas/Core.Sms.A2p.CampaignRegistrationStatusSid)
+                      constants.
+                  id_registration_status:
+                    $ref: '#/components/schemas/Wl.Sms.A2p.RegistrationStatusSid'
+                    description: 'Status of the registration of the business. One of [RegistrationStatusSid](#/components/schemas/Wl.Sms.A2p.RegistrationStatusSid) constants.'
+                required:
+                  - a_registration_error
+                  - id_brand_status
+                  - id_campaign_status
+                  - id_registration_status
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Returns the status of the A2P 10DLC registration of the business.'
+      description: |-
+        The status is the one stored by the last check of the registration; a request does not ask the SMS service
+        provider for a newer one. The current user must be a staff member of the business who may manage the SMS
+        settings of the business.
+      tags:
+        - SMS
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business whose registration status to return.'
+      x-instance-get-key: k_business
       x-rate-limit:
         -
           limit: 200000
@@ -147430,6 +147659,166 @@ paths:
         -
           limit: 200000
           period: 3600
+  /Wl/Contact/Member/History/MessageList.json:
+    get:
+      operationId: Wl.Contact.Member.History.MessageList.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_message:
+                    type: array
+                    description: 'Messages of the requested page, the newest first.'
+                    items:
+                      type: object
+                      properties:
+                        dtu_date:
+                          type: string
+                          description: 'Date and time of the message, in UTC. For a sent e-mail it is the time when the e-mail was sent.'
+                        id_channel:
+                          $ref: '#/components/schemas/Wl.Contact.ContactSid'
+                          description: 'Channel of the message: e-mail, SMS or push notification. One of [ContactSid](#/components/schemas/Wl.Contact.ContactSid) constants.'
+                        id_mail:
+                          $ref: '#/components/schemas/RsMailSid'
+                          description: 'Type of the message. One of [RsMailSid](#/components/schemas/RsMailSid) constants.'
+                        id_mail_history:
+                          $ref: '#/components/schemas/RsMailHistorySid'
+                          description: |-
+                            Status of an e-mail. One of [RsMailHistorySid](#/components/schemas/RsMailHistorySid) constants.
+                            `null` if the message is not an e-mail.
+                        id_push_status:
+                          $ref: '#/components/schemas/Core.Push.StatusSid'
+                          description: |-
+                            Status of a push notification. One of [StatusSid](#/components/schemas/Core.Push.StatusSid) constants.
+                            `null` if the message is not a push notification.
+                        id_sms_status:
+                          $ref: '#/components/schemas/Core.Sms.SmsStatusSid'
+                          description: |-
+                            Status of an SMS. One of [SmsStatusSid](#/components/schemas/Core.Sms.SmsStatusSid) constants.
+                            `null` if the message is not an SMS.
+                        k_mail_pattern_live:
+                          type:
+                            - string
+                            - 'null'
+                          description: 'Key of the campaign that sent the message. `null` if the message was sent without a campaign.'
+                        text_reason:
+                          type: string
+                          description: 'Reason why the message was not delivered. An empty string if there is no such reason.'
+                        text_status:
+                          type: string
+                          description: 'Title of the status of the message.'
+                        text_title:
+                          type: string
+                          description: 'Name of the message: the name of the campaign, of the automation or of the notification.'
+                      required:
+                        - dtu_date
+                        - id_channel
+                        - id_mail
+                        - id_mail_history
+                        - id_push_status
+                        - id_sms_status
+                        - k_mail_pattern_live
+                        - text_reason
+                        - text_status
+                        - text_title
+                  i_count:
+                    type: integer
+                    format: int32
+                    description: |-
+                      Number of the messages of the period, the page not applied.
+
+                      A client knows by it how many pages the list has, see `PAGE_SIZE`. `0` while the client
+                      has no messages in the period.
+                required:
+                  - a_message
+                  - i_count
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Lists the messages that the business sent to the client in the period.'
+      description: |-
+        The list is paged: a page holds `PAGE_SIZE` messages, and the page with the number
+        [MessageListApi::$i_page](/Wl/Contact/Member/History/MessageList.json) is returned, the newest messages first. The messages of the same moment are
+        ordered by the channel. The current user must be a staff member of the business who may see the client
+        report or the profile of the client.
+      tags:
+        - Notifications
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: dl_end
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+            format: date
+          description: |-
+            Last day of the period of the messages, in the format `YYYY-MM-DD`, the day included.
+
+            The days are the days of the business. Required. The period is at most
+            `PERIOD_DAY_MAX` days long.
+        -
+          name: dl_start
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+            format: date
+          description: |-
+            First day of the period of the messages, in the format `YYYY-MM-DD`, the day included.
+
+            The days are the days of the business. Required.
+        -
+          name: i_page
+          in: query
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            default: 1
+          description: |-
+            Number of the page to return, `1` for the first one.
+
+            A page beyond the end of the list is empty, while [MessageListApi::$i_count](/Wl/Contact/Member/History/MessageList.json) still tells how many
+            messages the period has.
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business whose messages to list.'
+        -
+          name: uid
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the client whose messages to list.'
+      x-instance-get-key: k_business
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
   /Wl/DoorAccess/Brivo/Invitation/BrivoUserInvitation.json:
     get:
       operationId: Wl.DoorAccess.Brivo.Invitation.BrivoUserInvitation.get
@@ -167758,6 +168147,177 @@ components:
       x-enum-descriptions:
         - 'Dkim token.'
         - 'Verification token.'
+    Wl.Contact.ContactSid:
+      type: integer
+      format: int32
+      description: |-
+        Contains list of ways to contact with clients.
+
+        Values:
+        - 1 (`EMAIL`): Contact performed via email.
+        - 2 (`MAIL`): Contact performed view mail letter.
+        - 3 (`PERSON`): Contact directly to person.
+        - 4 (`PHONE`): Contact via phone call.
+        - 6 (`PUSH`): Contact via push notification.
+        - 5 (`SMS`): Contact via SMS.
+      enum:
+        - 1
+        - 2
+        - 3
+        - 4
+        - 6
+        - 5
+      x-enum-varnames:
+        - EMAIL
+        - MAIL
+        - PERSON
+        - PHONE
+        - PUSH
+        - SMS
+      x-enum-descriptions:
+        - 'Contact performed via email.'
+        - 'Contact performed view mail letter.'
+        - 'Contact directly to person.'
+        - 'Contact via phone call.'
+        - 'Contact via push notification.'
+        - 'Contact via SMS.'
+    RsMailHistorySid:
+      type:
+        - integer
+        - 'null'
+      format: int32
+      description: |-
+        Class to manage statuses of history sent emails.
+
+        Last ID: 6.
+
+        Values:
+        - 3 (`BOUNCED`): Set this email history status when it was blacklisted by Amazon or went to spam.
+          All possible bounce reasons are listed in [AmazonSesBounceSid](#/components/schemas/AmazonSesBounceSid).
+        - 5 (`FAIL`): Set this email history status when message was failed to send.
+          Possible fail reason are listed in [FailSid](#/components/schemas/Core.Notification.FailSid).
+        - 6 (`FUTURE`): Set this email history status when message was scheduled on the future.
+        - 2 (`OPEN`): Set this email history status when user opened the letter in his mailbox.
+        - 4 (`SCHEDULE`): Set this email history status when message created and not sent.
+        - 1 (`SEND`): Set this email history status when message sent to user mailbox.
+      enum:
+        - 3
+        - 5
+        - 6
+        - 2
+        - 4
+        - 1
+      x-enum-varnames:
+        - BOUNCED
+        - FAIL
+        - FUTURE
+        - OPEN
+        - SCHEDULE
+        - SEND
+      x-enum-descriptions:
+        - |-
+          Set this email history status when it was blacklisted by Amazon or went to spam.
+          All possible bounce reasons are listed in {@link \AmazonSesBounceSid}.
+        - |-
+          Set this email history status when message was failed to send.
+          Possible fail reason are listed in {@link \Core\Notification\FailSid}.
+        - 'Set this email history status when message was scheduled on the future.'
+        - 'Set this email history status when user opened the letter in his mailbox.'
+        - 'Set this email history status when message created and not sent.'
+        - 'Set this email history status when message sent to user mailbox.'
+    Core.Push.StatusSid:
+      type:
+        - integer
+        - 'null'
+      format: int32
+      description: |-
+        List of statuses of push notification.
+
+        Last ID: 4.
+
+        Values:
+        - 3 (`FAIL`): Push-notification was not sent because of an error.
+          This state set if sending of push notification fails for all devices.
+        - 4 (`FUTURE`): Push-notification is scheduled on the future.
+        - 1 (`PENDING`): Push-notification is pending.
+          This is initial state of the push notification it set to history before actual sending.
+          After sending push notification
+          state should be changed to [StatusSid::FAIL](#/components/schemas/Core.Push.StatusSid) or [StatusSid::SUCCESS](#/components/schemas/Core.Push.StatusSid).
+        - 2 (`SUCCESS`): Push-notification was sent successfully.
+          This state set if sending of push notification success at least for one device.
+      enum:
+        - 3
+        - 4
+        - 1
+        - 2
+      x-enum-varnames:
+        - FAIL
+        - FUTURE
+        - PENDING
+        - SUCCESS
+      x-enum-descriptions:
+        - |-
+          Push-notification was not sent because of an error.
+          This state set if sending of push notification fails for all devices.
+        - 'Push-notification is scheduled on the future.'
+        - |-
+          Push-notification is pending.
+          This is initial state of the push notification it set to history before actual sending.
+          After sending push notification
+          state should be changed to {@link \Core\Push\StatusSid::FAIL} or {@link \Core\Push\StatusSid::SUCCESS}.
+        - |-
+          Push-notification was sent successfully.
+          This state set if sending of push notification success at least for one device.
+    Core.Sms.SmsStatusSid:
+      type:
+        - integer
+        - 'null'
+      format: int32
+      description: |-
+        A list of SMS status.
+
+        Last used id: 9
+
+        Values:
+        - 7 (`CANCELLED`): SMS that was previously [SmsStatusSid::SCHEDULED](#/components/schemas/Core.Sms.SmsStatusSid) and then cancelled.
+        - 8 (`DELIVERED`): SMS has been sent, and confirmed as received by the recipient handset.
+        - 1 (`FAILED`): SMS was never sent - an error occurred at the time of sending.
+        - 4 (`FUTURE`): SMS is scheduled internally to be sent at a later date.
+        - 2 (`PENDING`): SMS is currently pending being sent.
+        - 5 (`SCHEDULED`): SMS is scheduled with the external SMS provider to be sent at a later date.
+        - 3 (`SENT`): SMS has been sent.
+        - 9 (`UNDELIVERED`): SMS has been sent, but the carrier has reported that it was not delivered.
+        - 6 (`UNKNOWN`): Unknown status.
+      enum:
+        - 7
+        - 8
+        - 1
+        - 4
+        - 2
+        - 5
+        - 3
+        - 9
+        - 6
+      x-enum-varnames:
+        - CANCELLED
+        - DELIVERED
+        - FAILED
+        - FUTURE
+        - PENDING
+        - SCHEDULED
+        - SENT
+        - UNDELIVERED
+        - UNKNOWN
+      x-enum-descriptions:
+        - 'SMS that was previously {@link \Core\Sms\SmsStatusSid::SCHEDULED} and then cancelled.'
+        - 'SMS has been sent, and confirmed as received by the recipient handset.'
+        - 'SMS was never sent - an error occurred at the time of sending.'
+        - 'SMS is scheduled internally to be sent at a later date.'
+        - 'SMS is currently pending being sent.'
+        - 'SMS is scheduled with the external SMS provider to be sent at a later date.'
+        - 'SMS has been sent.'
+        - 'SMS has been sent, but the carrier has reported that it was not delivered.'
+        - 'Unknown status.'
     Wl.Business.Policy.BlameSid:
       type: integer
       format: int32
@@ -170910,6 +171470,154 @@ components:
         - TV.
         - Twines.
         - Weight.
+    Core.Sms.A2p.BrandRegistrationStatusSid:
+      type: integer
+      format: int32
+      description: |-
+        Brand Registration status for A2P10DLC registration.
+
+        Last used id: 10.
+
+        Values:
+        - 8 (`DELETED`): Brand registration was deleted.
+        - 1 (`NOT_SUBMITTED`): Brand registration has not yet been submitted.
+        - 2 (`PENDING`): Brand registration has been submitted and is pending approval.
+        - 9 (`PENDING_OTP_VERIFICATION`): Brand registration is approved, but is now pending OTP verification.
+          This status only occurs for starter campaigns.
+        - 4 (`REGISTERED`): Brand registration has been submitted and approved.
+        - 5 (`REJECTED_CUSTOMER_PROFILE`): Brand registration has been rejected - problem with customer profile.
+        - 7 (`REJECTED_TRUST_PRODUCT`): Brand registration has been rejected - problem with trust product.
+        - 3 (`REVIEW`): Brand registration is under manual third-party review.
+        - 10 (`SUSPENDED`): Brand is suspended.
+        - 6 (`UNKNOWN`): Status is unknown.
+      enum:
+        - 8
+        - 1
+        - 2
+        - 9
+        - 4
+        - 5
+        - 7
+        - 3
+        - 10
+        - 6
+      x-enum-varnames:
+        - DELETED
+        - NOT_SUBMITTED
+        - PENDING
+        - PENDING_OTP_VERIFICATION
+        - REGISTERED
+        - REJECTED_CUSTOMER_PROFILE
+        - REJECTED_TRUST_PRODUCT
+        - REVIEW
+        - SUSPENDED
+        - UNKNOWN
+      x-enum-descriptions:
+        - 'Brand registration was deleted.'
+        - 'Brand registration has not yet been submitted.'
+        - 'Brand registration has been submitted and is pending approval.'
+        - |-
+          Brand registration is approved, but is now pending OTP verification.
+          This status only occurs for starter campaigns.
+        - 'Brand registration has been submitted and approved.'
+        - 'Brand registration has been rejected - problem with customer profile.'
+        - 'Brand registration has been rejected - problem with trust product.'
+        - 'Brand registration is under manual third-party review.'
+        - 'Brand is suspended.'
+        - 'Status is unknown.'
+    Core.Sms.A2p.CampaignRegistrationStatusSid:
+      type: integer
+      format: int32
+      description: |-
+        Campaign Registration status for A2P10DLC registration.
+
+        Last used id: 7.
+
+        Values:
+        - 6 (`DELETED`): Campaign registration was deleted.
+        - 1 (`NOT_SUBMITTED`): Campaign registration has not yet been submitted.
+        - 2 (`PENDING`): Campaign registration has been submitted and is pending approval.
+        - 3 (`REGISTERED`): Campaign registration has been submitted and approved.
+        - 4 (`REJECTED`): Campaign registration has been rejected.
+        - 7 (`SUSPENDED`): Campaign is suspended.
+        - 5 (`UNKNOWN`): Status is unknown.
+      enum:
+        - 6
+        - 1
+        - 2
+        - 3
+        - 4
+        - 7
+        - 5
+      x-enum-varnames:
+        - DELETED
+        - NOT_SUBMITTED
+        - PENDING
+        - REGISTERED
+        - REJECTED
+        - SUSPENDED
+        - UNKNOWN
+      x-enum-descriptions:
+        - 'Campaign registration was deleted.'
+        - 'Campaign registration has not yet been submitted.'
+        - 'Campaign registration has been submitted and is pending approval.'
+        - 'Campaign registration has been submitted and approved.'
+        - 'Campaign registration has been rejected.'
+        - 'Campaign is suspended.'
+        - 'Status is unknown.'
+    Wl.Sms.A2p.RegistrationStatusSid:
+      type: integer
+      format: int32
+      description: |-
+        Registration status for Twilio A2P10DLC registration.
+
+        Last used id: 8.
+
+        Values:
+        - 3 (`DATE_LOOMING`): A2P10DLC registration is required for this business on a certain date.
+          Happens for businesses in the US that were clients before the A2P10DLC registration was released.
+        - 4 (`DATE_OVERDUE`): A2P10DLC registration is required for this business on a certain date, and that date has passed.
+        - 1 (`NOT_REQUIRED`): A2P10DLC registration is not required for this business.
+          Usually means the business is outside the US.
+        - 5 (`PENDING`): A2P10DLC registration has been submitted and is pending approval.
+        - 6 (`REGISTERED`): A2P10DLC registration has been submitted and approved.
+        - 7 (`REJECTED`): A2P10DLC registration was rejected and needs to be resubmitted.
+        - 2 (`REQUIRED`): A2P10DLC registration is required for this business.
+          Happens for businesses in the US that became clients after the A2P10DLC registration was released.
+        - 8 (`SUSPENDED`): A2P10DLC registration was suspended and needs to be rectified with Twilio support.
+      enum:
+        - 3
+        - 4
+        - 1
+        - 5
+        - 6
+        - 7
+        - 2
+        - 8
+      x-enum-varnames:
+        - DATE_LOOMING
+        - DATE_OVERDUE
+        - NOT_REQUIRED
+        - PENDING
+        - REGISTERED
+        - REJECTED
+        - REQUIRED
+        - SUSPENDED
+      x-enum-descriptions:
+        - |-
+          A2P10DLC registration is required for this business on a certain date.
+          Happens for businesses in the US that were clients before the A2P10DLC registration was released.
+        - 'A2P10DLC registration is required for this business on a certain date, and that date has passed.'
+        - |-
+          A2P10DLC registration is not required for this business.
+          Usually means the business is outside the US.
+        - 'A2P10DLC registration has been submitted and is pending approval.'
+        - 'A2P10DLC registration has been submitted and approved.'
+        - 'A2P10DLC registration was rejected and needs to be resubmitted.'
+        - |-
+          A2P10DLC registration is required for this business.
+          Happens for businesses in the US that became clients after the A2P10DLC registration was released.
+        - 'A2P10DLC registration was suspended and needs to be rectified with Twilio support.'
     RsRewardScoreSid:
       type: integer
       format: int32
