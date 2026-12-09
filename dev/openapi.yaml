@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261209012659
+  version: 1.1.20261209072034
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -11455,6 +11455,20 @@ paths:
               schema:
                 type: object
                 properties:
+                  html_contract:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      The contract of the location, in HTML.
+
+                      It is HTML because the page of the location edit takes it from an HTML editor and stores it compressed, and a
+                      GET request returns it in the same form as a POST request takes it.
+
+                      In a POST request: an empty string clears the contract. `null` if the field is not sent: an edit keeps the
+                      stored contract, and a new location gets none.
+
+                      In a GET result: the stored contract. An empty string if the location has none.
                   html_description:
                     type:
                       - string
@@ -11491,12 +11505,10 @@ paths:
                     description: |-
                       `true` to show the phone number of the location on its page, `false` to hide it.
 
-                      In a POST request: only a user with the privilege of `WellnessLiving` staff to edit locations may send it,
-                      whatever its value; for any other user a sent value is refused with the error `access`. `null` if the field is
-                      not sent: an edit keeps the stored value, and a new location does not show the phone number.
+                      In a POST request: `null` if the field is not sent: an edit keeps the stored value, and a new location does not
+                      show the phone number.
 
-                      In a GET result: the stored value. `null` if the current user does not have that privilege, so that the answer
-                      posted back does not send it.
+                      In a GET result: the stored value.
                   is_social:
                     type:
                       - boolean
@@ -11593,7 +11605,7 @@ paths:
                     description: |-
                       The first name of the contact person of the location.
 
-                      In a POST request: at most 255 characters. An empty string clears it. `null` if the field is not sent: an edit
+                      In a POST request: at most 255 bytes, the error `contact-long` otherwise. An empty string clears it. `null` if the field is not sent: an edit
                       keeps the stored value, and a new location gets none.
 
                       In a GET result: the stored value. An empty string if the location has none.
@@ -11618,7 +11630,7 @@ paths:
                     description: |-
                       The job title of the contact person of the location.
 
-                      In a POST request: at most 255 characters. An empty string clears it. `null` if the field is not sent: an edit
+                      In a POST request: at most 255 bytes, the error `contact-long` otherwise. An empty string clears it. `null` if the field is not sent: an edit
                       keeps the stored value, and a new location gets none.
 
                       In a GET result: the stored value. An empty string if the location has none.
@@ -11630,7 +11642,7 @@ paths:
                     description: |-
                       The last name of the contact person of the location.
 
-                      In a POST request: at most 255 characters. An empty string clears it. `null` if the field is not sent: an edit
+                      In a POST request: at most 255 bytes, the error `contact-long` otherwise. An empty string clears it. `null` if the field is not sent: an edit
                       keeps the stored value, and a new location gets none.
 
                       In a GET result: the stored value. An empty string if the location has none.
@@ -11767,9 +11779,7 @@ paths:
         every field that a POST request takes, in the same form, so the answer can be posted back as it is: the keys in
         [LocationApi::$k_business](/Wl/Location/Location.json) and [LocationApi::$k_location](/Wl/Location/Location.json), the stored values of the location, and an
         empty string for a text that the location does not have. The links to the social networks are empty strings
-        while the links are off. [LocationApi::$is_phone](/Wl/Location/Location.json) is `null` for a user without the privilege of
-        `WellnessLiving` staff to edit locations, so that a POST request of the answer does not send it. The current
-        user must have the access to edit the location.
+        while the links are off. The current user must have the access to edit the location.
 
         A user without the privilege to manage the general information of locations must leave the city, the address,
         the mail address, the phone, the postal code, the title and the second line of the address out of the answer
@@ -11839,28 +11849,27 @@ paths:
       summary: 'Creates new location or edits the existing location.'
       description: |-
         When [LocationApi::$k_location](/Wl/Location/Location.json) is omitted, creates a new location requiring [LocationApi::$k_city](/Wl/Location/Location.json),
-         [LocationApi::$text_address](/Wl/Location/Location.json), and [LocationApi::$text_title](/Wl/Location/Location.json).
+        [LocationApi::$text_address](/Wl/Location/Location.json), and [LocationApi::$text_title](/Wl/Location/Location.json).
         When [LocationApi::$k_location](/Wl/Location/Location.json) is provided, updates only the supplied fields of the existing location.
-         Returns the key of the created or updated location.
+        Returns the key of the created or updated location.
         An empty string in [LocationApi::$text_email](/Wl/Location/Location.json), [LocationApi::$text_phone](/Wl/Location/Location.json) or
         [LocationApi::$text_postal](/Wl/Location/Location.json) removes the stored value of that field.
         Changing or clearing the city, address, mail address, phone, postal code or title of an existing location needs
         the privilege to manage the general information of locations.
 
-        An empty string in a field of the page of the location clears it: the description, the first name, the last name
-        and the job title of the contact person, the second line of the address and the name of the page. Changing or
-        clearing the second line of the address of an existing location needs the privilege to manage the general
-        information of locations too. [LocationApi::$is_phone](/Wl/Location/Location.json) needs the privilege of `WellnessLiving` staff to
-        edit locations, whatever its value. A location listed in Explorer needs the name of its page: the error
-        `alias-empty` otherwise. A sent name of the page wins over a sent title. The links to the social networks are
+        An empty string in a field of the page of the location clears it: the description, the contract, the first name,
+        the last name and the job title of the contact person, the second line of the address and the name of the page.
+        Changing or clearing the second line of the address of an existing location needs the privilege to manage the
+        general information of locations too. A location listed in Explorer needs the name of its page, also after a new
+        title makes a new name of the page: the error `alias-empty` otherwise. A sent name of the page wins over a sent title. The links to the social networks are
         taken only while [LocationApi::$is_social](/Wl/Location/Location.json) is on: a link that is not empty gives the error `social-off`
         otherwise. [LocationApi::$is_social](/Wl/Location/Location.json) sent as `false` clears all the links. A link that is sent replaces
         the stored one, and the other links are kept.
 
         When [LocationApi::$k_timezone](/Wl/Location/Location.json) of an existing location changes, the dates of its visits, appointments
-         and staff and resource busy times are converted to the new time zone, so that their local time stays the same.
-         This can take long for a big business. If the dates cannot be converted, the error `timezone-change-fail` is
-         returned and nothing is changed.
+        and staff and resource busy times are converted to the new time zone, so that their local time stays the same.
+        This can take long for a big business. If the dates cannot be converted, the error `timezone-change-fail` is
+        returned and nothing is changed.
       tags:
         - Locations
       parameters:
@@ -11873,6 +11882,20 @@ paths:
             schema:
               type: object
               properties:
+                html_contract:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    The contract of the location, in HTML.
+
+                    It is HTML because the page of the location edit takes it from an HTML editor and stores it compressed, and a
+                    GET request returns it in the same form as a POST request takes it.
+
+                    In a POST request: an empty string clears the contract. `null` if the field is not sent: an edit keeps the
+                    stored contract, and a new location gets none.
+
+                    In a GET result: the stored contract. An empty string if the location has none.
                 html_description:
                   type:
                     - string
@@ -11909,12 +11932,10 @@ paths:
                   description: |-
                     `true` to show the phone number of the location on its page, `false` to hide it.
 
-                    In a POST request: only a user with the privilege of `WellnessLiving` staff to edit locations may send it,
-                    whatever its value; for any other user a sent value is refused with the error `access`. `null` if the field is
-                    not sent: an edit keeps the stored value, and a new location does not show the phone number.
+                    In a POST request: `null` if the field is not sent: an edit keeps the stored value, and a new location does not
+                    show the phone number.
 
-                    In a GET result: the stored value. `null` if the current user does not have that privilege, so that the answer
-                    posted back does not send it.
+                    In a GET result: the stored value.
                 is_social:
                   type:
                     - boolean
@@ -12011,7 +12032,7 @@ paths:
                   description: |-
                     The first name of the contact person of the location.
 
-                    In a POST request: at most 255 characters. An empty string clears it. `null` if the field is not sent: an edit
+                    In a POST request: at most 255 bytes, the error `contact-long` otherwise. An empty string clears it. `null` if the field is not sent: an edit
                     keeps the stored value, and a new location gets none.
 
                     In a GET result: the stored value. An empty string if the location has none.
@@ -12036,7 +12057,7 @@ paths:
                   description: |-
                     The job title of the contact person of the location.
 
-                    In a POST request: at most 255 characters. An empty string clears it. `null` if the field is not sent: an edit
+                    In a POST request: at most 255 bytes, the error `contact-long` otherwise. An empty string clears it. `null` if the field is not sent: an edit
                     keeps the stored value, and a new location gets none.
 
                     In a GET result: the stored value. An empty string if the location has none.
@@ -12048,7 +12069,7 @@ paths:
                   description: |-
                     The last name of the contact person of the location.
 
-                    In a POST request: at most 255 characters. An empty string clears it. `null` if the field is not sent: an edit
+                    In a POST request: at most 255 bytes, the error `contact-long` otherwise. An empty string clears it. `null` if the field is not sent: an edit
                     keeps the stored value, and a new location gets none.
 
                     In a GET result: the stored value. An empty string if the location has none.
@@ -159081,7 +159102,9 @@ paths:
                       The card types that the business accepts. Each is one of [ACardSystemSid](#/components/schemas/ACardSystemSid) constants.
 
                       In a POST request: the new list, which replaces the saved one. It may not be empty, and each card type must be
-                      one that a business may accept. `null` if it is not sent: the list is kept.
+                      one that a business may accept: [ACardSystemSid::VISA](#/components/schemas/ACardSystemSid), [ACardSystemSid::MASTERCARD](#/components/schemas/ACardSystemSid),
+                      [ACardSystemSid::AMERICAN_EXPRESS](#/components/schemas/ACardSystemSid) or [ACardSystemSid::DISCOVER](#/components/schemas/ACardSystemSid). `null` if it is not sent: the
+                      list is kept.
 
                       In the result: the saved list.
                     items:
@@ -159206,9 +159229,9 @@ paths:
                       The preset tip percentages that are offered at checkout, for example `15.00`.
 
                       In a POST request: the new list, which replaces the saved one while preset tips are on
-                      ([StoreSettingApi::$is_tip_predefine](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json)). Each percentage is a number above `0` and at most `1000000.00`,
-                      with at most 2 decimal places; a percentage repeated in the list is saved once. While preset tips are off, the
-                      list is cleared and the sent one is ignored. `null` if it is not sent: the list is kept. An empty list can not be
+                      ([StoreSettingApi::$is_tip_predefine](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json)). Each percentage is a number from `0.01` to `100.00`, with at most
+                      2 decimal places; a percentage repeated in the list is saved once. While preset tips are off, the sent list is
+                      ignored. `null` if it is not sent: the list is kept. An empty list can not be
                       sent by a form, so the list is cleared by turning the preset percentages off
                       ([StoreSettingApi::$is_tip_predefine](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json) `false`): that is the only way to clear it.
 
@@ -159400,9 +159423,9 @@ paths:
                     description: |-
                       Whether the preset tip percentages ([StoreSettingApi::$a_tip_percent](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json)) are offered at checkout.
 
-                      In a POST request: the new value. When it is `false`, the list of the preset tip percentages is cleared. It is
-                      saved as `false` while tips are off ([StoreSettingApi::$is_tip](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json)). `null` if it is not sent: the value is
-                      kept.
+                      In a POST request: the new value. When `false` is sent, the list of the preset tip percentages is cleared. It is
+                      saved as `false` while tips are off ([StoreSettingApi::$is_tip](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json)), and the list is then kept. `null` if it
+                      is not sent: the value is kept.
 
                       In the result: the saved value.
                   is_tip_sign:
@@ -159420,6 +159443,7 @@ paths:
                     type:
                       - string
                       - 'null'
+                    minimum: 0.0
                     description: |-
                       The surcharge of credit card payments: the amount for the type [RsCommissionTypeSid::FLAT](#/components/schemas/RsCommissionTypeSid), or the
                       percent for the type [RsCommissionTypeSid::PERCENT](#/components/schemas/RsCommissionTypeSid), for example `2.50`.
@@ -159433,6 +159457,7 @@ paths:
                     type:
                       - string
                       - 'null'
+                    minimum: 0.0
                     description: |-
                       The surcharge of ACH payments: the amount for the type [RsCommissionTypeSid::FLAT](#/components/schemas/RsCommissionTypeSid), or the percent for
                       the type [RsCommissionTypeSid::PERCENT](#/components/schemas/RsCommissionTypeSid), for example `2.50`.
@@ -159530,7 +159555,9 @@ paths:
                       The card types that the business accepts. Each is one of [ACardSystemSid](#/components/schemas/ACardSystemSid) constants.
 
                       In a POST request: the new list, which replaces the saved one. It may not be empty, and each card type must be
-                      one that a business may accept. `null` if it is not sent: the list is kept.
+                      one that a business may accept: [ACardSystemSid::VISA](#/components/schemas/ACardSystemSid), [ACardSystemSid::MASTERCARD](#/components/schemas/ACardSystemSid),
+                      [ACardSystemSid::AMERICAN_EXPRESS](#/components/schemas/ACardSystemSid) or [ACardSystemSid::DISCOVER](#/components/schemas/ACardSystemSid). `null` if it is not sent: the
+                      list is kept.
 
                       In the result: the saved list.
                     items:
@@ -159655,9 +159682,9 @@ paths:
                       The preset tip percentages that are offered at checkout, for example `15.00`.
 
                       In a POST request: the new list, which replaces the saved one while preset tips are on
-                      ([StoreSettingApi::$is_tip_predefine](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json)). Each percentage is a number above `0` and at most `1000000.00`,
-                      with at most 2 decimal places; a percentage repeated in the list is saved once. While preset tips are off, the
-                      list is cleared and the sent one is ignored. `null` if it is not sent: the list is kept. An empty list can not be
+                      ([StoreSettingApi::$is_tip_predefine](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json)). Each percentage is a number from `0.01` to `100.00`, with at most
+                      2 decimal places; a percentage repeated in the list is saved once. While preset tips are off, the sent list is
+                      ignored. `null` if it is not sent: the list is kept. An empty list can not be
                       sent by a form, so the list is cleared by turning the preset percentages off
                       ([StoreSettingApi::$is_tip_predefine](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json) `false`): that is the only way to clear it.
 
@@ -159849,9 +159876,9 @@ paths:
                     description: |-
                       Whether the preset tip percentages ([StoreSettingApi::$a_tip_percent](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json)) are offered at checkout.
 
-                      In a POST request: the new value. When it is `false`, the list of the preset tip percentages is cleared. It is
-                      saved as `false` while tips are off ([StoreSettingApi::$is_tip](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json)). `null` if it is not sent: the value is
-                      kept.
+                      In a POST request: the new value. When `false` is sent, the list of the preset tip percentages is cleared. It is
+                      saved as `false` while tips are off ([StoreSettingApi::$is_tip](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json)), and the list is then kept. `null` if it
+                      is not sent: the value is kept.
 
                       In the result: the saved value.
                   is_tip_sign:
@@ -159869,6 +159896,7 @@ paths:
                     type:
                       - string
                       - 'null'
+                    minimum: 0.0
                     description: |-
                       The surcharge of credit card payments: the amount for the type [RsCommissionTypeSid::FLAT](#/components/schemas/RsCommissionTypeSid), or the
                       percent for the type [RsCommissionTypeSid::PERCENT](#/components/schemas/RsCommissionTypeSid), for example `2.50`.
@@ -159882,6 +159910,7 @@ paths:
                     type:
                       - string
                       - 'null'
+                    minimum: 0.0
                     description: |-
                       The surcharge of ACH payments: the amount for the type [RsCommissionTypeSid::FLAT](#/components/schemas/RsCommissionTypeSid), or the percent for
                       the type [RsCommissionTypeSid::PERCENT](#/components/schemas/RsCommissionTypeSid), for example `2.50`.
@@ -159936,9 +159965,9 @@ paths:
           $ref: '#/components/responses/500'
       summary: 'Saves the payment settings of the store of a business.'
       description: |-
-        Saves only the fields that are sent: a field that is not sent keeps its value. Nothing is saved if any of the
-        sent fields is invalid. A sent list replaces the saved one. The change is written to the log of the store
-        settings. Returns the saved settings, as the GET request does.
+        Saves only the fields that are sent: a field that is not sent keeps the value of the row that is locked for the
+        saving. Nothing is saved if any of the sent fields is invalid. A sent list replaces the saved one. The change is
+        written to the log of the store settings. Returns the saved settings, as the GET request does.
       tags:
         - Business
       parameters:
@@ -159966,7 +159995,9 @@ paths:
                     The card types that the business accepts. Each is one of [ACardSystemSid](#/components/schemas/ACardSystemSid) constants.
 
                     In a POST request: the new list, which replaces the saved one. It may not be empty, and each card type must be
-                    one that a business may accept. `null` if it is not sent: the list is kept.
+                    one that a business may accept: [ACardSystemSid::VISA](#/components/schemas/ACardSystemSid), [ACardSystemSid::MASTERCARD](#/components/schemas/ACardSystemSid),
+                    [ACardSystemSid::AMERICAN_EXPRESS](#/components/schemas/ACardSystemSid) or [ACardSystemSid::DISCOVER](#/components/schemas/ACardSystemSid). `null` if it is not sent: the
+                    list is kept.
 
                     In the result: the saved list.
                   items:
@@ -160044,9 +160075,9 @@ paths:
                     The preset tip percentages that are offered at checkout, for example `15.00`.
 
                     In a POST request: the new list, which replaces the saved one while preset tips are on
-                    ([StoreSettingApi::$is_tip_predefine](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json)). Each percentage is a number above `0` and at most `1000000.00`,
-                    with at most 2 decimal places; a percentage repeated in the list is saved once. While preset tips are off, the
-                    list is cleared and the sent one is ignored. `null` if it is not sent: the list is kept. An empty list can not be
+                    ([StoreSettingApi::$is_tip_predefine](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json)). Each percentage is a number from `0.01` to `100.00`, with at most
+                    2 decimal places; a percentage repeated in the list is saved once. While preset tips are off, the sent list is
+                    ignored. `null` if it is not sent: the list is kept. An empty list can not be
                     sent by a form, so the list is cleared by turning the preset percentages off
                     ([StoreSettingApi::$is_tip_predefine](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json) `false`): that is the only way to clear it.
 
@@ -160248,9 +160279,9 @@ paths:
                   description: |-
                     Whether the preset tip percentages ([StoreSettingApi::$a_tip_percent](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json)) are offered at checkout.
 
-                    In a POST request: the new value. When it is `false`, the list of the preset tip percentages is cleared. It is
-                    saved as `false` while tips are off ([StoreSettingApi::$is_tip](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json)). `null` if it is not sent: the value is
-                    kept.
+                    In a POST request: the new value. When `false` is sent, the list of the preset tip percentages is cleared. It is
+                    saved as `false` while tips are off ([StoreSettingApi::$is_tip](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json)), and the list is then kept. `null` if it
+                    is not sent: the value is kept.
 
                     In the result: the saved value.
                 is_tip_sign:
@@ -160268,6 +160299,7 @@ paths:
                   type:
                     - string
                     - 'null'
+                  minimum: 0.0
                   description: |-
                     The surcharge of credit card payments: the amount for the type [RsCommissionTypeSid::FLAT](#/components/schemas/RsCommissionTypeSid), or the
                     percent for the type [RsCommissionTypeSid::PERCENT](#/components/schemas/RsCommissionTypeSid), for example `2.50`.
@@ -160281,6 +160313,7 @@ paths:
                   type:
                     - string
                     - 'null'
+                  minimum: 0.0
                   description: |-
                     The surcharge of ACH payments: the amount for the type [RsCommissionTypeSid::FLAT](#/components/schemas/RsCommissionTypeSid), or the percent for
                     the type [RsCommissionTypeSid::PERCENT](#/components/schemas/RsCommissionTypeSid), for example `2.50`.
