@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261209102729
+  version: 1.1.20261209115456
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -107282,6 +107282,106 @@ paths:
           limit: 200000
           period: 3600
       security: []
+  /Wl/Explorer/Reservation/ReservationList.json:
+    get:
+      operationId: Wl.Explorer.Reservation.ReservationList.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_reservation:
+                    type: array
+                    description: |-
+                      Reservations of the client, sorted by the date of the session and then by the key of the visit. Every element has
+                      the next keys:
+                    items:
+                      type: object
+                      properties:
+                        dtu_date:
+                          type: string
+                          description: 'Date and time of the session in UTC.'
+                        i_rate:
+                          type:
+                            - integer
+                            - 'null'
+                          format: int32
+                          description: |-
+                            Overall rating from 1 to 5 that the client gave to this visit in a review. `null` for
+                            an upcoming reservation and for a visit without a rating.
+                        i_spot_filled:
+                          type:
+                            - integer
+                            - 'null'
+                          format: int32
+                          description: 'Number of clients in the active list of the class. `null` for an appointment.'
+                        id_source:
+                          $ref: '#/components/schemas/Wl.Explorer.Reservation.ReservationSourceEnum'
+                          description: 'Source of the reservation, a value of [ReservationSourceEnum](#/components/schemas/Wl.Explorer.Reservation.ReservationSourceEnum).'
+                        id_visit:
+                          $ref: '#/components/schemas/Wl.Visit.VisitSid'
+                          description: 'Status of the visit, a value of [VisitSid](#/components/schemas/Wl.Visit.VisitSid).'
+                        is_past:
+                          type: boolean
+                          description: '`true` if the session has ended, `false` if it is upcoming.'
+                        k_business:
+                          type: string
+                          description: 'Business where the reservation is made.'
+                        k_visit:
+                          type: string
+                          description: 'Visit key.'
+                        text_business:
+                          type:
+                            - string
+                            - 'null'
+                          description: 'Name of the business.'
+                        text_title:
+                          type:
+                            - string
+                            - 'null'
+                          description: 'Title of the class or of the service. `null` if it is not known.'
+                      required:
+                        - dtu_date
+                        - i_rate
+                        - i_spot_filled
+                        - id_source
+                        - id_visit
+                        - is_past
+                        - k_business
+                        - k_visit
+                        - text_business
+                        - text_title
+                required:
+                  - a_reservation
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Retrieves the reservations that the client made through Explorer.'
+      description: |-
+        Returns the upcoming and the past reservations of the signed-in client in all the businesses, ordered by the date of
+        the session, with the source of each one. Used to populate the list of the reservations in the application of
+        Explorer.
+      tags:
+        - Visits
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
   /Thoth/PayProcessor/Nuvei/Terminal/NuveiOmnichannelTerminalPaymentVoid.json:
     post:
       operationId: Thoth.PayProcessor.Nuvei.Terminal.NuveiOmnichannelTerminalPaymentVoid.post
@@ -147035,7 +147135,9 @@ paths:
         are not sent are `0` and the end date that is not sent is empty. When [DiscountCodeEditApi::$is_login_type](/Wl/Discount/Code/Edit/DiscountCodeEdit.json)
         is not sent, the stored [DiscountCodeEditApi::$a_login_type](/Wl/Discount/Code/Edit/DiscountCodeEdit.json) and
         [DiscountCodeEditApi::$a_member_group](/Wl/Discount/Code/Edit/DiscountCodeEdit.json) that are not sent are kept, and the limit by the client types and
-        groups is on when either list is not empty; when it is sent, a list that is not sent is empty.
+        groups is on when either list is not empty; when it is sent, a list that is not sent is empty. When
+        [DiscountCodeEditApi::$s_component](/Wl/Discount/Code/Edit/DiscountCodeEdit.json) is not sent, the stored [DiscountCodeEditApi::$a_service_bundle](/Wl/Discount/Code/Edit/DiscountCodeEdit.json)
+        is kept if it is not sent; when it is sent, the bundles that are not sent are empty.
 
         Refused: [DiscountCodeEditApi::$id_duration_type](/Wl/Discount/Code/Edit/DiscountCodeEdit.json) [RsDurationTypeSid::PERIOD](#/components/schemas/RsDurationTypeSid) without
         [DiscountCodeEditApi::$i_duration](/Wl/Discount/Code/Edit/DiscountCodeEdit.json) or [DiscountCodeEditApi::$id_duration](/Wl/Discount/Code/Edit/DiscountCodeEdit.json); an update that changes
@@ -180374,6 +180476,30 @@ components:
 
           This promotion allows a location to offer a free class to new clients who come through Explorer.
           It can be on only while {@link \Wl\Business\Promote\PromoteEnum::EXPLORER} is on for the location.
+    Wl.Explorer.Reservation.ReservationSourceEnum:
+      type: integer
+      format: int32
+      description: |-
+        Source of a reservation that a client made through the application of Explorer.
+
+        Last used ID: 3.
+
+        Values:
+        - 1 (`DISCOVERY_PASS`): The visit is paid by the program `FitPassport Discovery Pass`.
+        - 2 (`FIT_CIRCLE`): The visit is paid by the program `FitCircle`.
+        - 3 (`PAY_PER_CLASS`): The visit is paid in the ordinary way, as a single class.
+      enum:
+        - 1
+        - 2
+        - 3
+      x-enum-varnames:
+        - DISCOVERY_PASS
+        - FIT_CIRCLE
+        - PAY_PER_CLASS
+      x-enum-descriptions:
+        - 'The visit is paid by the program `FitPassport Discovery Pass`.'
+        - 'The visit is paid by the program `FitCircle`.'
+        - 'The visit is paid in the ordinary way, as a single class.'
     RsPayBankAchHolderSid:
       type: integer
       format: int32
