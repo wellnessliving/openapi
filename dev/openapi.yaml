@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261208152937
+  version: 1.1.20261209012659
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -31652,8 +31652,12 @@ paths:
       description: |-
         If featuring the review, unfeatures the currently featured review of the business and marks the specified
         review as featured; if unfeaturing, clears the featured flag of the given review alone. Only a published review
-        can be featured, besides the one that is featured already. The current user must have the privilege to manage
-        client reviews and access to the location of the review.
+        can be featured, besides the one that is featured already, for which nothing is written. The current user must
+        have the privilege to manage client reviews and access to the location of the review.
+
+        A business has one featured review, not a location: a staff member who may manage the reviews of one location
+        alone replaces the featured review of another location as well and gets its key in
+        [ReviewFeatureApi::$k_review_replace](/Wl/Review/ReviewFeature.json) (Titov, 2026-12-08).
       tags:
         - Reviews
       parameters:
@@ -61997,8 +62001,11 @@ paths:
             is a lost customer, or no delivery channel works);</li>
           <li>`recipient-empty`: [NotificationSendApi::$s_uid](/Wl/Notification/Send/NotificationSend.json) is empty and the business or location has no active
             clients;</li>
-          <li>`recipient-invalid`: a UID of [NotificationSendApi::$s_uid](/Wl/Notification/Send/NotificationSend.json) is not a key or is not an active client
-            of the business.</li>
+          <li>`recipient-invalid`: a UID of [NotificationSendApi::$s_uid](/Wl/Notification/Send/NotificationSend.json) is not an active client of the business;
+          </li>
+          <li>`recipient-syntax`: a UID of [NotificationSendApi::$s_uid](/Wl/Notification/Send/NotificationSend.json) is not a key;</li>
+          <li>`recipient-many`: [NotificationSendApi::$s_uid](/Wl/Notification/Send/NotificationSend.json) has more than
+            `RECIPIENT_MAX` UIDs.</li>
         </ul>
       tags:
         - Notifications
@@ -62051,6 +62058,7 @@ paths:
                     Empty string means to send to all clients of the business or location with proper subscription level.
 
                     Every UID must be an active client of the business, otherwise API returns an error.
+                    No more than `RECIPIENT_MAX` UIDs are allowed.
               required:
                 - a_data
                 - dtu_send
@@ -113767,13 +113775,9 @@ paths:
                   k_mail_pattern:
                     type: string
                     description: |-
-                      Key of the settings of the notification.
+                      Key of the settings of the notification of the business.
 
-                      On the input: key of the variant of the notification, as [MailPatternChannelListApi](/Wl/Mail/Pattern/Edit/MailPatternChannelList.json) gives it. Required
-                      for a notification type with variants and not read for other types.
-
-                      On the output: key of the settings of the notification of the business. Empty when the business has no
-                      settings of its own for the notification, because nothing was saved.
+                      Empty when the business has no settings of its own for the notification, because nothing was saved.
                 required:
                   - is_mail
                   - is_off
@@ -113840,23 +113844,12 @@ paths:
                 k_business:
                   type: string
                   description: 'Key of the business.'
-                k_mail_pattern:
-                  type: string
-                  description: |-
-                    Key of the settings of the notification.
-
-                    On the input: key of the variant of the notification, as [MailPatternChannelListApi](/Wl/Mail/Pattern/Edit/MailPatternChannelList.json) gives it. Required
-                    for a notification type with variants and not read for other types.
-
-                    On the output: key of the settings of the notification of the business. Empty when the business has no
-                    settings of its own for the notification, because nothing was saved.
               required:
                 - id_mail
                 - id_mail_form
                 - is_active
                 - is_sms_confirm
                 - k_business
-                - k_mail_pattern
       x-instance-get-key: 'k_business,id_mail'
       x-rate-limit:
         -
@@ -113878,8 +113871,7 @@ paths:
                     description: |-
                       The notifications of the page.
 
-                      One item for a notification type without variants. For a notification type with variants, one item for each
-                      variant of the business; one item for the system variant when the business has none.
+                      One item for each notification type of the page.
 
                       Every element has the following keys:
                     items:
@@ -113894,15 +113886,6 @@ paths:
                         has_sms:
                           type: boolean
                           description: 'Whether the notification type has the SMS channel.'
-                        i_delay:
-                          type: integer
-                          format: int32
-                          description: 'Delay of the variant, in the units of `id_duration_delay`. Only for a notification type with variants.'
-                        id_duration_delay:
-                          $ref: '#/components/schemas/ADurationSid'
-                          description: |-
-                            Unit of the delay of the variant. One of [ADurationSid](#/components/schemas/ADurationSid) constants. `null` for a variant without a
-                            delay. Only for a notification type with variants.
                         id_mail:
                           $ref: '#/components/schemas/RsMailSid'
                           description: 'The notification type. One of [RsMailSid](#/components/schemas/RsMailSid) constants.'
@@ -113928,9 +113911,8 @@ paths:
                         k_mail_pattern:
                           type: string
                           description: |-
-                            Key of the settings of the notification: of the business, or of the system variant that the business
-                            sends. Pass it to [MailPatternChannelApi](/Wl/Mail/Pattern/Edit/MailPatternChannel.json) for a notification type with variants. Empty when the
-                            business has no settings of its own for a notification type without variants.
+                            Key of the settings of the notification of the business. Empty when the business has no settings of its
+                            own for the notification.
                         text_mail_group:
                           type: string
                           description: 'Title of the group of the notification.'
@@ -127793,7 +127775,7 @@ paths:
                       The types of the Purchase Options that the toolbar can create, in the order of the old page: the session pass, the
                       membership, the package and the guest pass.
 
-                      It does not depend on the filters of the request. The dialog of the creation (WL-97153) chooses the type and then the
+                      It does not depend on the filters of the request. The dialog of the creation  chooses the type and then the
                       service category, so every type has its categories; a type that has none is a link to its editor.
                     items:
                       type: object
@@ -127975,6 +127957,11 @@ paths:
                         is_active:
                           type: boolean
                           description: 'Whether the Purchase Option is active now: it is switched on and has not expired.'
+                        is_expired:
+                          type: boolean
+                          description: |-
+                            Whether the Purchase Option is switched on but has expired. It is not active, and it can not be made active
+                            here: its expiration date is changed in the editor.
                         is_introductory:
                           type: boolean
                           description: 'Whether the Purchase Option is an introductory offer.'
@@ -128055,6 +128042,7 @@ paths:
                         - id_program_category
                         - id_program_type
                         - is_active
+                        - is_expired
                         - is_introductory
                         - is_location_all
                         - is_online_sell
@@ -128171,8 +128159,9 @@ paths:
           description: |-
             The keys of the store categories to show. `null` to show every store category.
 
-            Each item is the key of a store category of the business. The Purchase Options that are in no store category are
-            added by [ListApi::$is_shop_category_none](/Wl/Promotion/Editor/List/List.json).
+            Each item is the key of a store category of the business. A key of a category that is not active, or that belongs to
+            another business, is ignored. The Purchase Options that are in no store category are added by
+            [ListApi::$is_shop_category_none](/Wl/Promotion/Editor/List/List.json).
         -
           name: i_page
           in: query
@@ -140714,6 +140703,11 @@ paths:
                         dt_date:
                           type: string
                           description: 'The date and time of the visit of the appointment, in MySQL format in UTC.'
+                        is_wait:
+                          type: boolean
+                          description: |-
+                            `true` if the visit of the client is on the wait list of the appointment ([VisitSid::WAIT](#/components/schemas/Wl.Visit.VisitSid)), `false`
+                            otherwise. Also `false` for a visit that is removed before the answer is made.
                         k_appointment:
                           type: string
                           description: 'The appointment key.'
@@ -140741,6 +140735,7 @@ paths:
                       required:
                         - a_uid_staff_list
                         - dt_date
+                        - is_wait
                         - k_appointment
                         - k_appointment_repeat
                         - k_location
@@ -141176,6 +141171,41 @@ paths:
                             The errors in the entries are reported for `a_conflict`, as for the entries of `a_conflict` itself.
                             Use it for a long recurring series: every entry of `a_conflict` costs several POST variables, and the
                             number of the POST variables of one request is limited.
+                        k_appointment_over:
+                          type: string
+                          description: |-
+                            The answer "Book anyway" to a session that another client has already booked: the appointment of that
+                            session that the conflict check returned. 
+                            The client is booked as an active visit past the capacity of the session, even when the wait list of the
+                            appointment type is on. A client of the wait list who is offered a free spot and has not confirmed it yet
+                            keeps the offer. The staff member needs both the privilege to book unavailable staff members and the
+                            privilege to book over the capacity, otherwise the booking is refused with the error `over-access`.
+                            The booking is refused with the error `session-changed` when the appointment is no longer an appointment
+                            of the session with an active visit: it was cancelled or moved, or it has another staff member,
+                            appointment type, location or start time.
+                            Works only in the staff modes, for a new booking of one appointment: not with `a_repeat`, `k_resource`,
+                            `i_provider_parent`, a service bundle, a back-to-back booking or a reschedule (the top-level
+                            `k_appointment`), and not together with `k_appointment_wait`. Such a request is refused with the
+                            error `session-answer-unsupported`, and a request with both keys with the error `session-answer-double`.
+                            A value that is not a key is refused with the error `session-answer-invalid`.
+                            Omitted or empty if the staff member does not book the client past the capacity.
+                        k_appointment_wait:
+                          type: string
+                          description: |-
+                            The answer "Add to wait list" to a session that another client has already booked: the appointment of
+                            that session that the conflict check returned. 
+                            The client is added to the wait list of the session whatever the number of the booked clients is, even
+                            when the session still has a free spot. A client of the wait list who is offered a free spot and has not
+                            confirmed it yet keeps the offer. The booking is refused with the error:
+                            `session-changed` when the appointment is no longer an appointment of the session with an active visit;
+                            `wait-off` when the appointment type has no wait list;
+                            `wait-client` when the client is already on the wait list of the session;
+                            `wait-booked` when the client is already booked for the session;
+                            `wait-full` when the wait list of the session has reached its limit, the clients who are offered a free
+                            spot included.
+                            The client checks are skipped for a walk-in. Works in the same cases as `k_appointment_over`, with the
+                            same errors `session-answer-unsupported`, `session-answer-double` and `session-answer-invalid`.
+                            Omitted or empty if the staff member does not add the client to the wait list on purpose.
                         k_login_prize:
                           type: string
                           description: "The user's prize."
@@ -159056,6 +159086,27 @@ paths:
                       In the result: the saved list.
                     items:
                       $ref: '#/components/schemas/ACardSystemSid'
+                  a_location:
+                    type: array
+                    description: |-
+                      The active locations of the business itself, in the order of the business. The locations of its franchisees are
+                      not in this list: a business may apply a tax only to its own locations, and the page offers these.
+
+                      Read only.
+
+                      Each element:
+                    items:
+                      type: object
+                      properties:
+                        k_location:
+                          type: string
+                          description: 'The key of the location.'
+                        text_title:
+                          type: string
+                          description: 'The name of the location.'
+                      required:
+                        - k_location
+                        - text_title
                   a_pay_method:
                     type:
                       - array
@@ -159157,7 +159208,9 @@ paths:
                       In a POST request: the new list, which replaces the saved one while preset tips are on
                       ([StoreSettingApi::$is_tip_predefine](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json)). Each percentage is a number above `0` and at most `1000000.00`,
                       with at most 2 decimal places; a percentage repeated in the list is saved once. While preset tips are off, the
-                      list is cleared and the sent one is ignored. `null` if it is not sent: the list is kept.
+                      list is cleared and the sent one is ignored. `null` if it is not sent: the list is kept. An empty list can not be
+                      sent by a form, so the list is cleared by turning the preset percentages off
+                      ([StoreSettingApi::$is_tip_predefine](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json) `false`): that is the only way to clear it.
 
                       In the result: the saved list.
                     items:
@@ -159414,6 +159467,7 @@ paths:
 
                       Empty if the current user may not open the list of the staff members.
                 required:
+                  - a_location
                   - a_pay_method_standard
                   - text_currency
                   - url_discount_code
@@ -159435,7 +159489,8 @@ paths:
       description: |-
         Returns the list of the standard payment methods with the accepted ones, the accepted card types, the settings of
         the tips with the preset tip percentages, the commissions of the staff members, the surcharges of credit card and
-        ACH payments, the sales taxes with their locations, the kinds of items the taxes apply to, the selection of a
+        ACH payments, the sales taxes with their locations, the active locations of the business itself, the kinds of
+        items the taxes apply to, the selection of a
         location at checkout with the location selected by default, the list of the discount codes at staff checkout, the
         purchases as a guest, the name of the currency, and the links of the pages of the discount codes, of the fields of
         the client profile and of the staff members. A business that has not chosen its payment methods gets the default
@@ -159480,6 +159535,27 @@ paths:
                       In the result: the saved list.
                     items:
                       $ref: '#/components/schemas/ACardSystemSid'
+                  a_location:
+                    type: array
+                    description: |-
+                      The active locations of the business itself, in the order of the business. The locations of its franchisees are
+                      not in this list: a business may apply a tax only to its own locations, and the page offers these.
+
+                      Read only.
+
+                      Each element:
+                    items:
+                      type: object
+                      properties:
+                        k_location:
+                          type: string
+                          description: 'The key of the location.'
+                        text_title:
+                          type: string
+                          description: 'The name of the location.'
+                      required:
+                        - k_location
+                        - text_title
                   a_pay_method:
                     type:
                       - array
@@ -159581,7 +159657,9 @@ paths:
                       In a POST request: the new list, which replaces the saved one while preset tips are on
                       ([StoreSettingApi::$is_tip_predefine](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json)). Each percentage is a number above `0` and at most `1000000.00`,
                       with at most 2 decimal places; a percentage repeated in the list is saved once. While preset tips are off, the
-                      list is cleared and the sent one is ignored. `null` if it is not sent: the list is kept.
+                      list is cleared and the sent one is ignored. `null` if it is not sent: the list is kept. An empty list can not be
+                      sent by a form, so the list is cleared by turning the preset percentages off
+                      ([StoreSettingApi::$is_tip_predefine](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json) `false`): that is the only way to clear it.
 
                       In the result: the saved list.
                     items:
@@ -159838,6 +159916,7 @@ paths:
 
                       Empty if the current user may not open the list of the staff members.
                 required:
+                  - a_location
                   - a_pay_method_standard
                   - text_currency
                   - url_discount_code
@@ -159967,7 +160046,9 @@ paths:
                     In a POST request: the new list, which replaces the saved one while preset tips are on
                     ([StoreSettingApi::$is_tip_predefine](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json)). Each percentage is a number above `0` and at most `1000000.00`,
                     with at most 2 decimal places; a percentage repeated in the list is saved once. While preset tips are off, the
-                    list is cleared and the sent one is ignored. `null` if it is not sent: the list is kept.
+                    list is cleared and the sent one is ignored. `null` if it is not sent: the list is kept. An empty list can not be
+                    sent by a form, so the list is cleared by turning the preset percentages off
+                    ([StoreSettingApi::$is_tip_predefine](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json) `false`): that is the only way to clear it.
 
                     In the result: the saved list.
                   items:
@@ -171902,9 +171983,15 @@ components:
         - 1321 (`Thoth\Report\SalesReport\Client\TransactionAllPaymentStaffClientReport`): Report about client's transactions.
         - 1324 (`Thoth\Report\SalesReport\Client\TransactionAllItemStaffClientReport`): Client's 'Purchases' report.
         - 739 (`Thoth\Report\SalesReport\Transaction\TransactionAllItemReport`): "All Transactions" report / "All Sales" report (item view).
+
+          The constants of this class are left untyped on purpose: typing them is a fatal error until the constants of all
+          the descendant reports in all the projects (SAL and the monolith) are typed in the same deployment.
         - 799 (`Thoth\Report\SalesReport\Transaction\TransactionAllPaymentReport`): "All Transactions" report.
 
           This is a placeholder for now.
+
+          The constants of this class are left untyped on purpose: typing them is a fatal error until the constants of all
+          the descendant reports in all the projects (SAL and the monolith) are typed in the same deployment.
         - 1350 (`Thoth\Report\SalesReport\Transaction\TransactionFailReport`): "Failed Transactions" report.
         - 900 (`Thoth\Report\SalesReport\Product\ProductCostItemReport`): "Cost of Goods Sold" report.
         - 2226 (`Thoth\ReportCore\QueryEngine\Report\ReportQueryReport`): Executes a registry-stored SQL query and exposes the result as a report.
@@ -172250,11 +172337,18 @@ components:
         - "Report about user's transactions."
         - "Report about client's transactions."
         - "Client's 'Purchases' report."
-        - '"All Transactions" report / "All Sales" report (item view).'
+        - |-
+          "All Transactions" report / "All Sales" report (item view).
+
+          The constants of this class are left untyped on purpose: typing them is a fatal error until the constants of all
+          the descendant reports in all the projects (SAL and the monolith) are typed in the same deployment.
         - |-
           "All Transactions" report.
 
           This is a placeholder for now.
+
+          The constants of this class are left untyped on purpose: typing them is a fatal error until the constants of all
+          the descendant reports in all the projects (SAL and the monolith) are typed in the same deployment.
         - '"Failed Transactions" report.'
         - '"Cost of Goods Sold" report.'
         - 'Executes a registry-stored SQL query and exposes the result as a report.'
