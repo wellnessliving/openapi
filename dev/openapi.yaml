@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261209072034
+  version: 1.1.20261209102729
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -31678,7 +31678,7 @@ paths:
 
         A business has one featured review, not a location: a staff member who may manage the reviews of one location
         alone replaces the featured review of another location as well and gets its key in
-        [ReviewFeatureApi::$k_review_replace](/Wl/Review/ReviewFeature.json) (Titov, 2026-12-08).
+        [ReviewFeatureApi::$k_review_replace](/Wl/Review/ReviewFeature.json).
       tags:
         - Reviews
       parameters:
@@ -68134,9 +68134,9 @@ paths:
         The API can be called:
         * by the signed-in user, to check their own privileges;
         * by a `WellnessLiving` administrator , to check
-          the privileges of any user;
+        the privileges of any user;
         * by a staff member with the [PrivilegeSid::STAFF_ROLE_EDIT](#/components/schemas/Wl.Privilege.PrivilegeSid) privilege in the business, to check the
-          privileges of another active staff member of the same business.
+        privileges of another active staff member of the same business.
 
         The named admin privileges are returned only when the user checks their own privileges, and are empty
         otherwise.
@@ -150769,8 +150769,8 @@ paths:
                     description: |-
                       Day of the week on which a period starts.
 
-                      It is used only when [ConfigApi::$id_duration](/Wl/Member/Progress/Config/Config.json) is [ADurationSid::WEEK](#/components/schemas/ADurationSid). In the result it is `null`
-                      in the other cases, and when it is not set.
+                      It is used only when [ConfigApi::$id_duration](/Wl/Member/Progress/Config/Config.json) is [ADurationSid::WEEK](#/components/schemas/ADurationSid), and is required then: a
+                      weekly period without it is refused. In the result it is `null` in the other cases.
 
                       `null` on `post()` means that the stored value is kept.
                   id_duration:
@@ -150897,8 +150897,8 @@ paths:
                     description: |-
                       Day of the week on which a period starts.
 
-                      It is used only when [ConfigApi::$id_duration](/Wl/Member/Progress/Config/Config.json) is [ADurationSid::WEEK](#/components/schemas/ADurationSid). In the result it is `null`
-                      in the other cases, and when it is not set.
+                      It is used only when [ConfigApi::$id_duration](/Wl/Member/Progress/Config/Config.json) is [ADurationSid::WEEK](#/components/schemas/ADurationSid), and is required then: a
+                      weekly period without it is refused. In the result it is `null` in the other cases.
 
                       `null` on `post()` means that the stored value is kept.
                   id_duration:
@@ -150948,9 +150948,15 @@ paths:
           $ref: '#/components/responses/500'
       summary: 'Saves the Progress Log settings of a business.'
       description: |-
-        Only the settings that are sent are changed, the others keep their stored values. The settings are checked
-        together after the change, and nothing is saved when any of them is wrong. The result holds all the settings
-        as they are saved.
+        Only the settings that are sent are changed, the others keep their stored values, with one exception: a
+        setting that works only together with another one is cleared when that one is switched off or changed. So
+        [ConfigApi::$i_day_prior](/Wl/Member/Progress/Config/Config.json) is cleared when [ConfigApi::$is_require](/Wl/Member/Progress/Config/Config.json) becomes `false`,
+        [ConfigApi::$is_staff](/Wl/Member/Progress/Config/Config.json) when [ConfigApi::$is_client](/Wl/Member/Progress/Config/Config.json) becomes `false`, and the day of the week and
+        of the month when [ConfigApi::$id_duration](/Wl/Member/Progress/Config/Config.json) changes. Such a setting is not saved either when it is sent
+        while the other one is off.
+
+        The settings are checked together after the change, and nothing is saved when any of them is wrong. The result
+        holds all the settings as they are saved.
       tags:
         - Members
       parameters:
@@ -151018,8 +151024,8 @@ paths:
                   description: |-
                     Day of the week on which a period starts.
 
-                    It is used only when [ConfigApi::$id_duration](/Wl/Member/Progress/Config/Config.json) is [ADurationSid::WEEK](#/components/schemas/ADurationSid). In the result it is `null`
-                    in the other cases, and when it is not set.
+                    It is used only when [ConfigApi::$id_duration](/Wl/Member/Progress/Config/Config.json) is [ADurationSid::WEEK](#/components/schemas/ADurationSid), and is required then: a
+                    weekly period without it is refused. In the result it is `null` in the other cases.
 
                     `null` on `post()` means that the stored value is kept.
                 id_duration:
