@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261210121729
+  version: 1.1.20261210145916
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -47219,9 +47219,24 @@ paths:
                     items:
                       type: object
                       properties:
+                        i_priority:
+                          type:
+                            - integer
+                            - 'null'
+                          format: int32
+                          description: |-
+                            The rank of the login type among the login types with the same `id_client_type`. A higher value ranks
+                            higher: when several login types fit a client, the client gets the one with the highest rank.
+                            If `is_franchisor` is `true`, the ranks compare only within the login types of one franchisee.
+                            `null` for the predefined login types other than [SystemSid::ACTIVE](#/components/schemas/Wl.Login.Type.SystemSid).
                         id_client_type:
                           $ref: '#/components/schemas/Wl.Login.Type.ClientTypeSid'
                           description: 'Client Type ID. One of [ClientTypeSid](#/components/schemas/Wl.Login.Type.ClientTypeSid) constants.'
+                        id_login_type_system:
+                          $ref: '#/components/schemas/Wl.Login.Type.SystemSid'
+                          description: |-
+                            The predefined kind of the login type. One of [SystemSid](#/components/schemas/Wl.Login.Type.SystemSid) constants.
+                            `null` for a custom login type, created by the business.
                         is_member:
                           type: boolean
                           description: |-
@@ -47239,7 +47254,9 @@ paths:
                           type: string
                           description: 'Same as `s_title` offset.'
                       required:
+                        - i_priority
                         - id_client_type
+                        - id_login_type_system
                         - is_member
                         - k_login_type
                         - s_title
@@ -47260,9 +47277,9 @@ paths:
           $ref: '#/components/responses/500'
       summary: 'Gets a login types list of a business.'
       description: |-
-        Returns all client types configured for the specified business, each with its key, title, client type ID, and
-        a deprecated membership flag. If `is_franchisor` is `true`, returns the combined login types of all franchisees
-        under the franchisor business.
+        Returns all client types configured for the specified business, each with its key, title, client type ID,
+        priority, predefined kind, and a deprecated membership flag. If `is_franchisor` is `true`, returns the combined
+        login types of all franchisees under the franchisor business.
       tags:
         - Login
       parameters:
@@ -59905,6 +59922,121 @@ paths:
         -
           limit: 200000
           period: 3600
+  /Wl/Business/Integration/Integration.json:
+    get:
+      operationId: Wl.Business.Integration.Integration.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_class_gym_pass:
+                    type: array
+                    description: 'Keys of the classes of the business that are connected to Wellhub.'
+                    items:
+                      type: string
+                  a_location:
+                    type: array
+                    description: |-
+                      The state of the `ClassPass` and Wellhub integrations of every location of the business, removed locations
+                      included, in the order of the locations. Each element has the next structure:
+                    items:
+                      type: object
+                      properties:
+                        is_class_pass:
+                          type: boolean
+                          description: '`true` if the location is connected to `ClassPass`, `false` otherwise.'
+                        is_gym_pass:
+                          type: boolean
+                          description: |-
+                            `true` if the location is integrated with Wellhub: its Wellhub connection is active and has a gym ID.
+                            `false` otherwise.
+                        k_location:
+                          type: string
+                          description: 'Location key.'
+                        s_gym_id:
+                          type: string
+                          description: |-
+                            ID of the gym of the location in Wellhub, also when its Wellhub connection is not active.
+                            Empty if the location was never connected to Wellhub.
+                        text_title:
+                          type: string
+                          description: 'Location title.'
+                      required:
+                        - is_class_pass
+                        - is_gym_pass
+                        - k_location
+                        - s_gym_id
+                        - text_title
+                  a_partner:
+                    type: array
+                    description: |-
+                      The state of the `ClassPass` and Wellhub integrations of the business, as the business turned them on or off,
+                      in this order: `ClassPass`, then Wellhub.
+                    items:
+                      type: object
+                      properties:
+                        dtu_change:
+                          type:
+                            - string
+                            - 'null'
+                          description: |-
+                            Date and time in UTC when the integration was last turned on or off, in the MySQL format:
+                            `2026-11-01 10:00:00`. `null` if the integration was never turned on or off in the business.
+                        id_business_integration:
+                          $ref: '#/components/schemas/Wl.Business.Integration.Sid'
+                          description: 'ID of the integration. One of [Sid](#/components/schemas/Wl.Business.Integration.Sid) constants.'
+                        is_active:
+                          type: boolean
+                          description: |-
+                            `true` if the integration is turned on in the business,
+                            `false` if it is turned off or was never turned on.
+                      required:
+                        - dtu_change
+                        - id_business_integration
+                        - is_active
+                required:
+                  - a_class_gym_pass
+                  - a_location
+                  - a_partner
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Returns the state of the `ClassPass` and Wellhub integrations of a business and of each of its locations.'
+      description: |-
+        The current user must be a staff member of the business with the privilege to edit the business. Returns
+        whether the business turned each integration on, the state of both integrations in every location of the
+        business, removed locations included, and the classes of the business that are connected to Wellhub.
+        Changes nothing.
+      tags:
+        - Business
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Business key.'
+      x-instance-get-key: k_business
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
   /Wl/Book/Process/ProcessGroup.json:
     post:
       operationId: Wl.Book.Process.ProcessGroup.post
@@ -71293,8 +71425,7 @@ paths:
 
                       On POST it is the note to save, as the editor produced it. On return it is the clean saved note.
 
-                      A longer HTML is refused before the sanitizer reads it, because the limit of the text, 600 characters, is checked
-                      only after the cleaning. 16383 characters of 4 bytes of UTF-8 each fill the `blob` column of the note.
+                      A note of more than 600 visible characters is refused.
                   id_layer:
                     $ref: '#/components/schemas/Wl.Classes.StaffNote.StaffNoteLayerEnum'
                     description: 'Where the shown note comes from. One of [StaffNoteLayerEnum](#/components/schemas/Wl.Classes.StaffNote.StaffNoteLayerEnum) values.'
@@ -71380,8 +71511,7 @@ paths:
 
                       On POST it is the note to save, as the editor produced it. On return it is the clean saved note.
 
-                      A longer HTML is refused before the sanitizer reads it, because the limit of the text, 600 characters, is checked
-                      only after the cleaning. 16383 characters of 4 bytes of UTF-8 each fill the `blob` column of the note.
+                      A note of more than 600 visible characters is refused.
                   id_layer:
                     $ref: '#/components/schemas/Wl.Classes.StaffNote.StaffNoteLayerEnum'
                     description: 'Where the shown note comes from. One of [StaffNoteLayerEnum](#/components/schemas/Wl.Classes.StaffNote.StaffNoteLayerEnum) values.'
@@ -71465,8 +71595,7 @@ paths:
 
                       On POST it is the note to save, as the editor produced it. On return it is the clean saved note.
 
-                      A longer HTML is refused before the sanitizer reads it, because the limit of the text, 600 characters, is checked
-                      only after the cleaning. 16383 characters of 4 bytes of UTF-8 each fill the `blob` column of the note.
+                      A note of more than 600 visible characters is refused.
                   id_layer:
                     $ref: '#/components/schemas/Wl.Classes.StaffNote.StaffNoteLayerEnum'
                     description: 'Where the shown note comes from. One of [StaffNoteLayerEnum](#/components/schemas/Wl.Classes.StaffNote.StaffNoteLayerEnum) values.'
@@ -71539,8 +71668,7 @@ paths:
 
                     On POST it is the note to save, as the editor produced it. On return it is the clean saved note.
 
-                    A longer HTML is refused before the sanitizer reads it, because the limit of the text, 600 characters, is checked
-                    only after the cleaning. 16383 characters of 4 bytes of UTF-8 each fill the `blob` column of the note.
+                    A note of more than 600 visible characters is refused.
               required:
                 - html_note
       x-instance-get-key: 'dtu_date,k_business,k_class_period'
@@ -159748,6 +159876,17 @@ paths:
                       ([StoreSettingApi::$id_location_default](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json)) is not kept. `null` if it is not sent: the value is kept.
 
                       In the result: the saved value.
+                  is_product_track:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the products of the business can be set to track their usage: the products that clients buy are kept in
+                      their profiles and counted down at every use, such as prepaid add-ons of a service.
+
+                      In a POST request: the new value. `null` if it is not sent: the value is kept.
+
+                      In the result: the saved value, `false` if the business has never saved it.
                   is_register_require_card:
                     type:
                       - boolean
@@ -159769,7 +159908,7 @@ paths:
 
                       In a POST request: the new value. `null` if it is not sent: the value is kept.
 
-                      In the result: the saved value, `true` if the business has never saved it.
+                      In the result: the saved value, `false` if the business has never saved it.
                   is_save_optional:
                     type:
                       - boolean
@@ -159909,6 +160048,12 @@ paths:
                       The URL of the page of the fields of the client profile, where the fields that a guest fills in are set.
 
                       Empty if the current user may not edit the fields of the client profile.
+                  url_product:
+                    type: string
+                    description: |-
+                      The URL of the list of the products of the business, where the tracking of the usage of a product is set.
+
+                      Empty if the current user may not open the list of the products, or the business is in the bank mode.
                   url_staff:
                     type: string
                     description: |-
@@ -159923,6 +160068,7 @@ paths:
                   - text_currency_sign
                   - url_discount_code
                   - url_field
+                  - url_product
                   - url_staff
         '400':
           $ref: '#/components/responses/400'
@@ -160284,6 +160430,17 @@ paths:
                       ([StoreSettingApi::$id_location_default](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json)) is not kept. `null` if it is not sent: the value is kept.
 
                       In the result: the saved value.
+                  is_product_track:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the products of the business can be set to track their usage: the products that clients buy are kept in
+                      their profiles and counted down at every use, such as prepaid add-ons of a service.
+
+                      In a POST request: the new value. `null` if it is not sent: the value is kept.
+
+                      In the result: the saved value, `false` if the business has never saved it.
                   is_register_require_card:
                     type:
                       - boolean
@@ -160305,7 +160462,7 @@ paths:
 
                       In a POST request: the new value. `null` if it is not sent: the value is kept.
 
-                      In the result: the saved value, `true` if the business has never saved it.
+                      In the result: the saved value, `false` if the business has never saved it.
                   is_save_optional:
                     type:
                       - boolean
@@ -160445,6 +160602,12 @@ paths:
                       The URL of the page of the fields of the client profile, where the fields that a guest fills in are set.
 
                       Empty if the current user may not edit the fields of the client profile.
+                  url_product:
+                    type: string
+                    description: |-
+                      The URL of the list of the products of the business, where the tracking of the usage of a product is set.
+
+                      Empty if the current user may not open the list of the products, or the business is in the bank mode.
                   url_staff:
                     type: string
                     description: |-
@@ -160459,6 +160622,7 @@ paths:
                   - text_currency_sign
                   - url_discount_code
                   - url_field
+                  - url_product
                   - url_staff
         '400':
           $ref: '#/components/responses/400'
@@ -160740,6 +160904,17 @@ paths:
                     ([StoreSettingApi::$id_location_default](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json)) is not kept. `null` if it is not sent: the value is kept.
 
                     In the result: the saved value.
+                is_product_track:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the products of the business can be set to track their usage: the products that clients buy are kept in
+                    their profiles and counted down at every use, such as prepaid add-ons of a service.
+
+                    In a POST request: the new value. `null` if it is not sent: the value is kept.
+
+                    In the result: the saved value, `false` if the business has never saved it.
                 is_register_require_card:
                   type:
                     - boolean
@@ -160761,7 +160936,7 @@ paths:
 
                     In a POST request: the new value. `null` if it is not sent: the value is kept.
 
-                    In the result: the saved value, `true` if the business has never saved it.
+                    In the result: the saved value, `false` if the business has never saved it.
                 is_save_optional:
                   type:
                     - boolean
@@ -174795,6 +174970,35 @@ components:
 
           See {@link \Wl\Login\Type\SystemSid} for details.
         - 'Record contains type of client.'
+    Wl.Login.Type.SystemSid:
+      type:
+        - integer
+        - 'null'
+      format: int32
+      description: |-
+        System default client/member types.
+
+        If user purchases any membership it becomes member.
+        If user purchases any pass it becomes client.
+
+        Last ID: 3.
+
+        Values:
+        - 1 (`ACTIVE`): Active client or member.
+        - 2 (`INACTIVE`): Inactive client or member.
+        - 3 (`PROSPECT`): Newcomer, who has not bought anything that can make him a regular client of the business.
+      enum:
+        - 1
+        - 2
+        - 3
+      x-enum-varnames:
+        - ACTIVE
+        - INACTIVE
+        - PROSPECT
+      x-enum-descriptions:
+        - 'Active client or member.'
+        - 'Inactive client or member.'
+        - 'Newcomer, who has not bought anything that can make him a regular client of the business.'
     Wl.Field.FieldLevelEnum:
       type: integer
       format: int32
@@ -176364,6 +176568,55 @@ components:
         - 'Navigation menu in custom style.'
         - 'Navigation menu in dark style.'
         - 'Navigation menu in light style.'
+    Wl.Business.Integration.Sid:
+      type: integer
+      format: int32
+      description: |-
+        A business integration SID class.
+
+        Last used ID: 5.
+
+        Values:
+        - 5 (`CENTRED`): CENTRED integration.
+        - 1 (`CLASS_PASS`): Class pass integration.
+
+          If value of this constant is changed you must change the triggers:
+            - `\Wl\ClassPass\BusinessNumberBusinessDeleteTrigger.sql`
+            - `\Wl\ClassPass\BusinessNumberBusinessInsertTrigger.sql`
+            - `\Wl\ClassPass\BusinessNumberBusinessUpdateTrigger.sql`
+            - `\Wl\ClassPass\BusinessNumberBusinessIntegrationDeleteTrigger.sql`
+            - `\Wl\ClassPass\BusinessNumberBusinessIntegrationInsertTrigger.sql`
+            - `\Wl\ClassPass\BusinessNumberBusinessIntegrationUpdateTrigger.sql`
+        - 3 (`GOOGLE_RESERVE`): Reserve with google.
+        - 4 (`GYM_PASS`): Gym pass integration.
+        - 2 (`WELLNESSLIVING`): Mind Body, YFPassport and Fight2Fitness integration.
+      enum:
+        - 5
+        - 1
+        - 3
+        - 4
+        - 2
+      x-enum-varnames:
+        - CENTRED
+        - CLASS_PASS
+        - GOOGLE_RESERVE
+        - GYM_PASS
+        - WELLNESSLIVING
+      x-enum-descriptions:
+        - 'CENTRED integration.'
+        - |-
+          Class pass integration.
+
+          If value of this constant is changed you must change the triggers:
+            - `\Wl\ClassPass\BusinessNumberBusinessDeleteTrigger.sql`
+            - `\Wl\ClassPass\BusinessNumberBusinessInsertTrigger.sql`
+            - `\Wl\ClassPass\BusinessNumberBusinessUpdateTrigger.sql`
+            - `\Wl\ClassPass\BusinessNumberBusinessIntegrationDeleteTrigger.sql`
+            - `\Wl\ClassPass\BusinessNumberBusinessIntegrationInsertTrigger.sql`
+            - `\Wl\ClassPass\BusinessNumberBusinessIntegrationUpdateTrigger.sql`
+        - 'Reserve with google.'
+        - 'Gym pass integration.'
+        - 'Mind Body, YFPassport and Fight2Fitness integration.'
     RsRepeatEndSid:
       type: integer
       format: int32
