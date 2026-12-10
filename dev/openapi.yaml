@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261210145916
+  version: 1.1.20261210182258
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -9255,7 +9255,7 @@ paths:
                             `null`, if this is not a conversion. Used only together with `k_login_promotion`.
                         o_pay_amount:
                           type: string
-                          description: 'Payment amount. Instance of `\RsPayAmount`.'
+                          description: 'Payment amount.'
                         s_message:
                           type: string
                           description: 'Error messages that occurred while payment.'
@@ -9284,7 +9284,7 @@ paths:
                           description: 'ID of the purchased membership.'
                         o_pay_amount:
                           type: string
-                          description: 'Payment amount. Instance of `\RsPayAmount`.'
+                          description: 'Payment amount.'
                         uid_money:
                           type: string
                           description: |-
@@ -27510,6 +27510,7 @@ paths:
                 <li>[RsReportSid::PAY_TRANSACTION_CASH](#/components/schemas/RsReportSid) - Cash Closeout Report</li>
                 <li>[RsReportSid::PURCHASE_ITEM_LIST_USER](#/components/schemas/RsReportSid) - Sales per Client Report</li>
                 <li>[RsReportSid::PURCHASE_ITEM_ACCRUAL_CASH](#/components/schemas/RsReportSid) - All Sales Report</li>
+                <li>[RsReportSid::PURCHASE_ITEM_LIST_PRODUCT](#/components/schemas/RsReportSid) - All Sales Report (amounts of each sale line)</li>
                 <li>[RsReportSid::LOG](#/components/schemas/RsReportSid) - Edit Log (staff activity log)</li>
             </ul>
         -
@@ -28069,10 +28070,10 @@ paths:
       summary: 'Schedules or joins a virtual meeting for an appointment or a class session.'
       description: |-
         Validates that the requested appointment or class period exists, has not already passed,
-         and that the current user is allowed to view or attend it. When the session start is
-         within the create-ahead window, creates the virtual meeting (or reuses one already created
-         by a concurrent request) and returns the redirect URL to join it. Otherwise returns the
-         number of seconds to wait before the meeting can be created.
+        and that the current user is allowed to view or attend it. When the session start is
+        within the create-ahead window, creates the virtual meeting (or reuses one already created
+        by a concurrent request) and returns the redirect URL to join it. Otherwise returns the
+        number of seconds to wait before the meeting can be created.
       tags:
         - 'Virtual Attendance'
       parameters:
@@ -51289,6 +51290,19 @@ paths:
                     type: string
                     format: date-time
                     description: 'The date in MySQL format when gift card was redeemed. Only available if the item is a gift card.'
+                  dtu_edit:
+                    type:
+                      - string
+                      - 'null'
+                    format: date-time
+                    description: |-
+                      The date and time of the last edit of the edited copy of the purchase option, in UTC in MySQL format, for example
+                      `2026-12-09 20:28:07`.
+
+                      `null` if the purchase option is not an edited copy ([PurchaseListElementApi::$is_edited](/Wl/Profile/PurchaseList/PurchaseListElement.json) is not `true`),
+                      or if the time of the edit is not known. Also `null` if the item is not a purchase option, or if the current user
+                      is not a staff member of [PurchaseListElementApi::$k_business](/Wl/Profile/PurchaseList/PurchaseListElement.json) with the privilege
+                      [PrivilegeSid::PURCHASE_VIEW](#/components/schemas/Wl.Privilege.PrivilegeSid) (see [PurchaseListElementApi::$is_edited](/Wl/Profile/PurchaseList/PurchaseListElement.json)).
                   f_discount_login_type_percent:
                     type: number
                     format: float
@@ -51409,6 +51423,22 @@ paths:
                       If `true`, then this promotion will be converted to a different promotion after it expires. If `false`, then the
                       promotion won't be converted to a different promotion after it expires. This can only be true for certain
                       promotions.
+                  is_edited:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      `true` if the purchase option of the client is an edited copy: its settings were changed for this client alone,
+                      and [PurchaseListElementApi::$k_promotion_base](/Wl/Profile/PurchaseList/PurchaseListElement.json) is the purchase option of the business it was copied from.
+                      `false` if the client holds the purchase option of the business as it is, also after an edited copy was reset to
+                      it.
+
+                      `null` if the item is not a purchase option (a pass, a membership, a package or a purchase option inside a
+                      package), if [PurchaseListElementApi::$k_business](/Wl/Profile/PurchaseList/PurchaseListElement.json) is not given or is not the business of the purchase, or
+                      if the current user is not a staff member of that business with the privilege [PrivilegeSid::PURCHASE_VIEW](#/components/schemas/Wl.Privilege.PrivilegeSid)
+                      and access to the profile of the client there. In these cases [PurchaseListElementApi::$dtu_edit](/Wl/Profile/PurchaseList/PurchaseListElement.json),
+                      [PurchaseListElementApi::$k_promotion](/Wl/Profile/PurchaseList/PurchaseListElement.json), [PurchaseListElementApi::$k_promotion_base](/Wl/Profile/PurchaseList/PurchaseListElement.json) and
+                      [PurchaseListElementApi::$uid_edit](/Wl/Profile/PurchaseList/PurchaseListElement.json) are `null` too.
                   is_event:
                     type: boolean
                     description: '`true` if the purchase item is an event; `false` otherwise.'
@@ -51475,6 +51505,31 @@ paths:
                   k_login_promotion_result:
                     type: string
                     description: "The key of the purchased promotion. This won't be `0` only for promotions."
+                  k_promotion:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      The key of the purchase option that the client holds in this purchase. If the purchase option was edited for
+                      this client alone, this is the key of the edited copy.
+
+
+                      `null` if the item is not a purchase option, or if the current user is not a staff member of
+                      [PurchaseListElementApi::$k_business](/Wl/Profile/PurchaseList/PurchaseListElement.json) with the privilege [PrivilegeSid::PURCHASE_VIEW](#/components/schemas/Wl.Privilege.PrivilegeSid)
+                      (see [PurchaseListElementApi::$is_edited](/Wl/Profile/PurchaseList/PurchaseListElement.json)).
+                  k_promotion_base:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      The key of the purchase option of the business that the edited copy
+                      [PurchaseListElementApi::$k_promotion](/Wl/Profile/PurchaseList/PurchaseListElement.json) was made from.
+
+
+                      `null` if the purchase option is not an edited copy ([PurchaseListElementApi::$is_edited](/Wl/Profile/PurchaseList/PurchaseListElement.json) is not `true`).
+                      Also `null` if the item is not a purchase option, or if the current user is not a staff member of
+                      [PurchaseListElementApi::$k_business](/Wl/Profile/PurchaseList/PurchaseListElement.json) with the privilege [PrivilegeSid::PURCHASE_VIEW](#/components/schemas/Wl.Privilege.PrivilegeSid)
+                      (see [PurchaseListElementApi::$is_edited](/Wl/Profile/PurchaseList/PurchaseListElement.json)).
                   k_purchase_result:
                     type: string
                     description: 'The key of the whole purchase, including the given purchased item.'
@@ -51573,6 +51628,18 @@ paths:
                       The full name of the user who pays for this purchase option instead of the default payer of its holder.
                       `null` if the item is not a purchase option, the purchase option is billed to the default payer,
                       or the payer cannot be resolved.
+                  uid_edit:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      The key of the user who made the last edit of the edited copy of the purchase option.
+
+
+                      `null` if the purchase option is not an edited copy ([PurchaseListElementApi::$is_edited](/Wl/Profile/PurchaseList/PurchaseListElement.json) is not `true`),
+                      or if the user of the edit is not known. Also `null` if the item is not a purchase option, or if the current user
+                      is not a staff member of [PurchaseListElementApi::$k_business](/Wl/Profile/PurchaseList/PurchaseListElement.json) with the privilege
+                      [PrivilegeSid::PURCHASE_VIEW](#/components/schemas/Wl.Privilege.PrivilegeSid) (see [PurchaseListElementApi::$is_edited](/Wl/Profile/PurchaseList/PurchaseListElement.json)).
                   uid_payer:
                     type:
                       - string
@@ -104852,11 +104919,18 @@ paths:
                         k_skin:
                           type: string
                           description: 'Skin key.'
+                        s_foreign_id:
+                          type: string
+                          description: |-
+                            ID of the widget in the widget service: the `k_schema` of its shareable link.
+                            An empty string for a skin made in `WellnessLiving`, and for a caller who is neither a `WellnessLiving`
+                            administrator nor a staff member who may view or edit the widgets of the business.
                         text_widget_name:
                           type: string
                           description: 'Widget name.'
                       required:
                         - k_skin
+                        - s_foreign_id
                         - text_widget_name
                 required:
                   - a_widget_skin
@@ -104876,6 +104950,11 @@ paths:
       description: |-
         Returns all configured widget skins for the business, organized by widget type. Used to
         populate the widget management list so administrators can select and edit existing skins.
+
+        The ID of a widget in the widget service, `s_foreign_id` of [SkinWidgetListApi::$a_widget_skin](/Wl/Skin/Widget/SkinWidgetList.json), is
+        returned only to a `WellnessLiving` administrator and to a staff member of the business who may view or edit
+        its widgets ([PrivilegeSid::INTERFACE_WIDGET_VIEW](#/components/schemas/Wl.Privilege.PrivilegeSid) or [PrivilegeSid::INTERFACE_WIDGET_EDIT](#/components/schemas/Wl.Privilege.PrivilegeSid)).
+        Every other caller gets the same list with an empty string in that key.
       tags:
         - Skin
       parameters:
@@ -114642,6 +114721,15 @@ paths:
               schema:
                 type: object
                 properties:
+                  dl_activate:
+                    type:
+                      - string
+                      - 'null'
+                    format: date
+                    description: |-
+                      Date since which the currently active plan of the subscription is active.
+
+                      A local date of the business in MySQL format (`Y-m-d`). `null` if the subscription is not active.
                   id_locale:
                     $ref: '#/components/schemas/Core.Locale.LocaleSid'
                     description: 'Locale ID of the business which subscription information is requested for.'
@@ -114964,8 +115052,8 @@ paths:
       summary: 'Gets information about subscription.'
       description: |-
         Used in the backend settings UI to read the current state of a business subscription (e.g., Achieve or
-        another product). Returns whether the subscription is active, the current plan tier, and the business
-        locale. Requires backend access to the business.
+        another product). Returns whether the subscription is active, the current plan tier, the date since which
+        the current plan is active, and the business locale. Requires backend access to the business.
       tags:
         - Business
       parameters:
@@ -128072,7 +128160,7 @@ paths:
                           description: |-
                             With the column [ListColumnEnum::LOCATION](#/components/schemas/Wl.Promotion.Editor.List.ListColumnEnum). The titles of the locations where the Purchase Option is
                             sold, in alphabetical order. Empty if it is sold in every location. A package is sold where its components
-                            are.
+                            and the product options in it are.
                           items:
                             type: string
                         a_shop_category:
@@ -128328,9 +128416,9 @@ paths:
           description: |-
             The keys of the store categories to show. `null` to show every store category.
 
-            Each item is the key of a store category of the business. A key of a category that is not active, or that belongs to
-            another business, is ignored. The Purchase Options that are in no store category are added by
-            [ListApi::$is_shop_category_none](/Wl/Promotion/Editor/List/List.json).
+            Each item is the key of a store category of the business. A key of a category that is not active is ignored, a key
+            of a category of another business is refused with the error `category-business-invalid`. The Purchase Options that
+            are in no store category are added by [ListApi::$is_shop_category_none](/Wl/Promotion/Editor/List/List.json).
         -
           name: i_page
           in: query
@@ -129893,6 +129981,79 @@ paths:
                             This is the key of the appointment type, while `k_appointment` is the specific instance.
 
                             For other cases, this will be `0`.
+                        o_series:
+                          type: object
+                          description: 'The series of a recurring appointment. Present only when `is_repeat` is `true`:'
+                          properties:
+                            a_week:
+                              type: array
+                              description: |-
+                                The days of the week, sorted, one of [ADateWeekSid](#/components/schemas/ADateWeekSid) each.
+                                For a weekly series, the days of the series.
+                                For a monthly series by the day of the week, the day of the week of the first session.
+                                Empty for the others.
+                              items:
+                                type: integer
+                                format: int32
+                            dl_booked_end:
+                              type: string
+                              description: |-
+                                The local date of the last session of the series that is booked and not cancelled.
+                                A session of a denied request is not counted. Empty if there is no such session.
+                            dl_end:
+                              type: string
+                              description: |-
+                                The local date when the series ends.
+                                For a series with an end date, this date.
+                                For a series of a number of sessions, the date of the last of these sessions.
+                                Empty for an ongoing series, and when the date can not be found.
+                            i_day_month:
+                              type: integer
+                              format: int32
+                              description: 'The day of the month of a monthly series by the date. `0` for the others.'
+                            i_period:
+                              type: integer
+                              format: int32
+                              description: 'How many `id_period` units are between two repeats.'
+                            i_week_month:
+                              type: integer
+                              format: int32
+                              description: |-
+                                The number of the week in the month of a monthly series by the day of the week:
+                                from `1` to `4`, or `-1` for the last week. `0` for the others.
+                            id_end:
+                              $ref: '#/components/schemas/RsRepeatEndSid'
+                              description: 'How the series ends. One of [RsRepeatEndSid](#/components/schemas/RsRepeatEndSid).'
+                            id_period:
+                              $ref: '#/components/schemas/ADurationSid'
+                              description: 'The unit of the repeat. One of [ADurationSid](#/components/schemas/ADurationSid): day, week, month or year.'
+                            is_month:
+                              type: boolean
+                              description: '`true` for a monthly series by the date, `false` otherwise.'
+                            is_partial:
+                              type: boolean
+                              description: |-
+                                `true` if the series is not booked to its end: it is stopped, nothing is booked,
+                                an ongoing series is booked less than 30 days ahead, a series of a number of sessions is booked
+                                before `dl_end`, or a series with an end date is booked before its last planned session.
+                                `false` otherwise.
+                            is_stopped:
+                              type: boolean
+                              description: |-
+                                `true` if an ongoing series that is not cancelled can not be continued: its appointment type is
+                                deleted, or its staff member is removed. `false` otherwise.
+                          required:
+                            - a_week
+                            - dl_booked_end
+                            - dl_end
+                            - i_day_month
+                            - i_period
+                            - i_week_month
+                            - id_end
+                            - id_period
+                            - is_month
+                            - is_partial
+                            - is_stopped
                         s_title:
                           type: string
                           description: 'The name of the session.'
@@ -130283,6 +130444,79 @@ paths:
                             This is the key of the appointment type, while `k_appointment` is the specific instance.
 
                             For other cases, this will be `0`.
+                        o_series:
+                          type: object
+                          description: 'The series of a recurring appointment. Present only when `is_repeat` is `true`:'
+                          properties:
+                            a_week:
+                              type: array
+                              description: |-
+                                The days of the week, sorted, one of [ADateWeekSid](#/components/schemas/ADateWeekSid) each.
+                                For a weekly series, the days of the series.
+                                For a monthly series by the day of the week, the day of the week of the first session.
+                                Empty for the others.
+                              items:
+                                type: integer
+                                format: int32
+                            dl_booked_end:
+                              type: string
+                              description: |-
+                                The local date of the last session of the series that is booked and not cancelled.
+                                A session of a denied request is not counted. Empty if there is no such session.
+                            dl_end:
+                              type: string
+                              description: |-
+                                The local date when the series ends.
+                                For a series with an end date, this date.
+                                For a series of a number of sessions, the date of the last of these sessions.
+                                Empty for an ongoing series, and when the date can not be found.
+                            i_day_month:
+                              type: integer
+                              format: int32
+                              description: 'The day of the month of a monthly series by the date. `0` for the others.'
+                            i_period:
+                              type: integer
+                              format: int32
+                              description: 'How many `id_period` units are between two repeats.'
+                            i_week_month:
+                              type: integer
+                              format: int32
+                              description: |-
+                                The number of the week in the month of a monthly series by the day of the week:
+                                from `1` to `4`, or `-1` for the last week. `0` for the others.
+                            id_end:
+                              $ref: '#/components/schemas/RsRepeatEndSid'
+                              description: 'How the series ends. One of [RsRepeatEndSid](#/components/schemas/RsRepeatEndSid).'
+                            id_period:
+                              $ref: '#/components/schemas/ADurationSid'
+                              description: 'The unit of the repeat. One of [ADurationSid](#/components/schemas/ADurationSid): day, week, month or year.'
+                            is_month:
+                              type: boolean
+                              description: '`true` for a monthly series by the date, `false` otherwise.'
+                            is_partial:
+                              type: boolean
+                              description: |-
+                                `true` if the series is not booked to its end: it is stopped, nothing is booked,
+                                an ongoing series is booked less than 30 days ahead, a series of a number of sessions is booked
+                                before `dl_end`, or a series with an end date is booked before its last planned session.
+                                `false` otherwise.
+                            is_stopped:
+                              type: boolean
+                              description: |-
+                                `true` if an ongoing series that is not cancelled can not be continued: its appointment type is
+                                deleted, or its staff member is removed. `false` otherwise.
+                          required:
+                            - a_week
+                            - dl_booked_end
+                            - dl_end
+                            - i_day_month
+                            - i_period
+                            - i_week_month
+                            - id_end
+                            - id_period
+                            - is_month
+                            - is_partial
+                            - is_stopped
                         s_title:
                           type: string
                           description: 'The name of the session.'
@@ -159712,6 +159946,28 @@ paths:
                         - f_value
                         - id_tax
                         - text_title
+                  a_timezone:
+                    type: array
+                    description: |-
+                      The time zones that the batch report may be set to: the zones of the locale of the business, with the saved zone
+                      of the batch report, as the Store Settings page lists them (`\AGeoTimezoneView`). All the zones where the locale
+                      has none. Empty while the batch report is not available ([StoreSettingApi::$is_batch_available](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json)).
+
+                      Each element: 
+
+                      Read only.
+                    items:
+                      type: object
+                      properties:
+                        k_timezone:
+                          type: string
+                          description: 'Key of the time zone, the value of [StoreSettingApi::$k_timezone_batch_report](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json).'
+                        text_title:
+                          type: string
+                          description: 'The name of the time zone, for example `(GMT-05:00) Eastern Time - Toronto`.'
+                      required:
+                        - k_timezone
+                        - text_title
                   a_tip_percent:
                     type:
                       - array
@@ -159729,6 +159985,22 @@ paths:
                       In the result: the saved list.
                     items:
                       type: string
+                  i_time_batch_report:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    minimum: 0
+                    maximum: 86399
+                    description: |-
+                      The cut-off time of the batch report: the time of the day, in seconds from midnight, after which the sales go into
+                      the report of the next day. It is counted in the timezone [StoreSettingApi::$k_timezone_batch_report](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json).
+
+                      In a POST request: the new value, sent together with [StoreSettingApi::$k_timezone_batch_report](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json), never
+                      alone. `null` if it is not sent: the value is kept.
+
+                      In the result: the saved time; while the business has saved no time and no timezone, the one that the payment
+                      processor of the business gives. `0` if there is none.
                   id_commission_type:
                     $ref: '#/components/schemas/RsCommissionTypeSid'
                     description: |-
@@ -159791,6 +160063,11 @@ paths:
                       In a POST request: the new value. `null` if it is not sent: the value is kept.
 
                       In the result: the saved value, `false` if the business has never saved it.
+                  is_batch_available:
+                    type: boolean
+                    description: |-
+                      Whether the batch report can be set for the business: `false` if the payment processor of any merchant of the
+                      business does not batch its transactions. The settings of the batch report are shown only while it is `true`.
                   is_booking_require_card:
                     type:
                       - boolean
@@ -159819,6 +160096,16 @@ paths:
                       - 'null'
                     description: |-
                       Whether staff members may apply commissions manually at checkout.
+
+                      In a POST request: the new value. `null` if it is not sent: the value is kept.
+
+                      In the result: the saved value, `false` if the business has never saved it.
+                  is_custom_receipt_note:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether staff members may add a custom note to the receipt of a client at checkout.
 
                       In a POST request: the new value. `null` if it is not sent: the value is kept.
 
@@ -159920,6 +160207,17 @@ paths:
                       In a POST request: the new value. `null` if it is not sent: the value is kept.
 
                       In the result: the saved value, `false` if the business has never saved it.
+                  is_sync_batch_number:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the batch numbers of the payment processor are used in the All Sales Report and the Batch Reconciliation
+                      Report instead of the batch numbers of WellnessLiving.
+
+                      In a POST request: the new value. `null` if it is not sent: the value is kept.
+
+                      In the result: the saved value, `false` if the business has never saved it.
                   is_tax_product:
                     type:
                       - boolean
@@ -159996,6 +160294,18 @@ paths:
                       `null` if it is not sent: the value is kept.
 
                       In the result: the saved value.
+                  k_timezone_batch_report:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      The key of the timezone in which the cut-off time of the batch report is counted.
+
+                      In a POST request: the new value, sent together with [StoreSettingApi::$i_time_batch_report](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json), never alone.
+                      `null` if it is not sent: the value is kept.
+
+                      In the result: the saved timezone; while the business has saved no time and no timezone, the one that the payment
+                      processor of the business or the timezone of the business gives. Empty if there is none.
                   m_surcharge:
                     type:
                       - string
@@ -160024,6 +160334,19 @@ paths:
                       saved type. `null` if it is not sent: the value is kept.
 
                       In the result: the saved value.
+                  s_receipt:
+                    type:
+                      - string
+                      - 'null'
+                    maxLength: 2000
+                    description: |-
+                      The text that is shown at the bottom of every receipt of a client, in the current language.
+
+                      In a POST request: the new text, at most 2000 characters. `null` if it is not sent: the text is kept. An empty
+                      text is saved as it is.
+
+                      In the result: the saved text; the default one ("Thanks for visiting" and the title of the business) while the
+                      saved text is empty.
                   text_currency:
                     type: string
                     description: |-
@@ -160036,6 +160359,11 @@ paths:
                       The sign of the currency of the business, for example `$`: the sign of a fixed surcharge.
 
                       Read only, as [StoreSettingApi::$text_currency](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json).
+                  text_date_current:
+                    type: string
+                    description: |-
+                      The current date and time in the timezone of the batch report, in the format of the locale of the business, with
+                      the abbreviation of the timezone. Empty if the business has no such timezone.
                   url_discount_code:
                     type: string
                     description: |-
@@ -160064,8 +160392,11 @@ paths:
                   - a_card_system_available
                   - a_location
                   - a_pay_method_standard
+                  - a_timezone
+                  - is_batch_available
                   - text_currency
                   - text_currency_sign
+                  - text_date_current
                   - url_discount_code
                   - url_field
                   - url_product
@@ -160266,6 +160597,28 @@ paths:
                         - f_value
                         - id_tax
                         - text_title
+                  a_timezone:
+                    type: array
+                    description: |-
+                      The time zones that the batch report may be set to: the zones of the locale of the business, with the saved zone
+                      of the batch report, as the Store Settings page lists them (`\AGeoTimezoneView`). All the zones where the locale
+                      has none. Empty while the batch report is not available ([StoreSettingApi::$is_batch_available](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json)).
+
+                      Each element: 
+
+                      Read only.
+                    items:
+                      type: object
+                      properties:
+                        k_timezone:
+                          type: string
+                          description: 'Key of the time zone, the value of [StoreSettingApi::$k_timezone_batch_report](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json).'
+                        text_title:
+                          type: string
+                          description: 'The name of the time zone, for example `(GMT-05:00) Eastern Time - Toronto`.'
+                      required:
+                        - k_timezone
+                        - text_title
                   a_tip_percent:
                     type:
                       - array
@@ -160283,6 +160636,22 @@ paths:
                       In the result: the saved list.
                     items:
                       type: string
+                  i_time_batch_report:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    minimum: 0
+                    maximum: 86399
+                    description: |-
+                      The cut-off time of the batch report: the time of the day, in seconds from midnight, after which the sales go into
+                      the report of the next day. It is counted in the timezone [StoreSettingApi::$k_timezone_batch_report](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json).
+
+                      In a POST request: the new value, sent together with [StoreSettingApi::$k_timezone_batch_report](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json), never
+                      alone. `null` if it is not sent: the value is kept.
+
+                      In the result: the saved time; while the business has saved no time and no timezone, the one that the payment
+                      processor of the business gives. `0` if there is none.
                   id_commission_type:
                     $ref: '#/components/schemas/RsCommissionTypeSid'
                     description: |-
@@ -160345,6 +160714,11 @@ paths:
                       In a POST request: the new value. `null` if it is not sent: the value is kept.
 
                       In the result: the saved value, `false` if the business has never saved it.
+                  is_batch_available:
+                    type: boolean
+                    description: |-
+                      Whether the batch report can be set for the business: `false` if the payment processor of any merchant of the
+                      business does not batch its transactions. The settings of the batch report are shown only while it is `true`.
                   is_booking_require_card:
                     type:
                       - boolean
@@ -160373,6 +160747,16 @@ paths:
                       - 'null'
                     description: |-
                       Whether staff members may apply commissions manually at checkout.
+
+                      In a POST request: the new value. `null` if it is not sent: the value is kept.
+
+                      In the result: the saved value, `false` if the business has never saved it.
+                  is_custom_receipt_note:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether staff members may add a custom note to the receipt of a client at checkout.
 
                       In a POST request: the new value. `null` if it is not sent: the value is kept.
 
@@ -160474,6 +160858,17 @@ paths:
                       In a POST request: the new value. `null` if it is not sent: the value is kept.
 
                       In the result: the saved value, `false` if the business has never saved it.
+                  is_sync_batch_number:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the batch numbers of the payment processor are used in the All Sales Report and the Batch Reconciliation
+                      Report instead of the batch numbers of WellnessLiving.
+
+                      In a POST request: the new value. `null` if it is not sent: the value is kept.
+
+                      In the result: the saved value, `false` if the business has never saved it.
                   is_tax_product:
                     type:
                       - boolean
@@ -160550,6 +160945,18 @@ paths:
                       `null` if it is not sent: the value is kept.
 
                       In the result: the saved value.
+                  k_timezone_batch_report:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      The key of the timezone in which the cut-off time of the batch report is counted.
+
+                      In a POST request: the new value, sent together with [StoreSettingApi::$i_time_batch_report](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json), never alone.
+                      `null` if it is not sent: the value is kept.
+
+                      In the result: the saved timezone; while the business has saved no time and no timezone, the one that the payment
+                      processor of the business or the timezone of the business gives. Empty if there is none.
                   m_surcharge:
                     type:
                       - string
@@ -160578,6 +160985,19 @@ paths:
                       saved type. `null` if it is not sent: the value is kept.
 
                       In the result: the saved value.
+                  s_receipt:
+                    type:
+                      - string
+                      - 'null'
+                    maxLength: 2000
+                    description: |-
+                      The text that is shown at the bottom of every receipt of a client, in the current language.
+
+                      In a POST request: the new text, at most 2000 characters. `null` if it is not sent: the text is kept. An empty
+                      text is saved as it is.
+
+                      In the result: the saved text; the default one ("Thanks for visiting" and the title of the business) while the
+                      saved text is empty.
                   text_currency:
                     type: string
                     description: |-
@@ -160590,6 +161010,11 @@ paths:
                       The sign of the currency of the business, for example `$`: the sign of a fixed surcharge.
 
                       Read only, as [StoreSettingApi::$text_currency](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json).
+                  text_date_current:
+                    type: string
+                    description: |-
+                      The current date and time in the timezone of the batch report, in the format of the locale of the business, with
+                      the abbreviation of the timezone. Empty if the business has no such timezone.
                   url_discount_code:
                     type: string
                     description: |-
@@ -160618,8 +161043,11 @@ paths:
                   - a_card_system_available
                   - a_location
                   - a_pay_method_standard
+                  - a_timezone
+                  - is_batch_available
                   - text_currency
                   - text_currency_sign
+                  - text_date_current
                   - url_discount_code
                   - url_field
                   - url_product
@@ -160757,6 +161185,22 @@ paths:
                     In the result: the saved list.
                   items:
                     type: string
+                i_time_batch_report:
+                  type:
+                    - integer
+                    - 'null'
+                  format: int32
+                  minimum: 0
+                  maximum: 86399
+                  description: |-
+                    The cut-off time of the batch report: the time of the day, in seconds from midnight, after which the sales go into
+                    the report of the next day. It is counted in the timezone [StoreSettingApi::$k_timezone_batch_report](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json).
+
+                    In a POST request: the new value, sent together with [StoreSettingApi::$k_timezone_batch_report](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json), never
+                    alone. `null` if it is not sent: the value is kept.
+
+                    In the result: the saved time; while the business has saved no time and no timezone, the one that the payment
+                    processor of the business gives. `0` if there is none.
                 id_commission_type:
                   $ref: '#/components/schemas/RsCommissionTypeSid'
                   description: |-
@@ -160851,6 +161295,16 @@ paths:
                     In a POST request: the new value. `null` if it is not sent: the value is kept.
 
                     In the result: the saved value, `false` if the business has never saved it.
+                is_custom_receipt_note:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether staff members may add a custom note to the receipt of a client at checkout.
+
+                    In a POST request: the new value. `null` if it is not sent: the value is kept.
+
+                    In the result: the saved value, `false` if the business has never saved it.
                 is_discount_code_mode_select:
                   type:
                     - boolean
@@ -160904,6 +161358,17 @@ paths:
                     ([StoreSettingApi::$id_location_default](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json)) is not kept. `null` if it is not sent: the value is kept.
 
                     In the result: the saved value.
+                is_pay_method_clear:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    `true` to save the empty list of the standard payment methods, which returns the business to the default payment
+                    methods.
+
+                    The same as an empty list of [StoreSettingApi::$a_pay_method](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json), which a form can not send. Must not be sent
+                    together with a list of the payment methods that is not empty. `false` or `null` if it is not sent: the list is
+                    saved by [StoreSettingApi::$a_pay_method](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json).
                 is_product_track:
                   type:
                     - boolean
@@ -160944,6 +161409,17 @@ paths:
                   description: |-
                     Whether clients choose whether their credit card or bank account is saved when they pay online. While it is off,
                     the payment method is always saved.
+
+                    In a POST request: the new value. `null` if it is not sent: the value is kept.
+
+                    In the result: the saved value, `false` if the business has never saved it.
+                is_sync_batch_number:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the batch numbers of the payment processor are used in the All Sales Report and the Batch Reconciliation
+                    Report instead of the batch numbers of WellnessLiving.
 
                     In a POST request: the new value. `null` if it is not sent: the value is kept.
 
@@ -161044,6 +161520,18 @@ paths:
                     `null` if it is not sent: the value is kept.
 
                     In the result: the saved value.
+                k_timezone_batch_report:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    The key of the timezone in which the cut-off time of the batch report is counted.
+
+                    In a POST request: the new value, sent together with [StoreSettingApi::$i_time_batch_report](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json), never alone.
+                    `null` if it is not sent: the value is kept.
+
+                    In the result: the saved timezone; while the business has saved no time and no timezone, the one that the payment
+                    processor of the business or the timezone of the business gives. Empty if there is none.
                 m_surcharge:
                   type:
                     - string
@@ -161072,6 +161560,19 @@ paths:
                     saved type. `null` if it is not sent: the value is kept.
 
                     In the result: the saved value.
+                s_receipt:
+                  type:
+                    - string
+                    - 'null'
+                  maxLength: 2000
+                  description: |-
+                    The text that is shown at the bottom of every receipt of a client, in the current language.
+
+                    In a POST request: the new text, at most 2000 characters. `null` if it is not sent: the text is kept. An empty
+                    text is saved as it is.
+
+                    In the result: the saved text; the default one ("Thanks for visiting" and the title of the business) while the
+                    saved text is empty.
       x-instance-get-key: k_business
       x-rate-limit:
         -
