@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261210095955
+  version: 1.1.20261210120117
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -4206,7 +4206,7 @@ paths:
                     description: |-
                       Information about whether the given user can cancel an online booking and what
                       consequences the cancellation would have:
-                       
+
                       A client that has come only by [VisitStatusApi::$s_status_secret](/Wl/Visit/VisitStatus.json), with no login or with no access of its
                       own to the visit, cannot cancel the visit: it gets `can_cancel` as `false` and the other values as empty.
                     properties:
@@ -4386,6 +4386,18 @@ paths:
                   text_location:
                     type: string
                     description: 'The full address of the location for the visit (not the name of the location).'
+                  text_phone:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      The main phone number of a Phone Call appointment, in the international E.164 format. It is the same value that
+                      [PhoneApi::$text_phone](/Wl/Appointment/Phone/Phone.json) returns for the visit.
+
+                      Example: `+12025550123`.
+
+                      `null` if the visit has no number: a visit of a class, of an event or of a gym, an appointment that is not a
+                      Phone Call, or a Phone Call with no saved number.
                   text_staff:
                     type: string
                     description: |-
@@ -4467,7 +4479,8 @@ paths:
         the visit can still be cancelled. Handles class, appointment, and gym visit types. Used
         to render the visit detail view and action buttons in the client portal. A visit of a class can also be read
         without a login and without the access of the user by its temporary secret,
-        [VisitStatusApi::$s_status_secret](/Wl/Visit/VisitStatus.json). Such a visit has no link to join a virtual service.
+        [VisitStatusApi::$s_status_secret](/Wl/Visit/VisitStatus.json). Such a visit has no link to join a virtual service. The phone number of
+        a Phone Call appointment is returned in [VisitStatusApi::$text_phone](/Wl/Visit/VisitStatus.json).
       tags:
         - Visits
       parameters:
@@ -96919,8 +96932,8 @@ paths:
       summary: 'Retrieves a list of available appointment booking schedule.'
       description: |-
         Returns available time slots for the specified service, location, staff member, and date range.
-         Each slot includes the start time, duration, available capacity, and staff information. Supports
-         both frontend and backend modes, as well as asset bookings and back-to-back scheduling.
+        Each slot includes the start time, duration, available capacity, and staff information. Supports
+        both frontend and backend modes, as well as asset bookings and back-to-back scheduling.
 
         On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
         own confirmed bookings of the same service are excluded.
@@ -97730,8 +97743,8 @@ paths:
       summary: 'Retrieves a list of available appointment booking schedule.'
       description: |-
         Returns available time slots for the specified service, location, staff member, and date range.
-         Each slot includes the start time, duration, available capacity, and staff information. Supports
-         both frontend and backend modes, as well as asset bookings and back-to-back scheduling.
+        Each slot includes the start time, duration, available capacity, and staff information. Supports
+        both frontend and backend modes, as well as asset bookings and back-to-back scheduling.
 
         On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
         own confirmed bookings of the same service are excluded.
@@ -99125,6 +99138,22 @@ paths:
             default: true
           description: 'If calendar should be displayed in month view mode.'
         -
+          name: is_resource_any
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` to mark a day as available when at least one asset of the location that clients can book is free on it,
+            without naming the asset. It works whatever the business setting "Allow clients to select a date and time, then
+            the available asset" is.
+            `false` to mark the days of the service or of the asset of the request.
+
+            It cannot be combined with [Calendar78Api::$k_service](/Wl/Appointment/Book/Schedule/Calendar78.json), [Calendar78Api::$k_resource](/Wl/Appointment/Book/Schedule/Calendar78.json),
+            [Calendar78Api::$s_appointment](/Wl/Appointment/Book/Schedule/Calendar78.json) or [Calendar78Api::$is_back_to_back](/Wl/Appointment/Book/Schedule/Calendar78.json).
+            With [Calendar78Api::$i_duration](/Wl/Appointment/Book/Schedule/Calendar78.json), only the assets that offer that duration count. Without it, the first
+            duration of each asset is used.
+        -
           name: is_staff
           in: query
           required: true
@@ -99203,6 +99232,16 @@ paths:
           description: |-
             The resource key to show which days are available for booking.
             Should be `0` in case of back-to-back booking.
+        -
+          name: k_resource_category
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            Key of the asset category that limits [Calendar78Api::$is_resource_any](/Wl/Appointment/Book/Schedule/Calendar78.json) to the assets of that category.
+            `'0'` for the assets of all the categories.
+            It may be set only together with [Calendar78Api::$is_resource_any](/Wl/Appointment/Book/Schedule/Calendar78.json).
         -
           name: k_service
           in: query
@@ -99388,8 +99427,8 @@ paths:
       summary: 'Retrieves a list of available appointment booking schedule.'
       description: |-
         Returns available time slots for the specified service, location, staff member, and date range.
-         Each slot includes the start time, duration, available capacity, and staff information. Supports
-         both frontend and backend modes, as well as asset bookings and back-to-back scheduling.
+        Each slot includes the start time, duration, available capacity, and staff information. Supports
+        both frontend and backend modes, as well as asset bookings and back-to-back scheduling.
 
         On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
         own confirmed bookings of the same service are excluded.
@@ -99471,6 +99510,22 @@ paths:
             type: boolean
           description: 'Determines whether multiple appointments are booked in back-to-back mode.'
         -
+          name: is_resource_any
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` to return the times when at least one asset of the location that clients can book is free, without
+            naming the asset. It works whatever the business setting "Allow clients to select a date and time, then the
+            available asset" is.
+            `false` to return the times of the service or of the asset of the request.
+
+            It cannot be combined with [DayTime78Api::$k_service](/Wl/Appointment/Book/Schedule/DayTime78.json), [DayTime78Api::$k_resource](/Wl/Appointment/Book/Schedule/DayTime78.json),
+            [DayTime78Api::$s_appointment](/Wl/Appointment/Book/Schedule/DayTime78.json) or [DayTime78Api::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime78.json).
+            With [DayTime78Api::$i_duration](/Wl/Appointment/Book/Schedule/DayTime78.json), only the assets that offer that duration count. Without it, the first
+            duration of each asset is used.
+        -
           name: is_staff
           in: query
           required: true
@@ -99549,6 +99604,16 @@ paths:
           description: |-
             The resource key to show which days are available for booking.
             Should be `0` in case of back-to-back booking.
+        -
+          name: k_resource_category
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            Key of the asset category that limits [DayTime78Api::$is_resource_any](/Wl/Appointment/Book/Schedule/DayTime78.json) to the assets of that category.
+            `'0'` for the assets of all the categories.
+            It may be set only together with [DayTime78Api::$is_resource_any](/Wl/Appointment/Book/Schedule/DayTime78.json).
         -
           name: k_service
           in: query
@@ -110320,6 +110385,10 @@ paths:
         The version of the codes the list is made from is posted together with the list: if another staff member has
         changed the codes in the meantime, the post is rejected with the error `code-version-outdated` instead of
         overwriting that change, see [VisitBillingCodeAssignApi::$s_code_version](/Wl/Visit/Billing/Code/VisitBillingCodeAssign.json).
+
+        While the business has the diagnostic codes turned off, a post that adds an ICD-10-CM diagnostic code the visit
+        does not have yet is rejected with the error `visit-icd-disabled` and nothing is saved, see
+        [VisitBillingCodeAssignApi::$a_text_code](/Wl/Visit/Billing/Code/VisitBillingCodeAssign.json). The diagnostic codes the visit already has may stay in the list.
       tags:
         - 'Billing Code'
       parameters:
@@ -110356,6 +110425,10 @@ paths:
                     has turned them on, or a temporary code for this visit only. A temporary code requires the access to create
                     temporary codes. The case of a value does not matter. The codes the visit has are returned in
                     [VisitBillingCodeAssignApi::$a_code](/Wl/Visit/Billing/Code/VisitBillingCodeAssign.json).
+
+                    While the business has the diagnostic codes turned off, a post that adds an ICD-10-CM diagnostic code the visit
+                    does not have yet is rejected with the error `visit-icd-disabled`, and nothing of the post is saved. The
+                    diagnostic codes the visit already has may stay in the list.
                   items:
                     type: string
                 s_code_version:
