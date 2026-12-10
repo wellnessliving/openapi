@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261210070718
+  version: 1.1.20261210082341
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -43216,6 +43216,39 @@ paths:
               schema:
                 type: object
                 properties:
+                  dl_forward_last:
+                    type: string
+                    format: date
+                    description: |-
+                      The local date of the last visit that a change of the number for this and all following sessions would change,
+                      in MySQL format.
+
+                      An empty string if `is_forward_endless` is `true`, or if the current user may not change the number now.
+                  i_forward:
+                    type: integer
+                    format: int32
+                    description: |-
+                      How many visits a change of the number for this and all following sessions would change, the visit itself
+                      included.
+
+                      The following visits are the visits of the same client in the same recurring series that have a later date than
+                      the visit and have not started, are not cancelled, are Phone Calls and whose number the current user may change.
+                      `1` if the visit is not in a recurring series or is a walk-in visit. `0` if the current user may not change the
+                      number of the visit now, or if the visit is not a Phone Call.
+                  i_forward_different:
+                    type: integer
+                    format: int32
+                    description: |-
+                      How many visits of `i_forward` have a number different from the number of the visit.
+
+                      A visit without a number differs from a visit with one; two visits without a number do not differ.
+                  is_forward_endless:
+                    type: boolean
+                    description: |-
+                      `true` if the visit is in a recurring series that has no end.
+
+                      Then the change of the number for this and all following sessions also reaches the sessions that the series
+                      adds later. `false` for a walk-in visit, or if the current user may not change the number now.
                   text_phone:
                     type:
                       - string
@@ -43225,6 +43258,11 @@ paths:
 
                       In a PUT request, the number in any format. In results, the number in the standard form.
                       `null` if there is no number or the booking is not a Phone Call.
+                required:
+                  - dl_forward_last
+                  - i_forward
+                  - i_forward_different
+                  - is_forward_endless
         '400':
           $ref: '#/components/responses/400'
         '401':
@@ -43244,6 +43282,12 @@ paths:
         `rs.appointment.edit` and to active staff of the business.
         The default number for a future booking is available to a user with the [PrivilegeSid::PROFILE_DETAIL](#/components/schemas/Wl.Privilege.PrivilegeSid)
         privilege for the client. The number is returned in the international E.164 format.
+
+        For a visit, also returns what a change of the number for this and all following sessions
+        ([EditRangeSid::FORWARD](#/components/schemas/Wl.Appointment.Edit.EditRangeSid) in the PUT request) would change: `i_forward`, `dl_forward_last`,
+        `is_forward_endless` and `i_forward_different`. They are built from the same selection of the visits as the PUT
+        request, so `i_forward` is the number of the visits that such a PUT request changes. They are empty (`0`, `''`,
+        `false`) if the current user may see the number, but may not change it now.
       tags:
         - Appointments
       parameters:
@@ -43288,6 +43332,19 @@ paths:
               schema:
                 type: object
                 properties:
+                  a_visit_change:
+                    type: array
+                    description: |-
+                      Keys of the visits whose number the change covered, in the order of their date. The visit itself is the first.
+
+                      With [EditRangeSid::ONCE](#/components/schemas/Wl.Appointment.Edit.EditRangeSid), the visit alone. With [EditRangeSid::FORWARD](#/components/schemas/Wl.Appointment.Edit.EditRangeSid), the visit and the following
+                      visits of its recurring series that the change covered, also those that already had the new number.
+                    items:
+                      $ref: '#/components/schemas/Wl.Appointment.Edit.EditRangeSid'
+                  i_visit_change:
+                    type: integer
+                    format: int32
+                    description: 'How many visits the change of the number covered, the visit itself included.'
                   text_phone:
                     type:
                       - string
@@ -43297,6 +43354,9 @@ paths:
 
                       In a PUT request, the number in any format. In results, the number in the standard form.
                       `null` if there is no number or the booking is not a Phone Call.
+                required:
+                  - a_visit_change
+                  - i_visit_change
         '400':
           $ref: '#/components/responses/400'
         '401':
@@ -43318,6 +43378,14 @@ paths:
         admin and staff who may change the number as staff may change it; the client and the user who booked may not.
         The pencil to change the number in the client profile is shown by the same rule.
         Returns the saved number in the international E.164 format.
+
+        With `id_edit_range` [EditRangeSid::FORWARD](#/components/schemas/Wl.Appointment.Edit.EditRangeSid), the number of a recurring Phone Call is changed for the
+        visit and for the following visits of its series: the visits of the same client in the same series that have a
+        later date and have not started, are not cancelled, are Phone Calls and whose number the current user may
+        change. The visits that fail the rule are skipped, not refused. All the visits get the number in one
+        transaction, or none of them does. One activity feed entry of the client tells the change of all of them; no
+        entry is written if no number changed. `i_visit_change` and `a_visit_change` tell the visits that the change
+        covered, also those that already had the number.
       tags:
         - Appointments
       parameters:
@@ -43347,6 +43415,14 @@ paths:
             schema:
               type: object
               properties:
+                id_edit_range:
+                  $ref: '#/components/schemas/Wl.Appointment.Edit.EditRangeSid'
+                  description: |-
+                    The scope of the change of the number of a recurring Phone Call.
+
+                    [EditRangeSid::ONCE](#/components/schemas/Wl.Appointment.Edit.EditRangeSid) (the default) changes the number of the visit alone.
+                    [EditRangeSid::FORWARD](#/components/schemas/Wl.Appointment.Edit.EditRangeSid) changes the number of the visit and of the following visits of its recurring
+                    series, see `i_forward` of the GET request. Other values are not accepted.
                 text_phone:
                   type:
                     - string
@@ -43356,6 +43432,8 @@ paths:
 
                     In a PUT request, the number in any format. In results, the number in the standard form.
                     `null` if there is no number or the booking is not a Phone Call.
+              required:
+                - id_edit_range
       x-instance-get-key: 'k_business,k_visit,uid'
       x-rate-limit:
         -
@@ -63828,8 +63906,8 @@ paths:
       summary: 'Retrieves information about 1 purchase item.'
       description: |-
         Loads the full details of a single purchase item for display on the client profile, including
-         pricing, discounts, taxes, refunds, and current status. The item can be identified by
-         purchase item key, redemption code, or login promotion key.
+        pricing, discounts, taxes, refunds, and current status. The item can be identified by
+        purchase item key, redemption code, or login promotion key.
       tags:
         - Profile
       parameters:
@@ -96825,7 +96903,7 @@ paths:
          both frontend and backend modes, as well as asset bookings and back-to-back scheduling.
 
         On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
-         own confirmed bookings of the same service are excluded.
+        own confirmed bookings of the same service are excluded.
       tags:
         - Appointments
       parameters:
@@ -97296,7 +97374,7 @@ paths:
          and staff availability for the selected date range.
 
         On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
-         own confirmed bookings of the same service are excluded.
+        own confirmed bookings of the same service are excluded.
       tags:
         - Appointments
       parameters:
@@ -97636,7 +97714,7 @@ paths:
          both frontend and backend modes, as well as asset bookings and back-to-back scheduling.
 
         On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
-         own confirmed bookings of the same service are excluded.
+        own confirmed bookings of the same service are excluded.
       tags:
         - Appointments
       parameters:
@@ -98191,7 +98269,7 @@ paths:
          and staff availability for the selected date range.
 
         On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
-         own confirmed bookings of the same service are excluded.
+        own confirmed bookings of the same service are excluded.
       tags:
         - Appointments
       parameters:
@@ -98493,7 +98571,7 @@ paths:
          than usual on production and uses an extended execution time limit.
 
         On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
-         own confirmed bookings of the same service are excluded.
+        own confirmed bookings of the same service are excluded.
       tags:
         - Appointments
       parameters:
@@ -98940,7 +99018,7 @@ paths:
          and staff availability for the selected date range.
 
         On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
-         own confirmed bookings of the same service are excluded.
+        own confirmed bookings of the same service are excluded.
       tags:
         - Appointments
       parameters:
@@ -99294,7 +99372,7 @@ paths:
          both frontend and backend modes, as well as asset bookings and back-to-back scheduling.
 
         On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
-         own confirmed bookings of the same service are excluded.
+        own confirmed bookings of the same service are excluded.
       tags:
         - Appointments
       parameters:
@@ -99587,7 +99665,7 @@ paths:
          than usual on production and uses an extended execution time limit.
 
         On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
-         own confirmed bookings of the same service are excluded.
+        own confirmed bookings of the same service are excluded.
       tags:
         - Appointments
       parameters:
@@ -148246,6 +148324,25 @@ components:
       x-enum-descriptions:
         - 'The usual quick accompanying note for the customer visit.'
         - 'Accompanying medical note for the customer visit.'
+    Wl.Appointment.Edit.EditRangeSid:
+      type: integer
+      format: int32
+      description: |-
+        Different types of range to apply rescheduling. Important for recurring appointments that
+        can be changed only once, per date range or forward from current date.
+
+        Values:
+        - 2 (`FORWARD`): Change all appointment from current one until the end of the recurring appointments.
+        - 1 (`ONCE`): Change only one appointment.
+      enum:
+        - 2
+        - 1
+      x-enum-varnames:
+        - FORWARD
+        - ONCE
+      x-enum-descriptions:
+        - 'Change all appointment from current one until the end of the recurring appointments.'
+        - 'Change only one appointment.'
     Wl.Visit.Kiosk.ScanResultSid:
       type: integer
       format: int32
@@ -153804,29 +153901,6 @@ components:
         - 'Create an event with other staff, date or time.'
         - 'Ignore this conflict and create event as it is.'
         - 'Do not create conflicted event.'
-    Wl.Appointment.Edit.EditRangeSid:
-      type: integer
-      format: int32
-      description: |-
-        Different types of range to apply rescheduling. Important for recurring appointments that
-        can be changed only once, per date range or forward from current date.
-
-        Values:
-        - 2 (`FORWARD`): Change all appointment from current one until the end of the recurring appointments.
-        - 1 (`ONCE`): Change only one appointment.
-        - 3 (`RANGE`): Change all appointments withing the given date range.
-      enum:
-        - 2
-        - 1
-        - 3
-      x-enum-varnames:
-        - FORWARD
-        - ONCE
-        - RANGE
-      x-enum-descriptions:
-        - 'Change all appointment from current one until the end of the recurring appointments.'
-        - 'Change only one appointment.'
-        - 'Change all appointments withing the given date range.'
     RsServicePriceSid:
       type: integer
       format: int32
