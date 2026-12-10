@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261210182258
+  version: 1.1.20261210201947
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -13865,6 +13865,26 @@ paths:
                         dl_terminate:
                           type: string
                           description: 'Date when promotion should be terminated. `null` if there is no terminate date.'
+                        dtl_publish:
+                          type:
+                            - string
+                            - 'null'
+                          description: |-
+                            The local date and time from which clients can buy the Purchase Option online.
+                            `null` if the Purchase Option is published at once.
+                            The value has no time zone: the store reads it in the time zone of the location of the sale (of the only
+                            location of the business when no location is selected), or of the business when there is no location.
+                            Present only for a user with access to the backend of the business. Not saved by the POST method.
+                        dtl_unpublish:
+                          type:
+                            - string
+                            - 'null'
+                          description: |-
+                            The local date and time from which clients can no longer buy the Purchase Option online.
+                            `null` if the Purchase Option stays published until it is removed.
+                            The value has no time zone: the store reads it in the time zone of the location of the sale (of the only
+                            location of the business when no location is selected), or of the business when there is no location.
+                            Present only for a user with access to the backend of the business. Not saved by the POST method.
                         f_revenue_single:
                           type: string
                           description: 'Approximate revenue per session value.'
@@ -14274,6 +14294,26 @@ paths:
                       dl_terminate:
                         type: string
                         description: 'Date when promotion should be terminated. `null` if there is no terminate date.'
+                      dtl_publish:
+                        type:
+                          - string
+                          - 'null'
+                        description: |-
+                          The local date and time from which clients can buy the Purchase Option online.
+                          `null` if the Purchase Option is published at once.
+                          The value has no time zone: the store reads it in the time zone of the location of the sale (of the only
+                          location of the business when no location is selected), or of the business when there is no location.
+                          Present only for a user with access to the backend of the business. Not saved by the POST method.
+                      dtl_unpublish:
+                        type:
+                          - string
+                          - 'null'
+                        description: |-
+                          The local date and time from which clients can no longer buy the Purchase Option online.
+                          `null` if the Purchase Option stays published until it is removed.
+                          The value has no time zone: the store reads it in the time zone of the location of the sale (of the only
+                          location of the business when no location is selected), or of the business when there is no location.
+                          Present only for a user with access to the backend of the business. Not saved by the POST method.
                       f_revenue_single:
                         type: string
                         description: 'Approximate revenue per session value.'
@@ -27508,6 +27548,7 @@ paths:
                 <li>[RsReportSid::LOGIN_LIST_ALL](#/components/schemas/RsReportSid) - All Clients Report (Clients tab) Batch Report</li>
                 <li>[RsReportSid::PAY_TRANSACTION_BATCH](#/components/schemas/RsReportSid) - Batch Report</li>
                 <li>[RsReportSid::PAY_TRANSACTION_CASH](#/components/schemas/RsReportSid) - Cash Closeout Report</li>
+                <li>[RsReportSid::PAY_TRANSACTION_LIST](#/components/schemas/RsReportSid) - Transactions Report, payments with their payment method</li>
                 <li>[RsReportSid::PURCHASE_ITEM_LIST_USER](#/components/schemas/RsReportSid) - Sales per Client Report</li>
                 <li>[RsReportSid::PURCHASE_ITEM_ACCRUAL_CASH](#/components/schemas/RsReportSid) - All Sales Report</li>
                 <li>[RsReportSid::PURCHASE_ITEM_LIST_PRODUCT](#/components/schemas/RsReportSid) - All Sales Report (amounts of each sale line)</li>
@@ -51791,6 +51832,9 @@ paths:
           description: |-
             The business key. Used with [PurchaseListElementApi::$k_session_pass](/Wl/Profile/PurchaseList/PurchaseListElement.json) variable and
             also with gift card components.
+
+            The fields of the edited copy of the purchase option ([PurchaseListElementApi::$is_edited](/Wl/Profile/PurchaseList/PurchaseListElement.json) and the fields
+            it names) are given only when this is the business of the purchase.
         -
           name: k_code
           in: query
@@ -52140,8 +52184,48 @@ paths:
                       The order of items in this array is the order in which the elements should be displayed.
                     items:
                       type: string
+                  a_activity_detail:
+                    type: array
+                    description: |-
+                      The details of the activities of [ListApi::$a_activity](/Wl/Profile/Activity/List.json): one row for each of them, in the same order.
+
+                      Empty if [ListApi::$is_detail](/Wl/Profile/Activity/List.json) is `false` or [ListApi::$a_activity](/Wl/Profile/Activity/List.json) is empty. Each row:
+                    items:
+                      type: object
+                      properties:
+                        dtu_date:
+                          type: string
+                          description: |-
+                            The date and time of the activity in UTC in MySQL format, for example `2026-03-29 14:03:01`. The same value
+                              as [ElementApi::$dt_date_gmt](/Wl/Profile/Activity/Element.json) gives for this activity.
+                        id_type:
+                          $ref: '#/components/schemas/RsLoginActivityTypeSid'
+                          description: 'The type of the activity. One of [RsLoginActivityTypeSid](#/components/schemas/RsLoginActivityTypeSid) constants.'
+                        k_id:
+                          type:
+                            - string
+                            - 'null'
+                          description: |-
+                            Key of the object of the activity, for example the class of a cancel of a class. `null` if the activity has
+                              no object.
+                        k_login_activity:
+                          type: string
+                          description: 'Key of the activity.'
+                        text_message:
+                          type: string
+                          description: |-
+                            The description of the activity: what was done and by whom, the same text that
+                              [ElementApi::$s_message](/Wl/Profile/Activity/Element.json) gives for this activity. Empty if the activity is corrupted and its
+                              description can not be made.
+                      required:
+                        - dtu_date
+                        - id_type
+                        - k_id
+                        - k_login_activity
+                        - text_message
                 required:
                   - a_activity
+                  - a_activity_detail
         '400':
           $ref: '#/components/responses/400'
         '401':
@@ -52154,11 +52238,12 @@ paths:
           $ref: '#/components/responses/422'
         '500':
           $ref: '#/components/responses/500'
-      summary: 'Retrieves a list of activity items to show in user profile.'
+      summary: 'Retrieves a list of activity items to show in user profile, optionally of one group of types and with details.'
       description: |-
         Returns the client's activity history for the specified business, filtered by an optional
-         date range. Requires profile-view access and respects activity-type visibility rules for the
-         requesting user.
+        date range and an optional group of activity types. Requires profile-view access and respects
+        activity-type visibility rules for the requesting user. On request, also returns the details of
+        every listed item: its date, type, object and description.
       tags:
         - Profile
       parameters:
@@ -52186,6 +52271,27 @@ paths:
             Starting date of the date range. Optional.
 
             This is local business timezone date. This day is included in the result.
+        -
+          name: id_login_activity_filter
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/Wl.Profile.Activity.LoginActivityFilterSid'
+          description: |-
+            The group of the types of the activities to list. One of [LoginActivityFilterSid](#/components/schemas/Wl.Profile.Activity.LoginActivityFilterSid) constants.
+
+            Only the activities of the types of this group are listed, among the types that the current user may see.
+            `0` to list the activities of every type that the current user may see.
+        -
+          name: is_detail
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            Whether to return the details of the listed activities in [ListApi::$a_activity_detail](/Wl/Profile/Activity/List.json).
+
+            `true` to return them, `false` to return the keys of the activities in [ListApi::$a_activity](/Wl/Profile/Activity/List.json) alone.
         -
           name: k_business
           in: query
@@ -55939,6 +56045,26 @@ paths:
                         - is_event_all
                         - is_resource_all
                         - is_service_all
+                  a_return_penalty:
+                    type: array
+                    description: |-
+                      The purchase options to which a visit is returned on a late cancellation, while `can_return_penalty` is `true`.
+
+                      The keys of the purchase options as the business policy stores them, so a purchase option removed since may be
+                      listed. A purchase of a client that is based on another purchase option is matched by the key of that base
+                      purchase option.
+                    items:
+                      type: string
+                  a_return_truancy:
+                    type: array
+                    description: |-
+                      The purchase options to which a visit is returned on a no-show, while `can_return_truancy` is `true`.
+
+                      The keys of the purchase options as the business policy stores them, so a purchase option removed since may be
+                      listed. A purchase of a client that is based on another purchase option is matched by the key of that base
+                      purchase option.
+                    items:
+                      type: string
                   a_wait_service:
                     type:
                       - object
@@ -55954,6 +56080,20 @@ paths:
                     additionalProperties:
                       type: integer
                       format: int32
+                  can_return_penalty:
+                    type: boolean
+                    description: |-
+                      Whether a visit is returned to the purchase option of the client on a late cancellation, the setting "Return
+                      visit on late cancel". `false` if the visit stays used.
+
+                      The visit is returned only for the purchase options of `a_return_penalty`.
+                  can_return_truancy:
+                    type: boolean
+                    description: |-
+                      Whether a visit is returned to the purchase option of the client on a no-show, the setting "Return visit on
+                      no-show". `false` if the visit stays used.
+
+                      The visit is returned only for the purchase options of `a_return_truancy`.
                   i_book_before:
                     type:
                       - integer
@@ -56234,6 +56374,11 @@ paths:
                       clients no longer see it.
 
                       `null` in a request keeps the value that the business has. The result always has a value.
+                required:
+                  - a_return_penalty
+                  - a_return_truancy
+                  - can_return_penalty
+                  - can_return_truancy
         '400':
           $ref: '#/components/responses/400'
         '401':
@@ -56249,7 +56394,9 @@ paths:
       summary: 'Gets the booking, cancellation and wait list policies of a business, and its penalties.'
       description: |-
         The result holds the values of the page "Business Policies" of the setup of the business, the same values that
-        the method POST takes. The current user needs the privilege to edit the business policies in the business.
+        the method POST takes. The result also holds the return-visit policy of the section "Cancellation" of the page,
+        which the method POST does not take: `can_return_penalty`, `can_return_truancy`, `a_return_penalty` and
+        `a_return_truancy`. The current user needs the privilege to edit the business policies in the business.
       tags:
         - Business
       parameters:
@@ -70723,6 +70870,24 @@ paths:
                             dl_start:
                               type: string
                               description: "The start date of the schedule in location's time zone."
+                            dtl_publish:
+                              type:
+                                - string
+                                - 'null'
+                              description: |-
+                                The date and time from which clients see the schedule, in the local time of the location, in the MySQL
+                                format (for example, `2026-05-25 09:00:00`).
+                                `null` if the schedule has no publish date.
+                                Returned only to staff members with backend access to the business, absent for other users.
+                            dtl_unpublish:
+                              type:
+                                - string
+                                - 'null'
+                              description: |-
+                                The date and time from which clients no longer see the schedule, in the local time of the location, in
+                                the MySQL format (for example, `2026-05-25 09:00:00`).
+                                `null` if the schedule has no unpublish date.
+                                Returned only to staff members with backend access to the business, absent for other users.
                             i_day:
                               type: integer
                               format: int32
@@ -70734,6 +70899,13 @@ paths:
                             is_cancel:
                               type: boolean
                               description: 'Defines whether the schedule canceled or not.'
+                            is_published:
+                              type: boolean
+                              description: |-
+                                `true` if clients see the schedule now by its publish and unpublish dates, `false` otherwise.
+                                The cancellation and the end date of the schedule are not taken into account here: see `is_cancel` and
+                                `dl_end`.
+                                Returned only to staff members with backend access to the business, absent for other users.
                             k_location:
                               type: string
                               description: 'The location key of the schedule.'
@@ -71829,25 +72001,174 @@ paths:
                 properties:
                   a_coupon:
                     type: array
-                    description: 'A list of gift cards. Every element has the following keys:'
+                    description: |-
+                      A list of gift cards. The keys in brackets are returned only when [ListApi::$is_setup](/Wl/Coupon/CouponList/List.json) is `true`: they
+                      are the setup of the gift card. Every element has the following keys:
                     items:
                       type: object
                       properties:
+                        a_amount:
+                          type: object
+                          description: |-
+                            The amounts that a client chooses from when buying a gift card of the type
+                            [TypeSid::AMOUNT](#/components/schemas/Wl.Coupon.TypeSid), sorted by the amount, the smallest first. An empty list when the gift
+                            card has no amounts. Every element has the following keys:
+                          properties:
+                            k_coupon_amount:
+                              type: string
+                              description: 'The key of the amount.'
+                            m_amount:
+                              type: string
+                              description: 'The amount.'
+                          required:
+                            - k_coupon_amount
+                            - m_amount
+                        a_component:
+                          type: object
+                          description: |-
+                            The items included in a gift card of the type [TypeSid::COMPONENT](#/components/schemas/Wl.Coupon.TypeSid): the classes and events
+                            first, then the products, then the purchase options. An empty list for a gift card of another type.
+                            Every element has the following keys:
+                          properties:
+                            f_discount:
+                              type: string
+                              description: 'The discount on the item: a percent when `is_percent` is `true`, an amount of money otherwise.'
+                            i_quantity:
+                              type: integer
+                              format: int32
+                              description: 'The quantity of the item in the gift card.'
+                            id_purchase_item:
+                              $ref: '#/components/schemas/RsPurchaseItemSid'
+                              description: 'The type of the item. One of [RsPurchaseItemSid](#/components/schemas/RsPurchaseItemSid) constants.'
+                            is_percent:
+                              type: boolean
+                              description: '`true` if `f_discount` is a percent, `false` if it is an amount of money.'
+                            k_id:
+                              type: string
+                              description: |-
+                                The key of the item: of the class or the event, of the product option, or of the purchase option,
+                                depending on `id_purchase_item`.
+                            text_title:
+                              type: string
+                              description: 'The title of the item, as the store shows it.'
+                          required:
+                            - f_discount
+                            - i_quantity
+                            - id_purchase_item
+                            - is_percent
+                            - k_id
+                            - text_title
+                        a_login_type:
+                          type: array
+                          description: |-
+                            The keys of the client types that may buy the gift card when `id_restriction` is
+                            [PurchaseRestrictionSid::TYPE](#/components/schemas/Wl.Coupon.PurchaseRestrictionSid).
+                          items:
+                            type: string
+                        a_member_group:
+                          type: array
+                          description: |-
+                            The keys of the client groups that may buy the gift card when `id_restriction` is
+                            [PurchaseRestrictionSid::TYPE](#/components/schemas/Wl.Coupon.PurchaseRestrictionSid).
+                          items:
+                            type: string
+                        a_shop_category:
+                          type: array
+                          description: 'The keys of the store categories of the gift card.'
+                          items:
+                            type: string
+                        dl_expire:
+                          type:
+                            - string
+                            - 'null'
+                          description: 'The local date when the gift card expires. `null` if the date is not set.'
+                        dl_start:
+                          type:
+                            - string
+                            - 'null'
+                          description: 'The local date when the gift card starts. `null` if the date is not set.'
+                        i_duration:
+                          type: integer
+                          format: int32
+                          description: 'The number of the periods of `id_duration` during which the gift card is active.'
+                        id_activation:
+                          $ref: '#/components/schemas/Wl.Coupon.Edit.ActivationSid'
+                          description: 'How the start date of the gift card is set. One of [ActivationSid](#/components/schemas/Wl.Coupon.Edit.ActivationSid) constants.'
+                        id_duration:
+                          $ref: '#/components/schemas/ADurationSid'
+                          description: 'The period of `i_duration`. One of [ADurationSid](#/components/schemas/ADurationSid) constants.'
+                        id_duration_type:
+                          $ref: '#/components/schemas/Wl.Coupon.Edit.DurationTypeSid'
+                          description: 'How the duration of the gift card is set. One of [DurationTypeSid](#/components/schemas/Wl.Coupon.Edit.DurationTypeSid) constants.'
+                        id_restriction:
+                          $ref: '#/components/schemas/Wl.Coupon.PurchaseRestrictionSid'
+                          description: 'Who may buy the gift card. One of [PurchaseRestrictionSid](#/components/schemas/Wl.Coupon.PurchaseRestrictionSid) constants.'
                         id_type:
                           $ref: '#/components/schemas/Wl.Coupon.TypeSid'
                           description: 'The type of coupon. One of [TypeSid](#/components/schemas/Wl.Coupon.TypeSid) constants.'
+                        is_active:
+                          type: boolean
+                          description: '`true` if the gift card is active, `false` if it is disabled.'
+                        is_custom:
+                          type: boolean
+                          description: |-
+                            `true` if a client may enter a custom amount for the gift card, `false` if the amount is chosen from
+                            `a_amount`.
+                        is_online_sell:
+                          type: boolean
+                          description: '`true` if clients may buy the gift card online, `false` if only staff members sell it.'
+                        k_business:
+                          type: string
+                          description: 'The key of the business of the gift card.'
                         k_coupon:
                           type: string
                           description: 'The gift card key.'
+                        m_price:
+                          type: string
+                          description: 'The price of the gift card.'
+                        text_advertisement:
+                          type: string
+                          description: 'The message to the recipient of the gift card. An empty string if it is not set.'
+                        text_description:
+                          type: string
+                          description: 'The description of the gift card. An empty string if it is not set.'
                         text_title:
                           type: string
                           description: 'The title of the gift card.'
                       required:
+                        - id_restriction
                         - id_type
+                        - is_active
+                        - k_business
                         - k_coupon
                         - text_title
+                  a_image:
+                    type: array
+                    description: |-
+                      The gift card images of the business. They belong to the business, not to one gift card: they are the
+                      original images, in the order in which the Gift Cards page of the business shows them. An empty list when
+                      [ListApi::$is_setup](/Wl/Coupon/CouponList/List.json) is `false`. Every element has the following keys:
+                    items:
+                      type: object
+                      properties:
+                        i_height:
+                          type: integer
+                          format: int32
+                          description: 'The height of the original image, in pixels.'
+                        i_width:
+                          type: integer
+                          format: int32
+                          description: 'The width of the original image, in pixels.'
+                        url_view:
+                          type: string
+                          description: 'The URL of the original image.'
+                      required:
+                        - i_height
+                        - i_width
+                        - url_view
                 required:
                   - a_coupon
+                  - a_image
         '400':
           $ref: '#/components/responses/400'
         '401':
@@ -71864,6 +72185,8 @@ paths:
       description: |-
         Used to populate the gift card picker in the store and booking flows. Returns all gift card types
         offered by the business. In franchise mode, gift cards from all franchise locations are included.
+        With `is_setup`, also returns the setup of each gift card and the gift card images of the business, as the
+        Gift Cards page of the backend shows them.
       tags:
         - Coupons
       parameters:
@@ -71892,6 +72215,19 @@ paths:
           schema:
             type: boolean
           description: 'A flag to include disabled items in the query result'
+        -
+          name: is_setup
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` to add the setup of each gift card to [ListApi::$a_coupon](/Wl/Coupon/CouponList/List.json) and to return the gift card images of
+            the business in [ListApi::$a_image](/Wl/Coupon/CouponList/List.json). `false` to return the list without them.
+
+            For staff members only: `true` is refused together with [ListApi::$is_frontend](/Wl/Coupon/CouponList/List.json) and with
+            [ListApi::$is_franchise](/Wl/Coupon/CouponList/List.json), and needs the privilege to manage the gift cards of the business and an account
+            of the business that includes gift cards.
         -
           name: k_business
           in: query
@@ -80119,6 +80455,14 @@ paths:
                     type: string
                     format: date-time
                     description: 'Date/time of appointment in location timezone.'
+                  dtu_cancel:
+                    type: string
+                    format: date-time
+                    description: |-
+                      The date and time when the appointment was cancelled, in UTC in MySQL format, for example `2026-03-06 09:00:00`.
+
+                      An empty string if the appointment is not cancelled (also if it is marked as a no-show and was not cancelled),
+                      and if the current user has no staff access to the appointment (a client who reads their own appointment).
                   i_color_background:
                     type: integer
                     format: int32
@@ -80160,8 +80504,10 @@ paths:
                       Whether a user marked the appointment as cancelled or as a no-show.
 
                       `true` if a user marked it: a staff member, or a user who is not an active staff member of the business (then
-                      `text_cancel_name` is `Admin`). `false` if no user marked it, and the automatic attendance tracking did. The
-                      schedule shows the first case as "Marked as ... by ..." and the second one as "Marked as ... via ...".
+                      `text_cancel_name` is `Admin`). `false` if no user marked it: the automatic attendance tracking did, or the
+                      system removed a request of the appointment that was neither approved nor denied (then `text_cancel_name` says
+                      that the request was not paid or approved in time). The schedule shows the first case as "Marked as ... by ..."
+                      and the second one as "Marked as ... via ...".
 
                       Also `false` if the appointment is not marked as cancelled (early or late) or as a no-show, and if the current
                       user has no staff access to the appointment (a client who reads their own appointment).
@@ -80226,7 +80572,9 @@ paths:
                       Who marked the appointment as cancelled or as a no-show, translated to the language of the current user.
 
                       The full name of the staff member who marked it. `Admin` if the user who marked it is not an active staff member
-                      of the business. `automatic attendance tracking` if no user marked it (see `is_cancel_staff`).
+                      of the business. If no user marked it (see `is_cancel_staff`): `WellnessLiving: the request was not paid or
+                      approved in time` if the system removed a request of the appointment that was neither approved nor denied, and
+                      `automatic attendance tracking` otherwise.
 
                       An empty string if the appointment is not marked as cancelled (early or late) or as a no-show, and if the
                       current user has no staff access to the appointment (a client who reads their own appointment).
@@ -80277,6 +80625,7 @@ paths:
                   - a_shop_product_option
                   - a_uid_staff_list
                   - dt_date_local
+                  - dtu_cancel
                   - i_color_background
                   - i_color_border
                   - id_appointment_pay
@@ -80304,8 +80653,8 @@ paths:
       summary: 'Gets information about appointment.'
       description: |-
         Returns detailed information about the specified appointment, including service details, staff member,
-         date and time in the location's timezone, booking status, client information, and any associated
-         assets or add-ons. Access is validated against the current user's permissions.
+        date and time in the location's timezone, booking status, client information, and any associated
+        assets or add-ons. Access is validated against the current user's permissions.
       tags:
         - Appointments
       parameters:
@@ -92294,6 +92643,13 @@ paths:
                           description: |-
                             This will be `true` if the user has never made purchases or reservations in this business.
                             Otherwise, this will be `false`.
+                        is_reward:
+                          type: boolean
+                          description: |-
+                            This will be `true` if the user takes part in the rewards program (earns points and appears on the
+                            leaderboard). This will be `false` if the switch of the rewards program on the client profile of the user is
+                            turned off. The switch belongs to the user, not to a business, so the value is the same for every
+                            `k_business`. It is not combined with the rewards settings of the business.
                         is_traveller:
                           type: boolean
                           description: |-
@@ -92345,6 +92701,7 @@ paths:
                         - id_gender
                         - id_language
                         - is_customer_new
+                        - is_reward
                         - is_traveller
                         - k_business
                         - k_login_type
@@ -92400,6 +92757,14 @@ paths:
                     description: |-
                       This will be `true` if the user has never made purchases or reservations in this business.
                       Otherwise, this will be `false`.
+                  is_reward:
+                    type: boolean
+                    description: |-
+                      This will be `true` if the user takes part in the rewards program (earns points and appears on the leaderboard).
+                      This will be `false` if the switch of the rewards program on the client profile of the user is turned off.
+
+                      The switch belongs to the user, not to a business, so the value is the same for every `k_business`. It is not
+                      combined with the rewards settings of the business.
                   is_traveller:
                     type: boolean
                     description: |-
@@ -92487,6 +92852,7 @@ paths:
                   - is_calendar_google
                   - is_calendar_microsoft
                   - is_customer_new
+                  - is_reward
                   - is_traveller
                   - k_login_type
                   - s_first_name
@@ -132187,7 +132553,7 @@ paths:
          and staff availability for the selected date range.
 
         On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
-         own confirmed bookings of the same service are excluded.
+        own confirmed bookings of the same service are excluded.
       tags:
         - Appointments
       parameters:
@@ -132574,7 +132940,7 @@ paths:
          both frontend and backend modes, as well as asset bookings and back-to-back scheduling.
 
         On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
-         own confirmed bookings of the same service are excluded.
+        own confirmed bookings of the same service are excluded.
       tags:
         - Appointments
       parameters:
@@ -132953,7 +133319,7 @@ paths:
          both frontend and backend modes, as well as asset bookings and back-to-back scheduling.
 
         On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
-         own confirmed bookings of the same service are excluded.
+        own confirmed bookings of the same service are excluded.
       tags:
         - Appointments
       parameters:
@@ -133570,7 +133936,7 @@ paths:
          and staff availability for the selected date range.
 
         On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
-         own confirmed bookings of the same service are excluded.
+        own confirmed bookings of the same service are excluded.
       tags:
         - Appointments
       parameters:
@@ -133918,7 +134284,7 @@ paths:
          than usual on production and uses an extended execution time limit.
 
         On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
-         own confirmed bookings of the same service are excluded.
+        own confirmed bookings of the same service are excluded.
       tags:
         - Appointments
       parameters:
@@ -134412,7 +134778,7 @@ paths:
          and staff availability for the selected date range.
 
         On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
-         own confirmed bookings of the same service are excluded.
+        own confirmed bookings of the same service are excluded.
       tags:
         - Appointments
       parameters:
@@ -134813,7 +135179,7 @@ paths:
          both frontend and backend modes, as well as asset bookings and back-to-back scheduling.
 
         On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
-         own confirmed bookings of the same service are excluded.
+        own confirmed bookings of the same service are excluded.
       tags:
         - Appointments
       parameters:
@@ -135152,7 +135518,7 @@ paths:
          than usual on production and uses an extended execution time limit.
 
         On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
-         own confirmed bookings of the same service are excluded.
+        own confirmed bookings of the same service are excluded.
       tags:
         - Appointments
       parameters:
@@ -135660,7 +136026,7 @@ paths:
          and staff availability for the selected date range.
 
         On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
-         own confirmed bookings of the same service are excluded.
+        own confirmed bookings of the same service are excluded.
       tags:
         - Appointments
       parameters:
@@ -136087,7 +136453,7 @@ paths:
          both frontend and backend modes, as well as asset bookings and back-to-back scheduling.
 
         On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
-         own confirmed bookings of the same service are excluded.
+        own confirmed bookings of the same service are excluded.
       tags:
         - Appointments
       parameters:
@@ -136452,7 +136818,7 @@ paths:
          than usual on production and uses an extended execution time limit.
 
         On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
-         own confirmed bookings of the same service are excluded.
+        own confirmed bookings of the same service are excluded.
       tags:
         - Appointments
       parameters:
@@ -144180,8 +144546,8 @@ paths:
       summary: 'Calculates pricing information for an appointment booking, including taxes, discounts, surcharges, and totals.'
       description: |-
         Returns the full breakdown of amounts owed for the booking, including available Purchase Options,
-         applicable discount codes, surcharge amounts, and the final total. Intended to be called before
-         submitting payment so the client side can display a pricing summary to the user.
+        applicable discount codes, surcharge amounts, and the final total. Intended to be called before
+        submitting payment so the client side can display a pricing summary to the user.
       tags:
         - Appointments
       parameters:
@@ -144337,7 +144703,7 @@ paths:
             type: string
           description: |-
             Variable price. Is set only during booking an appointment with variable type of the price
-              [RsServicePriceSid::VARIES](#/components/schemas/RsServicePriceSid) from spa backend [ModeSid::SPA_BACKEND](#/components/schemas/Wl.Mode.ModeSid).
+            [RsServicePriceSid::VARIES](#/components/schemas/RsServicePriceSid) from spa backend [ModeSid::SPA_BACKEND](#/components/schemas/Wl.Mode.ModeSid).
         -
           name: s_unique_key
           in: query
@@ -144432,8 +144798,8 @@ paths:
       summary: 'Allows to pay an appointment or appointment purchase option for the client.'
       description: |-
         Accepts payment method and booking data, charges the client for the appointment or the selected
-         Purchase Option, and records the transaction. Requires the client to be authenticated and the
-         booking data to include a valid service or asset key.
+        Purchase Option, and records the transaction. Requires the client to be authenticated and the
+        booking data to include a valid service or asset key.
       tags:
         - Appointments
       parameters:
@@ -144745,7 +145111,7 @@ paths:
 
                       * Keys are provider indexes from [PaymentMultipleApi::$a_book_data](/Wl/Appointment/Book/Payment/PaymentMultiple.json).
                       * Values are the tax in the amount of [PaymentMultipleApi::$a_due_visit](/Wl/Appointment/Book/Payment/PaymentMultiple.json), or `0.00` if nothing is due at
-                        the appointment.
+                      the appointment.
                     items:
                       type: string
                   a_due_visit_unknown:
@@ -144755,8 +145121,8 @@ paths:
 
                       * Keys are provider indexes from [PaymentMultipleApi::$a_book_data](/Wl/Appointment/Book/Payment/PaymentMultiple.json).
                       * Values are `true` if the price of the service is hidden or varies, so
-                        [PaymentMultipleApi::$a_due_visit](/Wl/Appointment/Book/Payment/PaymentMultiple.json) has only the add-ons, and the client pays the service at the visit
-                        as well. Otherwise, `false`.
+                      [PaymentMultipleApi::$a_due_visit](/Wl/Appointment/Book/Payment/PaymentMultiple.json) has only the add-ons, and the client pays the service at the visit
+                      as well. Otherwise, `false`.
                     items:
                       type: boolean
                   a_promotion_data:
@@ -144894,7 +145260,7 @@ paths:
 
                       * Keys are provider indexes from [PaymentMultipleApi::$a_book_data](/Wl/Appointment/Book/Payment/PaymentMultiple.json).
                       * Values are the total amount for the corresponding provider, or `0.00` if the provider has nothing to pay.
-                        The amount due at the appointment is in [PaymentMultipleApi::$a_due_visit](/Wl/Appointment/Book/Payment/PaymentMultiple.json).
+                      The amount due at the appointment is in [PaymentMultipleApi::$a_due_visit](/Wl/Appointment/Book/Payment/PaymentMultiple.json).
                     items:
                       type: string
                   is_due_visit_unknown:
@@ -145010,9 +145376,9 @@ paths:
       summary: 'Calculates pricing information for a batch of appointment bookings, including taxes, discounts, surcharges, and per-provider totals.'
       description: |-
         Returns the full pricing breakdown for all providers specified in the booking data, including
-         available Purchase Options, applicable discount codes, surcharge amounts, and the final total
-         for each provider. Intended to be called before submitting payment so the client side can
-         display a pricing summary.
+        available Purchase Options, applicable discount codes, surcharge amounts, and the final total
+        for each provider. Intended to be called before submitting payment so the client side can
+        display a pricing summary.
       tags:
         - Appointments
       parameters:
@@ -145265,8 +145631,8 @@ paths:
       summary: 'Allows to pay an appointment or appointment purchase option for the client.'
       description: |-
         Accepts payment method and multi-provider booking data, charges the client for all appointments
-         or selected Purchase Options in the batch, and records the transactions. Requires the client
-         to be authenticated and each provider entry to include a valid service or asset key with date.
+        or selected Purchase Options in the batch, and records the transactions. Requires the client
+        to be authenticated and each provider entry to include a valid service or asset key with date.
       tags:
         - Appointments
       parameters:
@@ -145720,8 +146086,8 @@ paths:
       summary: 'Calculates pricing information for an appointment booking, including taxes, discounts, surcharges, and totals.'
       description: |-
         Returns the full breakdown of amounts owed for the booking, including available Purchase Options,
-         applicable discount codes, surcharge amounts, and the final total. Intended to be called before
-         submitting payment so the client side can display a pricing summary to the user.
+        applicable discount codes, surcharge amounts, and the final total. Intended to be called before
+        submitting payment so the client side can display a pricing summary to the user.
       tags:
         - Appointments
       parameters:
@@ -145804,7 +146170,7 @@ paths:
             type: string
           description: |-
             Variable price. Is set only during booking an appointment with variable type of the price
-              [RsServicePriceSid::VARIES](#/components/schemas/RsServicePriceSid) from spa backend [ModeSid::SPA_BACKEND](#/components/schemas/Wl.Mode.ModeSid).
+            [RsServicePriceSid::VARIES](#/components/schemas/RsServicePriceSid) from spa backend [ModeSid::SPA_BACKEND](#/components/schemas/Wl.Mode.ModeSid).
         -
           name: s_unique_key
           in: query
@@ -145897,8 +146263,8 @@ paths:
       summary: 'Allows to pay an appointment or appointment purchase option for the client.'
       description: |-
         Accepts payment method and booking data, charges the client for the appointment or the selected
-         Purchase Option, and records the transaction. Requires the client to be authenticated and the
-         booking data to include a valid service or asset key.
+        Purchase Option, and records the transaction. Requires the client to be authenticated and the
+        booking data to include a valid service or asset key.
       tags:
         - Appointments
       parameters:
@@ -176135,6 +176501,103 @@ components:
         - 'Client attended several visits.'
         - 'Client connected his Twitter account.'
         - 'Client disconnected his Twitter account.'
+    Wl.Profile.Activity.LoginActivityFilterSid:
+      type: integer
+      format: int32
+      description: |-
+        Manages identifiers of user activity filter.
+
+        Last ID: 20.
+
+        Values:
+        - 2 (`APPOINTMENT_BOOKINGS`): Filter visible bookings appointments
+        - 3 (`APPOINTMENT_CANCELLATIONS`): Filter visible cancellations appointments logs
+        - 4 (`APPOINTMENTS_ATTENDED`): Filter visible attended appointments
+        - 8 (`CLASS_BOOKINGS`): Filter visible bookings classes logs
+        - 9 (`CLASS_CANCELLATIONS`): Filter visible cancellations classes logs
+        - 10 (`CLASSES_ATTENDED`): Filter visible attended classes logs
+        - 17 (`CLIENT_REFERRALS`): Filter visible client referrals logs
+        - 5 (`EVENT_BOOKINGS`): Filter visible bookings events logs
+        - 6 (`EVENT_CANCELLATIONS`): Filter visible cancellations events logs
+        - 7 (`EVENTS_ATTENDED`): Filter visible attended events logs
+        - 13 (`GIFT_CARD_TRANSFERS`): Filter visible gift card transfers logs
+        - 20 (`GUEST_PASSES`): Filter visible guest pass logs: sent, revoked, redeemed and expired invitations (WL-94137).
+
+          The purchase of a guest pass purchase option is not here: it is under [LoginActivityFilterSid::PURCHASES](#/components/schemas/Wl.Profile.Activity.LoginActivityFilterSid).
+        - 11 (`GYM_VISIT_ATTENDED`): Filter visible gym visit attended logs
+        - 19 (`LEAD_STAGE_CHANGES`): Filter visible lead stage change logs.
+        - 14 (`PURCHASE_OPTIONS_TRANSFERS`): Filter visible purchase options transfers logs
+        - 12 (`PURCHASES`): Filter visible purchases logs
+        - 1 (`REGISTRATION`): Filter visible all registrations logs
+        - 18 (`REVIEWS`): Filter visible all reviews logs
+        - 16 (`REWARDS`): Filter visible all rewards logs
+        - 15 (`SOCIAL_CONNECTIONS`): Filter visible all activity with social nets logs
+      enum:
+        - 2
+        - 3
+        - 4
+        - 8
+        - 9
+        - 10
+        - 17
+        - 5
+        - 6
+        - 7
+        - 13
+        - 20
+        - 11
+        - 19
+        - 14
+        - 12
+        - 1
+        - 18
+        - 16
+        - 15
+      x-enum-varnames:
+        - APPOINTMENT_BOOKINGS
+        - APPOINTMENT_CANCELLATIONS
+        - APPOINTMENTS_ATTENDED
+        - CLASS_BOOKINGS
+        - CLASS_CANCELLATIONS
+        - CLASSES_ATTENDED
+        - CLIENT_REFERRALS
+        - EVENT_BOOKINGS
+        - EVENT_CANCELLATIONS
+        - EVENTS_ATTENDED
+        - GIFT_CARD_TRANSFERS
+        - GUEST_PASSES
+        - GYM_VISIT_ATTENDED
+        - LEAD_STAGE_CHANGES
+        - PURCHASE_OPTIONS_TRANSFERS
+        - PURCHASES
+        - REGISTRATION
+        - REVIEWS
+        - REWARDS
+        - SOCIAL_CONNECTIONS
+      x-enum-descriptions:
+        - 'Filter visible bookings appointments'
+        - 'Filter visible cancellations appointments logs'
+        - 'Filter visible attended appointments'
+        - 'Filter visible bookings classes logs'
+        - 'Filter visible cancellations classes logs'
+        - 'Filter visible attended classes logs'
+        - 'Filter visible client referrals logs'
+        - 'Filter visible bookings events logs'
+        - 'Filter visible cancellations events logs'
+        - 'Filter visible attended events logs'
+        - 'Filter visible gift card transfers logs'
+        - |-
+          Filter visible guest pass logs: sent, revoked, redeemed and expired invitations (WL-94137).
+
+          The purchase of a guest pass purchase option is not here: it is under {@link \Wl\Profile\Activity\LoginActivityFilterSid::PURCHASES}.
+        - 'Filter visible gym visit attended logs'
+        - 'Filter visible lead stage change logs.'
+        - 'Filter visible purchase options transfers logs'
+        - 'Filter visible purchases logs'
+        - 'Filter visible all registrations logs'
+        - 'Filter visible all reviews logs'
+        - 'Filter visible all rewards logs'
+        - 'Filter visible all activity with social nets logs'
     Wl.Profile.Attach.AttachPreviewSid:
       type: integer
       format: int32
@@ -179215,6 +179678,30 @@ components:
         - 'There is no note to show.'
         - 'The note of the schedule of the session, shown by every session of the schedule that has no note of its own.'
         - 'The note of the session itself, even an empty one.'
+    Wl.Coupon.PurchaseRestrictionSid:
+      type: integer
+      format: int32
+      description: |-
+        Purchase restrictions.
+
+        Last used ID: 3.
+
+        Values:
+        - 1 (`ALL`): Purchase option available for all clients.
+        - 2 (`INTRODUCTORY`): Purchase option introductory offer, available for new clients only.
+        - 3 (`TYPE`): Purchase option available for clients with special login type or member group.
+      enum:
+        - 1
+        - 2
+        - 3
+      x-enum-varnames:
+        - ALL
+        - INTRODUCTORY
+        - TYPE
+      x-enum-descriptions:
+        - 'Purchase option available for all clients.'
+        - 'Purchase option introductory offer, available for new clients only.'
+        - 'Purchase option available for clients with special login type or member group.'
     Wl.Coupon.TypeSid:
       type: integer
       format: int32
