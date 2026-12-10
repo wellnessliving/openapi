@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261210031032
+  version: 1.1.20261210064736
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -100648,9 +100648,9 @@ paths:
       summary: 'Completes the appointment booking for one or more providers, optionally creating a new client.'
       description: |-
         Accepts booking details for one or more providers in [FinishMultipleApi::$a_book_data](/Wl/Appointment/Book/Finish/FinishMultiple.json),
-         processes payment using the selected Purchase Option, creates appointment records, and sends
-         booking confirmation notifications. A new client account can be created by supplying user
-         details in [FinishMultipleApi::$a_user](/Wl/Appointment/Book/Finish/FinishMultiple.json) when no UID is provided.
+        processes payment using the selected Purchase Option, creates appointment records, and sends
+        booking confirmation notifications. A new client account can be created by supplying user
+        details in [FinishMultipleApi::$a_user](/Wl/Appointment/Book/Finish/FinishMultiple.json) when no UID is provided.
       tags:
         - Appointments
       parameters:
@@ -102622,7 +102622,9 @@ paths:
                 properties:
                   a_appointment:
                     type: array
-                    description: 'The booked appointments. Every element has the key:'
+                    description: |-
+                      The booked appointments of the new client. Every element is described by
+                      [FinishMultipleApi::$a_appointment](/Wl/Appointment/Book/Finish/FinishMultiple.json).
                     items:
                       type: object
                       properties:
@@ -102633,12 +102635,12 @@ paths:
                         - k_appointment
                   a_login_activity_visit:
                     type: array
-                    description: 'The activity IDs of bookings that have been made.'
+                    description: 'The activity keys of bookings that have been made.'
                     items:
                       type: string
                   a_visit:
                     type: array
-                    description: 'The visit IDs of the newly booked appointments.'
+                    description: 'The visit keys of the newly booked appointments.'
                     items:
                       type: string
                   a_visit_provider:
@@ -102691,7 +102693,7 @@ paths:
             type: boolean
           description: |-
             `true` if the new client is a walk-in: a client without a profile, who has no key. [ClientChangeApi::$uid_new](/Wl/Appointment/Book/Finish/ClientChange.json)
-            is ignored then. `false` if the new client is the user [ClientChangeApi::$uid_new](/Wl/Appointment/Book/Finish/ClientChange.json).
+            must be empty then. `false` if the new client is the user [ClientChangeApi::$uid_new](/Wl/Appointment/Book/Finish/ClientChange.json).
         -
           name: k_appointment
           in: query
@@ -102712,21 +102714,23 @@ paths:
           required: true
           schema:
             type: string
-          description: 'The location of the original appointment and of the new booking.'
+          description: |-
+            The location of the new booking. It may differ from the location of the original appointment: the staff member
+            may change any part of the slot before confirming.
         -
           name: k_visit
           in: query
           required: true
           schema:
             type: string
-          description: 'The visit key of the original visit being cancelled.'
+          description: 'The visit key of the original visit being ended.'
         -
           name: uid_new
           in: query
           required: true
           schema:
             type: string
-          description: 'The user key of the new client to book.'
+          description: 'The user key of the new client to book. Empty for a walk-in.'
         -
           name: uid_original
           in: query
@@ -102734,7 +102738,7 @@ paths:
           schema:
             type: string
           description: |-
-            The user key of the original client whose visit is being cancelled.
+            The user key of the original client whose visit is being ended.
             For walk-in appointments, this should be empty.
       requestBody:
         required: true
@@ -102746,107 +102750,320 @@ paths:
                 a_answer:
                   type: array
                   description: |-
-                    A list of answers for the questions from [QuestionApi::$a_question](/Wl/Appointment/Book/Question/Question.json).
+                    A list of answers for the questions of the booking.
 
-                    Keys refer to hashes of the questions. Values refer to answers for the questions.
+                    1st dimension - provider index (only `0` is used). 2nd dimension - keys refer to hashes of the questions.
+                    Values refer to answers for the questions.
                   items:
-                    type: string
+                    type: array
+                    items:
+                      type: string
                 a_book_data:
                   type: object
                   description: |-
                     All data required to book the new appointment for the replacement client.
 
-                    Uses the same format as a single element of the `a_provider` array within
-                    [FinishMultipleApi::$a_book_data](/Wl/Appointment/Book/Finish/FinishMultiple.json).
+                    It has the form of [FinishMultipleApi::$a_book_data](/Wl/Appointment/Book/Finish/FinishMultiple.json) with one element in `a_provider`: the slot (the
+                    location, the service or the asset, the duration, the staff member, the date and time, the assets, the add-ons,
+                    the virtual link), the Purchase Option, the answers to the conflicts, and `id_class_tab`. A series of the new
+                    booking is not allowed.
                   properties:
-                    a_product:
+                    id_class_tab:
+                      $ref: '#/components/schemas/Wl.Classes.Tab.TabSid'
+                      description: 'The booking service type. One of the [TabSid](#/components/schemas/Wl.Classes.Tab.TabSid) constants.'
+                    a_provider:
                       type: object
-                      description: 'Add-ons to the appointment. Each element:'
+                      description: 'A list of providers and their booking details. Every element has next keys:'
                       properties:
-                        i_count:
-                          type: integer
-                          format: int32
-                          description: 'The add-on buy count.'
-                        i_count_use:
-                          type: integer
-                          format: int32
-                          description: 'The add-on use count. Defaults to buy count.'
-                        k_shop_product_option:
+                        a_conflict:
+                          type: object
+                          description: |-
+                            Information about booking conflicts. Keys are bookings dates/times in MySQL format in UTC. Values are arrays with next keys:
+
+                            For a long recurring series, send the same information in `json_conflict` instead.
+                          properties:
+                            dt_date_local:
+                              type: string
+                              description: 'New appointment date/time in MySQL in locale timezone.'
+                            i_duration:
+                              type: integer
+                              format: int32
+                              description: 'New asset booking duration.'
+                            i_index:
+                              type: integer
+                              format: int32
+                              description: 'New asset index.'
+                            id_conflict:
+                              $ref: '#/components/schemas/RsAppointmentEditConflictSid'
+                              description: 'Solution type. One of [RsAppointmentEditConflictSid](#/components/schemas/RsAppointmentEditConflictSid) constants.'
+                            k_resource:
+                              type: string
+                              description: 'New asset.'
+                            k_staff:
+                              type:
+                                - string
+                                - 'null'
+                              description: 'New staff member.  `null` in a case of asset booking.'
+                            uid_staff:
+                              type:
+                                - string
+                                - 'null'
+                              description: 'New staff member.  `null` in a case of asset booking.'
+                          required:
+                            - dt_date_local
+                            - i_duration
+                            - i_index
+                            - id_conflict
+                            - k_resource
+                            - k_staff
+                            - uid_staff
+                        a_product:
+                          type: object
+                          description: |-
+                            Add-ons to the appointment. Specified for appointment bookings only.
+                            The old format used array keys.  While the new format has each element as an array:
+                          properties:
+                            i_count:
+                              type: integer
+                              format: int32
+                              description: 'The add-on buy count.'
+                            i_count_use:
+                              type: integer
+                              format: int32
+                              description: 'The add-on use count. If not set, then use count is equals to buy count.'
+                            k_shop_product_option:
+                              type: string
+                              description: 'The add-on key.'
+                          required:
+                            - i_count
+                            - k_shop_product_option
+                        a_repeat:
+                          type: object
+                          description: |-
+                            Information for the recurring booking:
+
+                            This will be empty if the appointment isn't booked recurringly.
+                          properties:
+                            a_week:
+                              type: array
+                              description: |-
+                                The days of the week when the appointment repeats. One of the constants of the [ADateWeekSid](#/components/schemas/ADateWeekSid) class.
+                                This will be empty if the appointment doesn't repeat weekly.
+                              items:
+                                type: integer
+                                format: int32
+                            dl_end:
+                              type: string
+                              description: "The date when the appointment's repeat cycle stops. This will be empty if the repeat cycle doesn't stop at a certain date."
+                            i_occurrence:
+                              type: integer
+                              format: int32
+                              description: |-
+                                The number of occurrences after which the appointment's repeat cycle stops.
+                                This will be empty if the repeat cycle doesn't stop after a certain number of occurrences.
+                            i_period:
+                              type: integer
+                              format: int32
+                              description: 'The frequency at which the appointment repeats.'
+                            id_period:
+                              $ref: '#/components/schemas/ADurationSid'
+                              description: 'The measurement unit of `i_period`. One of the [ADurationSid](#/components/schemas/ADurationSid) constants.'
+                            is_month:
+                              type: boolean
+                              description: |-
+                                `true` if the appointment repeats monthly on the same date.
+                                `false` if the appointment repeats monthly on the same day of the week.
+                                `null` if the appointment doesn't repeat monthly.
+                          required:
+                            - i_period
+                            - id_period
+                        a_resource:
+                          type: object
+                          description: |-
+                            The list of assets for the appointment booking.
+                            Keys refer to asset categories. Values are arrays with the next keys:
+
+                            Specify this only for an appointment booking.
+                          properties:
+                            i_index:
+                              type: integer
+                              format: int32
+                              description: 'The asset index on the layout. This is only specified if the asset category has a layout.'
+                            k_resource:
+                              type: string
+                              description: 'The asset.'
+                          required:
+                            - k_resource
+                        a_week:
+                          type: array
+                          description: |-
+                            New days of the week for a weekly `FORWARD` reschedule, constants of [ADateWeekSid](#/components/schemas/ADateWeekSid).
+                            Omitted or empty to keep the current weekdays. Ignored for other scopes.
+                          items:
+                            type: integer
+                            format: int32
+                        dl_edit_from:
                           type: string
-                          description: 'The add-on key.'
-                      required:
-                        - i_count
-                        - k_shop_product_option
-                    a_resource:
-                      type: object
-                      description: |-
-                        The list of assets for the appointment booking.
-                        Keys refer to asset categories. Values are arrays with the next keys:
-                      properties:
+                          description: |-
+                            The start of the date range of a recurring reschedule, in MySQL format in the location's time zone.
+                            Specify this only when `id_edit_range` is [EditRangeSid::RANGE](#/components/schemas/Wl.Appointment.Edit.EditRangeSid):
+                            only the visits of the recurring series on or after this date are rescheduled.
+                        dl_edit_to:
+                          type: string
+                          description: |-
+                            The end of the date range of a recurring reschedule, in MySQL format in the location's time zone.
+                            Specify this only when `id_edit_range` is [EditRangeSid::RANGE](#/components/schemas/Wl.Appointment.Edit.EditRangeSid):
+                            only the visits of the recurring series on or before this date are rescheduled.
+                        dt_date:
+                          type: string
+                          description: "The date/time for the booking in MySQL format in the location's time zone."
+                        i_duration:
+                          type: integer
+                          format: int32
+                          description: 'The duration for the asset booking in minutes. Specify this for separate asset bookings only.'
                         i_index:
                           type: integer
                           format: int32
-                          description: 'The asset index on the layout.'
+                          description: |-
+                            The asset index on the layout.
+                            Specify this for separate asset bookings only and for cases when the asset category only has the layout.
+                        i_provider_parent:
+                          type: integer
+                          format: int32
+                          description: |-
+                            Set it if the entry is an appointment add-on of another appointment. It is the index of the entry of the
+                            appointment in this list, counted from `0`. The appointment must be before the add-on in the list and must
+                            not be an add-on itself. The add-ons of an appointment follow it in the list, in the order of the add-ons
+                            of the appointment, and have the same client and the same staff member, and the start time of every
+                            add-on is the end of the entry before it. The add-ons do not work for a recurring booking, an asset, the
+                            back-to-back booking and the wait list.
+                            Specify this for appointment add-ons only.
+                        id_edit_range:
+                          $ref: '#/components/schemas/Wl.Appointment.Edit.EditRangeSid'
+                          description: |-
+                            The scope of a recurring reschedule. One of the [EditRangeSid](#/components/schemas/Wl.Appointment.Edit.EditRangeSid) constants:
+                            `ONCE` (default) reschedules this visit only; `FORWARD` reschedules this visit and all the following
+                            visits of the recurring series (new weekly days are supplied in `a_week`); `RANGE`
+                            reschedules only the visits inside the `dl_edit_from` / `dl_edit_to` range.
+                            Applied in backend mode only, while rescheduling (the top-level `k_appointment` is set).
+                            A wider-than-`ONCE` scope requires exactly one provider. Its `dt_date` keeps the opened session's
+                            original local date; only the time changes. The repeat frequency and end remain unchanged.
+                        id_gender_staff:
+                          $ref: '#/components/schemas/AGenderSid'
+                          description: |-
+                            The gender of the staff member conducting the appointment. One of the [AGenderSid](#/components/schemas/AGenderSid) constants.
+                            Specify this for appointment bookings only.
+                        id_purchase_item:
+                          $ref: '#/components/schemas/RsPurchaseItemSid'
+                          description: 'Type of the purchase item. One of the [RsPurchaseItemSid](#/components/schemas/RsPurchaseItemSid) constants.'
+                        is_pay_now:
+                          type: boolean
+                          description: |-
+                            `true` if the staff member books and then pays for the booking in the store right after it (Quick Buy).
+                            Then a staff member without the privilege to book clients unpaid for a recurring booking gets the
+                            sessions of a series of less than 25 sessions that stay unpaid as requests, which are removed after an
+                            hour unless they are paid.
+                            `false` for a plain booking: then a staff member without the privilege to book clients unpaid for a
+                            recurring booking is refused a recurring series that would leave any session that is not free unpaid:
+                            with the `recurring-promotion-nx` error for a series of less than 25 sessions, and with the
+                            `recurring-visit-count` error for a series of 25 sessions or more, even when the Purchase Option would
+                            cover it in full, unless every session is free.
+                            For a series of 25 sessions or more only the first session, which is booked at once, can become such
+                            a request. 
+                            What happens when the field is not sent depends on the mode. In the Elevate staff app
+                            ([ModeSid::SPA_BACKEND](#/components/schemas/Wl.Mode.ModeSid)) it is the same as `true`. In the back office web mode
+                            ([ModeSid::WEB_BACKEND](#/components/schemas/Wl.Mode.ModeSid)) the privilege is not checked at all, and both `true` and `false` work as
+                            in the Elevate staff app only when the field is sent. In the other modes the field does not change the
+                            booking.
+                        is_unpaid_force:
+                          type: boolean
+                          description: 'If `true`, the appointment is booked as unpaid. Otherwise, this will be `false` to select an available Purchase Option.'
+                        is_wait_list_unpaid:
+                          type: boolean
+                          description: 'If `true`, appointment waits unpaid.'
+                        json_conflict:
+                          type: string
+                          description: |-
+                            The same information about booking conflicts as `a_conflict`, encoded as one JSON object: keys are
+                            booking dates/times in MySQL format in UTC, values are the objects with the keys described in
+                            `a_conflict`.
+                            When it is not empty, it replaces `a_conflict` of this provider. An empty string, an empty JSON object
+                            and an empty JSON array leave `a_conflict` in effect.
+                            A value that is not a JSON object or array is refused with the `json-invalid` error.
+                            The errors in the entries are reported for `a_conflict`, as for the entries of `a_conflict` itself.
+                            Use it for a long recurring series: every entry of `a_conflict` costs several POST variables, and the
+                            number of the POST variables of one request is limited.
+                        k_login_prize:
+                          type: string
+                          description: "The user's prize."
+                        k_login_promotion:
+                          type: string
+                          description: |-
+                            The user's Purchase Option.
+                            Specify this if you want to use a specific Purchase Option to pay for the booking.
+                            For a recurring booking, the Purchase Option must cover the first session; it pays the sessions it
+                            covers, and the other sessions are booked unpaid.
                         k_resource:
                           type: string
-                          description: 'The asset.'
+                          description: 'The asset booking. Specify this for separate asset bookings only.'
+                        k_service:
+                          type: string
+                          description: 'The appointment booking. Specify this for appointment bookings only.'
+                        k_session_pass:
+                          type: string
+                          description: |-
+                            The user's pass (for example, a membership or a package).
+                            Specify this if you want to set the pass to use to pay for the booking.
+                        k_staff:
+                          type: string
+                          description: |-
+                            The staff member conducting the appointment.
+                            Specify this for appointment bookings only.
+                            deprecated Use `uid_staff`. Available for legacy allow-list only.
+                        uid_staff:
+                          type: string
+                          description: |-
+                            The staff member conducting the appointment.
+                            Specify this for appointment bookings only.
+                        k_staff_date:
+                          type: string
+                          description: |-
+                            The staff member conducting the appointment.
+                            The difference between this and `k_staff` is that this value must be set only in cases
+                            when you want to add customer to an appointment that already exists.
+                            Specify this for appointment bookings only.
+                        uid_staff_date:
+                          type: string
+                          description: |-
+                            The staff member conducting the appointment.
+                            The difference between this and `uid_staff` is that this value must be set only in cases
+                            when you want to add customer to an appointment that already exists.
+                            Specify this for appointment bookings only.
+                        k_timezone:
+                          type: string
+                          description: "The time zone key. This will be 'null' if the time zone used matches the time zone of the location."
+                        text_phone:
+                          type: string
+                          description: |-
+                            The number to call the client at, for a Phone Call appointment. Any format is accepted.
+                            Ignored if the service is not a Phone Call.
+                            Required if the user who books is not staff and neither this user nor the client has a valid cell phone
+                            in the profile. Staff members may leave it empty.
+                            Empty string if not provided.
+                        uid:
+                          type: string
+                          description: |-
+                            User key. 
+                            Specify only in a case of booking for a lof of different users.
+                        url_virtual:
+                          type: string
+                          description: |-
+                            The meeting link for a non-integrated virtual service.
+                            Specify this for appointment bookings only when the service uses a non-integrated virtual provider.
+                            When provided, saved as both join and host link for the appointment.
                       required:
-                        - k_resource
-                    dt_date:
-                      type: string
-                      description: "The date/time for the booking in MySQL format in the location's time zone."
-                    i_duration:
-                      type: integer
-                      format: int32
-                      description: 'The duration for the asset booking in minutes. For separate asset bookings only.'
-                    i_index:
-                      type: integer
-                      format: int32
-                      description: 'The asset index on the layout. For separate asset bookings only.'
-                    id_gender_staff:
-                      $ref: '#/components/schemas/AGenderSid'
-                      description: 'The gender of the staff member. One of the [AGenderSid](#/components/schemas/AGenderSid) constants.'
-                    id_purchase_item:
-                      $ref: '#/components/schemas/RsPurchaseItemSid'
-                      description: 'Type of the purchase item. One of the [RsPurchaseItemSid](#/components/schemas/RsPurchaseItemSid) constants.'
-                    is_unpaid_force:
-                      type: boolean
-                      description: '`true` to book the appointment as unpaid.'
-                    is_wait_list_unpaid:
-                      type: boolean
-                      description: '`true` if appointment waits unpaid.'
-                    k_login_prize:
-                      type: string
-                      description: "The user's prize."
-                    k_login_promotion:
-                      type: string
-                      description: "The user's Purchase Option."
-                    k_resource:
-                      type: string
-                      description: 'The asset. For separate asset bookings only.'
-                    k_service:
-                      type: string
-                      description: 'The appointment service.'
-                    k_session_pass:
-                      type: string
-                      description: "The user's pass."
-                    k_timezone:
-                      type: string
-                      description: 'The time zone key.'
-                    uid_staff:
-                      type: string
-                      description: 'The staff member conducting the appointment.'
-                    uid_staff_date:
-                      type: string
-                      description: |-
-                        The staff member conducting the appointment. Set only when adding a customer
-                        to an existing appointment.
-                    url_virtual:
-                      type: string
-                      description: 'The meeting link for a non-integrated virtual service.'
-                  required:
-                    - dt_date
-                    - k_service
+                        - dt_date
+                        - k_service
                 a_notification:
                   type: object
                   description: 'Information for sending an appointment notification to the new client.'
@@ -102920,17 +103137,16 @@ paths:
                     text_subject:
                       type: string
                       description: 'Email subject.'
-                a_quiz_response:
+                a_paid:
                   type: array
-                  description: |-
-                    The list of quiz response keys.
-                    Key is quiz key.
-                    Value is quiz response key.
+                  description: 'The sum paid without tax for each provider, as [FinishMultipleApi::$a_paid](/Wl/Appointment/Book/Finish/FinishMultiple.json). Only `0` is used.'
                   items:
                     type: string
-                id_class_tab:
-                  $ref: '#/components/schemas/Wl.Classes.Tab.TabSid'
-                  description: 'The booking service type. One of the [TabSid](#/components/schemas/Wl.Classes.Tab.TabSid) constants.'
+                a_quiz_response:
+                  type: array
+                  description: 'The list of quiz response keys, as [FinishMultipleApi::$a_quiz_response](/Wl/Appointment/Book/Finish/FinishMultiple.json).'
+                  items:
+                    type: string
                 id_mode:
                   $ref: '#/components/schemas/Wl.Mode.ModeSid'
                   description: 'The mode type. One of the [ModeSid](#/components/schemas/Wl.Mode.ModeSid) constants.'
@@ -102976,8 +103192,8 @@ paths:
                 - a_book_data
                 - a_notification
                 - a_notification_cancel
+                - a_paid
                 - a_quiz_response
-                - id_class_tab
                 - id_mode
                 - id_visit
                 - is_deny
