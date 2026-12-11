@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261211131423
+  version: 1.1.20261211141025
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -131261,6 +131261,77 @@ paths:
               - string
               - 'null'
           description: 'Statement primary key.'
+      x-instance-get-key: 'k_business,k_statement'
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Thoth/Report/SalesReport/Client/ClientStatementHistoryReport/ClientStatementHistoryPreview.json:
+    get:
+      operationId: Thoth.Report.SalesReport.Client.ClientStatementHistoryReport.ClientStatementHistoryPreview.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  html_statement:
+                    type: string
+                    description: |-
+                      The complete HTML document of the statement, to be shown in an isolated frame.
+
+                      The styles are inline, the logo is embedded as a data URI, and there are no scripts, so the document loads
+                      nothing from outside. The status badges of the transactions have no icon: they keep their colour and text.
+                required:
+                  - html_statement
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Returns the HTML of an account statement.'
+      description: |-
+        Checks that the statement belongs to the business and that the caller has access to the profile of the client,
+        then gives the statement as a complete HTML document for a preview in an isolated frame.
+      tags:
+        - Payments
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+          description: |-
+            Business key. 
+
+            Required: `null` means that it was not passed, and the request is refused.
+        -
+          name: k_statement
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+          description: |-
+            Statement key.
+
+
+            Required: `null` means that it was not passed, and the request is refused.
       x-instance-get-key: 'k_business,k_statement'
       x-rate-limit:
         -
