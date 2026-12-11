@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261211144728
+  version: 1.1.20261211165026
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -134061,6 +134061,22 @@ paths:
             type: string
           description: 'Appointment key. Empty for a new appointment.'
         -
+          name: k_appointment_extend
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            A session of a recurring series to extend. Empty for a booking that does not extend a series.
+
+            Given, the request checks the new sessions of the series as [FinishMultipleApi::$a_book_data](/Wl/Appointment/Book/Finish/FinishMultiple.json) books them
+            (key `k_appointment_extend` of a provider): `dt_date` is the first new session, `a_repeat` has only the new end
+            of the series (`id_end` with `i_occurrence`, the new total of the sessions, or with `dl_end`, the new last day),
+            and the pattern, the staff member and the time of the sessions are the ones of the series. The conflicts are
+            the ones of the new sessions alone. Requires exactly one client, who is the client of the series, a staff
+            member with access to the back office, no `k_appointment` and no `id_edit_range` other than
+            [EditRangeSid::ONCE](#/components/schemas/Wl.Appointment.Edit.EditRangeSid).
+        -
           name: k_location
           in: query
           required: true
@@ -134427,6 +134443,22 @@ paths:
           schema:
             type: string
           description: 'Appointment key. Empty for a new appointment.'
+        -
+          name: k_appointment_extend
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            A session of a recurring series to extend. Empty for a booking that does not extend a series.
+
+            Given, the request checks the new sessions of the series as [FinishMultipleApi::$a_book_data](/Wl/Appointment/Book/Finish/FinishMultiple.json) books them
+            (key `k_appointment_extend` of a provider): `dt_date` is the first new session, `a_repeat` has only the new end
+            of the series (`id_end` with `i_occurrence`, the new total of the sessions, or with `dl_end`, the new last day),
+            and the pattern, the staff member and the time of the sessions are the ones of the series. The conflicts are
+            the ones of the new sessions alone. Requires exactly one client, who is the client of the series, a staff
+            member with access to the back office, no `k_appointment` and no `id_edit_range` other than
+            [EditRangeSid::ONCE](#/components/schemas/Wl.Appointment.Edit.EditRangeSid).
         -
           name: k_location
           in: query
@@ -134832,6 +134864,22 @@ paths:
           schema:
             type: string
           description: 'Appointment key. Empty for a new appointment.'
+        -
+          name: k_appointment_extend
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            A session of a recurring series to extend. Empty for a booking that does not extend a series.
+
+            Given, the request checks the new sessions of the series as [FinishMultipleApi::$a_book_data](/Wl/Appointment/Book/Finish/FinishMultiple.json) books them
+            (key `k_appointment_extend` of a provider): `dt_date` is the first new session, `a_repeat` has only the new end
+            of the series (`id_end` with `i_occurrence`, the new total of the sessions, or with `dl_end`, the new last day),
+            and the pattern, the staff member and the time of the sessions are the ones of the series. The conflicts are
+            the ones of the new sessions alone. Requires exactly one client, who is the client of the series, a staff
+            member with access to the back office, no `k_appointment` and no `id_edit_range` other than
+            [EditRangeSid::ONCE](#/components/schemas/Wl.Appointment.Edit.EditRangeSid).
         -
           name: k_location
           in: query
@@ -144680,6 +144728,31 @@ paths:
                             The errors in the entries are reported for `a_conflict`, as for the entries of `a_conflict` itself.
                             Use it for a long recurring series: every entry of `a_conflict` costs several POST variables, and the
                             number of the POST variables of one request is limited.
+                        k_appointment_extend:
+                          type: string
+                          description: |-
+                            The extend of a recurring series: a session of the series, whose end is moved to later. 
+                            The new sessions join the same series. `dt_date` is the first new session, in the time zone of the
+                            location, and `a_repeat` has only the new end: `id_end` with `i_occurrence`, the new total of the sessions
+                            of the series, for a series of a number of sessions (at most 255), or with `dl_end`, the new last day,
+                            for a series of a date. Only the end is sent: the day, the time and the staff member of the new sessions
+                            are the ones of the series, and `i_period`, `id_period`, `a_week` and `is_month`, if sent, must be the
+                            ones of the series. The series must end by a number of sessions or by a date, and must not be cancelled.
+                            Payment, Pay with and notifications are the ones of any recurring booking. A series of 25 new sessions
+                            or more is finished by a task, as a new series is.
+                            Works only in the staff modes, for a new booking of one client who is the client of the series, with
+                            exactly one provider: not together with the top-level `k_appointment` or `id_edit_range`. Such a request
+                            is refused with the error `extend-access`.
+                            The request is refused with the error `extend-series-invalid` (the series is not found, is cancelled or
+                            never ends), `extend-client` (the client is not the client of the series), `extend-pattern-changed`
+                            (the pattern, the day or the time is not the one of the series), `extend-count-small` (the new total is
+                            not more than the series has), `extend-count-limit` (the total is more than 255), `extend-date-invalid`
+                            (the date is not after the end of the series, leaves a gap, or the new last day is before the first new
+                            session), `extend-date-past` (the first new session is in the past) or `end-invalid` (both
+                            `i_occurrence` and `dl_end` are sent, or the end is not the one the series has).
+                            The same key, with the same values, is the input of the conflict check
+                            [Conflict56Api::$k_appointment_extend](/Wl/Appointment/Book/Conflict/Conflict56.json).
+                            Omitted or empty if the booking does not extend a series.
                         k_appointment_over:
                           type: string
                           description: |-
@@ -146063,6 +146136,31 @@ paths:
                             The errors in the entries are reported for `a_conflict`, as for the entries of `a_conflict` itself.
                             Use it for a long recurring series: every entry of `a_conflict` costs several POST variables, and the
                             number of the POST variables of one request is limited.
+                        k_appointment_extend:
+                          type: string
+                          description: |-
+                            The extend of a recurring series: a session of the series, whose end is moved to later. 
+                            The new sessions join the same series. `dt_date` is the first new session, in the time zone of the
+                            location, and `a_repeat` has only the new end: `id_end` with `i_occurrence`, the new total of the sessions
+                            of the series, for a series of a number of sessions (at most 255), or with `dl_end`, the new last day,
+                            for a series of a date. Only the end is sent: the day, the time and the staff member of the new sessions
+                            are the ones of the series, and `i_period`, `id_period`, `a_week` and `is_month`, if sent, must be the
+                            ones of the series. The series must end by a number of sessions or by a date, and must not be cancelled.
+                            Payment, Pay with and notifications are the ones of any recurring booking. A series of 25 new sessions
+                            or more is finished by a task, as a new series is.
+                            Works only in the staff modes, for a new booking of one client who is the client of the series, with
+                            exactly one provider: not together with the top-level `k_appointment` or `id_edit_range`. Such a request
+                            is refused with the error `extend-access`.
+                            The request is refused with the error `extend-series-invalid` (the series is not found, is cancelled or
+                            never ends), `extend-client` (the client is not the client of the series), `extend-pattern-changed`
+                            (the pattern, the day or the time is not the one of the series), `extend-count-small` (the new total is
+                            not more than the series has), `extend-count-limit` (the total is more than 255), `extend-date-invalid`
+                            (the date is not after the end of the series, leaves a gap, or the new last day is before the first new
+                            session), `extend-date-past` (the first new session is in the past) or `end-invalid` (both
+                            `i_occurrence` and `dl_end` are sent, or the end is not the one the series has).
+                            The same key, with the same values, is the input of the conflict check
+                            [Conflict56Api::$k_appointment_extend](/Wl/Appointment/Book/Conflict/Conflict56.json).
+                            Omitted or empty if the booking does not extend a series.
                         k_appointment_over:
                           type: string
                           description: |-
@@ -163062,7 +163160,7 @@ paths:
                     type: array
                     description: |-
                       The time zones that the batch report may be set to: the zones of the locale of the business, with the saved zone
-                      of the batch report, as the Store Settings page lists them (`\AGeoTimezoneView`). All the zones where the locale
+                      of the batch report, as the Store Settings page lists them (). All the zones where the locale
                       has none. Empty while the batch report is not available ([StoreSettingApi::$is_batch_available](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json)).
 
                       Each element: 
@@ -163475,7 +163573,7 @@ paths:
                     type: string
                     description: |-
                       The current date and time in the timezone of the batch report, in the format of the locale of the business, with
-                      the abbreviation of the timezone. Empty if the business has no such timezone.
+                      the abbreviation of the timezone, for example `12/10/2026 1:30 PM EST`. Empty if the business has no such timezone.
                   url_discount_code:
                     type: string
                     description: |-
@@ -163715,7 +163813,7 @@ paths:
                     type: array
                     description: |-
                       The time zones that the batch report may be set to: the zones of the locale of the business, with the saved zone
-                      of the batch report, as the Store Settings page lists them (`\AGeoTimezoneView`). All the zones where the locale
+                      of the batch report, as the Store Settings page lists them (). All the zones where the locale
                       has none. Empty while the batch report is not available ([StoreSettingApi::$is_batch_available](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json)).
 
                       Each element: 
@@ -164128,7 +164226,7 @@ paths:
                     type: string
                     description: |-
                       The current date and time in the timezone of the batch report, in the format of the locale of the business, with
-                      the abbreviation of the timezone. Empty if the business has no such timezone.
+                      the abbreviation of the timezone, for example `12/10/2026 1:30 PM EST`. Empty if the business has no such timezone.
                   url_discount_code:
                     type: string
                     description: |-
@@ -176419,6 +176517,13 @@ components:
         - 1744 (`Wl\Staff\Pay\Report\StaffPayDetailReport`): Report to show detailed list of instructor's classes and payments for these classes.
         - 1751 (`Wl\Staff\Pay\Report\StaffPaySummaryReport`): "Payroll Summary" report.
         - 1971 (`Wl\Staff\Pay\Report\StaffPayDetailWithUpcomingReport`): Special version of the report to calculate upcoming visits revenue.
+        - 2645 (`Wl\Appointment\Repeat\Report\RepeatReport`): The report "Recurring Appointments": every recurring series of the business with its next session and its end.
+
+          The rows are built by SeriesList: the series that are not cancelled and have a session in the range of the
+          report, or that ended in the 30 days before today. Which tile a series is in, and how the filters take the series, is
+          decision 7 of `namespace.Wl/Appointment/Repeat/doc/recurring-report-design.md`.
+
+          The page of the report is [RepeatReportController](#/components/schemas/Wl.Report.View.ReportViewControllerSingleAbstract), its SPA is `RepeatReportSpa.js`.
         - 2193 (`Wl\Sms\History\Report\SmsHistoryReport`): "SMS History" report.
         - 1628 (`Wl\Visit\Remain\Report\VisitRemainReport`): "Visits Remaining" report.
         - 1603 (`Wl\Visit\Revenue\Report\VisitRevenueServiceReport`): "Service Revenue Summary" report.
@@ -176558,6 +176663,7 @@ components:
         - 1744
         - 1751
         - 1971
+        - 2645
         - 2193
         - 1628
         - 1603
@@ -176650,6 +176756,7 @@ components:
         - Wl\Staff\Pay\Report\StaffPayDetailReport
         - Wl\Staff\Pay\Report\StaffPaySummaryReport
         - Wl\Staff\Pay\Report\StaffPayDetailWithUpcomingReport
+        - Wl\Appointment\Repeat\Report\RepeatReport
         - Wl\Sms\History\Report\SmsHistoryReport
         - Wl\Visit\Remain\Report\VisitRemainReport
         - Wl\Visit\Revenue\Report\VisitRevenueServiceReport
@@ -176780,6 +176887,14 @@ components:
         - "Report to show detailed list of instructor's classes and payments for these classes."
         - '"Payroll Summary" report.'
         - 'Special version of the report to calculate upcoming visits revenue.'
+        - |-
+          The report "Recurring Appointments": every recurring series of the business with its next session and its end.
+
+          The rows are built by {@link \Wl\Appointment\Repeat\Report\SeriesList}: the series that are not cancelled and have a session in the range of the
+          report, or that ended in the 30 days before today. Which tile a series is in, and how the filters take the series, is
+          decision 7 of `namespace.Wl/Appointment/Repeat/doc/recurring-report-design.md`.
+
+          The page of the report is {@link \Wl\Appointment\Repeat\Report\RepeatReportController}, its SPA is `RepeatReportSpa.js`.
         - '"SMS History" report.'
         - '"Visits Remaining" report.'
         - '"Service Revenue Summary" report.'
@@ -184047,6 +184162,7 @@ components:
           Is developed as microservice. This class only provides access validation and URL generation.
         - 1745 (`Wl\Staff\Pay\Report\StaffPayDetailReportController`): Controller for "Payroll Details".
         - 1752 (`Wl\Staff\Pay\Report\StaffPaySummaryReportController`): Controller for "Payroll Summary".
+        - 2646 (`Wl\Appointment\Repeat\Report\RepeatReportController`): Page of the report "Recurring Appointments". The table of the series of the business.
         - 2194 (`Wl\Sms\History\Report\SmsHistoryReportController`): "SMS History" report controller.
         - 1629 (`Wl\Visit\Remain\Report\VisitRemainReportController`): "Visits Remaining" report page controller. Table representation.
         - 1607 (`Wl\Visit\Revenue\Report\VisitRevenueDetailReportController`): Controller for "Revenue by Service" report.
@@ -184163,6 +184279,7 @@ components:
         - 2623
         - 1745
         - 1752
+        - 2646
         - 2194
         - 1629
         - 1607
@@ -184277,6 +184394,7 @@ components:
         - Wl\Purchase\Franchise\Membership\FranchiseSummaryReportController
         - Wl\Staff\Pay\Report\StaffPayDetailReportController
         - Wl\Staff\Pay\Report\StaffPaySummaryReportController
+        - Wl\Appointment\Repeat\Report\RepeatReportController
         - Wl\Sms\History\Report\SmsHistoryReportController
         - Wl\Visit\Remain\Report\VisitRemainReportController
         - Wl\Visit\Revenue\Report\VisitRevenueDetailReportController
@@ -184412,6 +184530,7 @@ components:
           Is developed as microservice. This class only provides access validation and URL generation.
         - 'Controller for "Payroll Details".'
         - 'Controller for "Payroll Summary".'
+        - 'Page of the report "Recurring Appointments". The table of the series of the business.'
         - '"SMS History" report controller.'
         - '"Visits Remaining" report page controller. Table representation.'
         - 'Controller for "Revenue by Service" report.'
