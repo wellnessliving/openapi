@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261210120117
+  version: 1.1.20261211050801
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -13245,7 +13245,8 @@ paths:
                           type: string
                           description: |-
                             Total paid for the tickets of the order after discounts and with taxes, net of refunds, with the currency
-                            [TicketListApi::$k_currency](/Wl/Ticket/TicketList.json). Decimal string.
+                            [TicketListApi::$k_currency](/Wl/Ticket/TicketList.json). The surcharge of the purchase is not included, see `m_surcharge`.
+                            Decimal string.
                         text_contract_skip_staff:
                           type:
                             - string
@@ -61171,8 +61172,8 @@ paths:
       summary: 'Returns current user profile information.'
       description: |-
         Returns the profile field definitions and current values for the specified user, or an empty
-         structure when creating a new account. Used to populate the profile edit form with the
-         correct fields, validation rules, and inheritance options for the business.
+        structure when creating a new account. Used to populate the profile edit form with the
+        correct fields, validation rules, and inheritance options for the business.
       tags:
         - Profile
       parameters:
@@ -61351,8 +61352,8 @@ paths:
       summary: 'Creates a new user.'
       description: |-
         Registers a new user in the business using the submitted profile field values, enforces
-         IP-based registration rate limiting, and handles family relations and phone or address
-         inheritance. Returns the identifier of the newly created account.
+        IP-based registration rate limiting, and handles family relations and phone or address
+        inheritance. Returns the identifier of the newly created account.
       tags:
         - Profile
       parameters:
@@ -61493,6 +61494,9 @@ paths:
                     - 'null'
                   description: |-
                     Family relation data for the newly created user.
+                    When the email of the new user is their own (not inherited), it must not belong to any user; otherwise the
+                    error `mail-exists` is returned. Not checked when an existing profile is added by
+                    [EditApi::$uid_existed](/Wl/Profile/Edit/Edit.json) or [EditApi::$text_business_uid_key](/Wl/Profile/Edit/Edit.json).
                     `null` if no family relation is required:
                   properties:
                     id_family_relation:
@@ -61574,7 +61578,7 @@ paths:
                   type: boolean
                   description: |-
                     `true` - user was shown checkboxes to subscribe to marketing and transactional sms messages.
-                      This means we need to modify his subscription based on the values in these fields.
+                    This means we need to modify his subscription based on the values in these fields.
                     `false` - otherwise. This means we should not change subscription settings.
                 is_sms_subscription_transactional:
                   type: boolean
@@ -61624,7 +61628,7 @@ paths:
       summary: 'Updates values of profile fields.'
       description: |-
         Saves the updated profile field values for the existing user, propagates phone and address
-         inheritance changes, triggers relevant notifications, and re-indexes the user for search.
+        inheritance changes, triggers relevant notifications, and re-indexes the user for search.
       tags:
         - Profile
       parameters:
@@ -62027,8 +62031,8 @@ paths:
       summary: 'Returns current user profile information.'
       description: |-
         Returns the profile field definitions and current values for the specified user, or an empty
-         structure when creating a new account. Used to populate the profile edit form with the
-         correct fields, validation rules, and inheritance options for the business.
+        structure when creating a new account. Used to populate the profile edit form with the
+        correct fields, validation rules, and inheritance options for the business.
       tags:
         - Profile
       parameters:
@@ -62214,8 +62218,8 @@ paths:
       summary: 'Creates a new user.'
       description: |-
         Registers a new user in the business using the submitted profile field values, enforces
-         IP-based registration rate limiting, and handles family relations and phone or address
-         inheritance. Returns the identifier of the newly created account.
+        IP-based registration rate limiting, and handles family relations and phone or address
+        inheritance. Returns the identifier of the newly created account.
       tags:
         - Profile
       parameters:
@@ -62356,6 +62360,9 @@ paths:
                     - 'null'
                   description: |-
                     Family relation data for the newly created user.
+                    When the email of the new user is their own (not inherited), it must not belong to any user; otherwise the
+                    error `mail-exists` is returned. Not checked when an existing profile is added by
+                    [EditApi::$uid_existed](/Wl/Profile/Edit/Edit.json) or [EditApi::$text_business_uid_key](/Wl/Profile/Edit/Edit.json).
                     `null` if no family relation is required:
                   properties:
                     id_family_relation:
@@ -62437,7 +62444,7 @@ paths:
                   type: boolean
                   description: |-
                     `true` - user was shown checkboxes to subscribe to marketing and transactional sms messages.
-                      This means we need to modify his subscription based on the values in these fields.
+                    This means we need to modify his subscription based on the values in these fields.
                     `false` - otherwise. This means we should not change subscription settings.
                 is_sms_subscription_transactional:
                   type: boolean
@@ -62487,7 +62494,7 @@ paths:
       summary: 'Updates values of profile fields.'
       description: |-
         Saves the updated profile field values for the existing user, propagates phone and address
-         inheritance changes, triggers relevant notifications, and re-indexes the user for search.
+        inheritance changes, triggers relevant notifications, and re-indexes the user for search.
       tags:
         - Profile
       parameters:
@@ -67240,6 +67247,9 @@ paths:
 
                       Each key is a date string in `YYYY-MM-DD` format (local date in the business time zone).
                       Each value is an empty array reserved for future use.
+
+                      [ClassList68Api::$hide_past](/Wl/Schedule/ClassList/ClassList68.json) does not change this list: the days of the sessions that have ended stay
+                      listed.
                     additionalProperties:
                       type: array
                   a_quick:
@@ -67255,6 +67265,9 @@ paths:
                       - [ClassList68Api::$a_event](/Wl/Schedule/ClassList/ClassList68.json);
                       - [ClassList68Api::$show_class](/Wl/Schedule/ClassList/ClassList68.json);
                       - [ClassList68Api::$show_event](/Wl/Schedule/ClassList/ClassList68.json).
+
+                      If [ClassList68Api::$hide_past](/Wl/Schedule/ClassList/ClassList68.json) is `true`, the sessions that have ended are not counted, and a class or an
+                      event that has no other sessions is not listed, whatever the selection of the classes and the events is.
                     properties:
                       text_type:
                         type: string
@@ -67719,6 +67732,9 @@ paths:
                     May be empty when [ClassList68Api::$a_event](/Wl/Schedule/ClassList/ClassList68.json) is not empty: then the day before the earliest start date of
                     these events is used, or today if none of them has a start date.
                     Otherwise, it is required.
+
+                    If [ClassList68Api::$show_cancel](/Wl/Schedule/ClassList/ClassList68.json) is `true`, the dates of an event are the dates of all its sessions that
+                    are not removed, the canceled ones included. Otherwise, they are the dates of its sessions that are not canceled.
                 dt_end:
                   type: string
                   format: date-time
@@ -67727,6 +67743,18 @@ paths:
 
                     If left empty and [ClassList68Api::$a_event](/Wl/Schedule/ClassList/ClassList68.json) is not empty, the day after the latest end date of these
                     events is used.
+                    If [ClassList68Api::$show_cancel](/Wl/Schedule/ClassList/ClassList68.json) is `true`, the dates of an event are the dates of all its sessions that
+                    are not removed, the canceled ones included. Otherwise, they are the dates of its sessions that are not canceled.
+                hide_past:
+                  type: boolean
+                  description: |-
+                    If `true`, the sessions that have ended are not returned in [ClassList68Api::$a_session](/Wl/Schedule/ClassList/ClassList68.json) and are not
+                    counted in [ClassList68Api::$a_quick](/Wl/Schedule/ClassList/ClassList68.json), while [ClassList68Api::$a_calendar](/Wl/Schedule/ClassList/ClassList68.json) still lists their days.
+                    A session has ended when its end, the start `dt_date` in UTC plus `i_duration` minutes, is before the current
+                    time. A session that has started and has not ended yet is returned.
+                    This holds for the canceled sessions of [ClassList68Api::$show_cancel](/Wl/Schedule/ClassList/ClassList68.json) as well.
+
+                    If `false`, the sessions that have ended are returned and counted as all the other sessions.
                 id_class_tab:
                   $ref: '#/components/schemas/Wl.Classes.Tab.TabSid'
                   description: |-
@@ -67796,7 +67824,24 @@ paths:
                     listing calls are not slowed down; enable it only when the caller actually needs these fields.
                 show_cancel:
                   type: boolean
-                  description: "If `true`, canceled sessions will be returned. If `false`, canceled sessions won't be returned."
+                  description: |-
+                    If `true`, canceled sessions will be returned. If `false`, canceled sessions won't be returned.
+
+                    Only the canceled sessions that are shown on the schedule are returned, unless
+                    [ClassList68Api::$show_cancel_all](/Wl/Schedule/ClassList/ClassList68.json) is `true`.
+                show_cancel_all:
+                  type: boolean
+                  description: |-
+                    If `true` together with [ClassList68Api::$show_cancel](/Wl/Schedule/ClassList/ClassList68.json) and a non-empty [ClassList68Api::$a_event](/Wl/Schedule/ClassList/ClassList68.json),
+                    canceled sessions are returned whether they are shown on the schedule or not: also the sessions canceled with
+                    the option "Display as canceled on schedule" turned off.
+                    If [ClassList68Api::$a_event](/Wl/Schedule/ClassList/ClassList68.json) is empty, or [ClassList68Api::$show_cancel](/Wl/Schedule/ClassList/ClassList68.json) is `false`, this flag has
+                    no effect on the list.
+
+                    If `true`, the current user must be signed in and have access to the backend of the business of
+                    [ClassList68Api::$k_business](/Wl/Schedule/ClassList/ClassList68.json), otherwise the request fails with the error `access-backend`.
+
+                    If `false`, the canceled sessions are returned as [ClassList68Api::$show_cancel](/Wl/Schedule/ClassList/ClassList68.json) says.
                 show_class:
                   type: boolean
                   description: 'If `true`, classes will be included in the response. `false` - otherwise.'
@@ -67828,6 +67873,7 @@ paths:
                 - a_time
                 - dt_date
                 - dt_end
+                - hide_past
                 - is_response_short
                 - is_tab_all
                 - k_business
@@ -67836,6 +67882,7 @@ paths:
                 - s_staff_uid
                 - show_book_status
                 - show_cancel
+                - show_cancel_all
                 - show_class
                 - show_event
                 - show_quick_filter
@@ -101200,6 +101247,8 @@ paths:
                           description: |-
                             The user's pass (for example, a membership or a package).
                             Specify this if you want to set the pass to use to pay for the booking.
+                            On a recurring booking (`a_repeat`), the pass pays only the first session of the series, and the other
+                            sessions are booked unpaid.
                         k_staff:
                           type: string
                           description: |-
@@ -103177,6 +103226,8 @@ paths:
                           description: |-
                             The user's pass (for example, a membership or a package).
                             Specify this if you want to set the pass to use to pay for the booking.
+                            On a recurring booking (`a_repeat`), the pass pays only the first session of the series, and the other
+                            sessions are booked unpaid.
                         k_staff:
                           type: string
                           description: |-
@@ -107693,7 +107744,7 @@ paths:
 
                       * Keys are provider indexes from [PaymentMultipleApi::$a_book_data](/Wl/Appointment/Book/Payment/PaymentMultiple.json).
                       * Values are the tax in the amount of [PaymentMultipleApi::$a_due_visit](/Wl/Appointment/Book/Payment/PaymentMultiple.json), or `0.00` if nothing is due at
-                        the appointment.
+                      the appointment.
                     items:
                       type: string
                   a_due_visit_unknown:
@@ -107703,8 +107754,8 @@ paths:
 
                       * Keys are provider indexes from [PaymentMultipleApi::$a_book_data](/Wl/Appointment/Book/Payment/PaymentMultiple.json).
                       * Values are `true` if the price of the service is hidden or varies, so
-                        [PaymentMultipleApi::$a_due_visit](/Wl/Appointment/Book/Payment/PaymentMultiple.json) has only the add-ons, and the client pays the service at the visit
-                        as well. Otherwise, `false`.
+                      [PaymentMultipleApi::$a_due_visit](/Wl/Appointment/Book/Payment/PaymentMultiple.json) has only the add-ons, and the client pays the service at the visit
+                      as well. Otherwise, `false`.
                     items:
                       type: boolean
                   a_promotion_data:
@@ -107842,7 +107893,7 @@ paths:
 
                       * Keys are provider indexes from [PaymentMultipleApi::$a_book_data](/Wl/Appointment/Book/Payment/PaymentMultiple.json).
                       * Values are the total amount for the corresponding provider, or `0.00` if the provider has nothing to pay.
-                        The amount due at the appointment is in [PaymentMultipleApi::$a_due_visit](/Wl/Appointment/Book/Payment/PaymentMultiple.json).
+                      The amount due at the appointment is in [PaymentMultipleApi::$a_due_visit](/Wl/Appointment/Book/Payment/PaymentMultiple.json).
                     items:
                       type: string
                   is_due_visit_unknown:
@@ -107958,9 +108009,9 @@ paths:
       summary: 'Calculates pricing information for a batch of appointment bookings, including taxes, discounts, surcharges, and per-provider totals.'
       description: |-
         Returns the full pricing breakdown for all providers specified in the booking data, including
-         available Purchase Options, applicable discount codes, surcharge amounts, and the final total
-         for each provider. Intended to be called before submitting payment so the client side can
-         display a pricing summary.
+        available Purchase Options, applicable discount codes, surcharge amounts, and the final total
+        for each provider. Intended to be called before submitting payment so the client side can
+        display a pricing summary.
       tags:
         - Appointments
       parameters:
@@ -108213,8 +108264,8 @@ paths:
       summary: 'Allows to pay an appointment or appointment purchase option for the client.'
       description: |-
         Accepts payment method and multi-provider booking data, charges the client for all appointments
-         or selected Purchase Options in the batch, and records the transactions. Requires the client
-         to be authenticated and each provider entry to include a valid service or asset key with date.
+        or selected Purchase Options in the batch, and records the transactions. Requires the client
+        to be authenticated and each provider entry to include a valid service or asset key with date.
       tags:
         - Appointments
       parameters:
