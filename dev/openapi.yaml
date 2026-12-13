@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261212011604
+  version: 1.1.20261213123553
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -3892,6 +3892,18 @@ paths:
       description: |-
         Validates the recipient address, business email, subject, and HTML content, then saves the email pattern
         and dispatches the message to the specified recipient. Rate limiting is applied per hour and per minute.
+
+        The keys of the staff member in the data of a mail to a staff member are checked: the API returns
+        `staff-uid-syntax` or `staff-key-syntax` for a value that is not a key, `staff-uid-nx` or `staff-key-nx` for a key
+        that no staff member has, and `staff-key-mismatch` for `k_staff` and `uid_staff` (`k_staff_old` and
+        `uid_staff_old`) of different staff members. 
+
+        The keys of the records in the data of a mail to a staff member are checked to belong to the business of the
+        request: the API returns `appointment-syntax`, `class-syntax`, `enrollment-syntax`, `location-syntax`,
+        `resource-syntax`, `service-syntax`, `task-syntax` or `visit-syntax` for a value that is not a key, and
+        `appointment-business`, `class-business`, `enrollment-business`, `location-business`, `resource-business`,
+        `service-business`, `staff-business`, `task-business` or `visit-business` for a key that the business has no
+        record of.
       tags:
         - Email
       parameters:
@@ -4097,18 +4109,22 @@ paths:
                              In other cases - read further.
                         k_staff:
                           type: string
+                          description: 'Deprecated, use `uid_staff`. Key of the other staff member that `uid_staff` describes.'
+                        k_staff_old:
+                          type: string
+                          description: 'Deprecated, use `uid_staff_old`. Key of the substituted staff member.'
+                        uid_staff:
+                          type: string
                           description: |-
                             If you want to send an appointment cancellation email to some other staff(business owner) - use his
-                             `k_staff` in addition to `k_appointment`
-                        k_staff_old:
+                             user key in addition to `k_appointment`.
+                        uid_staff_old:
                           type: string
                           description: |-
                             In case you want to send an appointment cancellation email to substituted staff - pass his
-                             `k_staff` as `k_staff_old` in addition to `k_appointment`
+                             user key as `uid_staff_old` in addition to `k_appointment`.
                       required:
                         - k_appointment
-                        - k_staff
-                        - k_staff_old
                     -
                       type: object
                       title: 'appointment-cancel-staff-user (id_mail 80)'
@@ -4298,13 +4314,16 @@ paths:
                           description: 'Key of the service of the appointment.'
                         k_staff:
                           type: string
-                          description: 'Key of the staff member who is notified.'
+                          description: 'Deprecated, use `uid_staff`. Key of the staff member who is notified.'
+                        uid_staff:
+                          type: string
+                          description: 'User key of the staff member who is notified.'
                       required:
                         - dt_date
                         - k_appointment
                         - k_location
                         - k_service
-                        - k_staff
+                        - uid_staff
                     -
                       type: object
                       title: 'appointment-change-user (id_mail 37)'
@@ -4338,18 +4357,22 @@ paths:
                           description: 'Key of the business to which the appointment belongs.'
                         k_staff:
                           type: string
-                          description: |-
-                            Optional. Key of the staff member who is notified. 
-                            If empty, the staff member assigned to the appointment is used; if there is none, the email is not formed.
+                          description: 'Optional. Deprecated, use `uid_staff`. Key of the staff member who is notified.'
                         k_visit:
                           type: string
                           description: 'Optional. Key of the visit.'
+                        uid_staff:
+                          type: string
+                          description: |-
+                            Optional. User key of the staff member who is notified. 
+                            If empty, the staff member assigned to the appointment is used; if there is none, the email is not formed.
                       required:
                         - a_asset
                         - k_appointment
                         - k_business
                         - k_staff
                         - k_visit
+                        - uid_staff
                     -
                       type: object
                       title: 'appointment-create-user (id_mail 30)'
@@ -4461,27 +4484,26 @@ paths:
                       title: 'appointment-repeat-cancel-staff (id_mail 105)'
                       properties:
                         a_visit:
-                          type: object
+                          type: array
                           description: |-
-                            List of visit IDs for canceling the reservation. Optional. If it is empty or not set, the e-mail is not
-                            formed and `false` is returned. Each element:
-                          properties:
-                            k_visit:
-                              type: string
-                              description: 'Visit key.'
-                          required:
-                            - k_visit
+                            Keys of the visits of the canceled reservation. 
+                            Optional. If it is empty or not set, the e-mail is not formed and `false` is returned.
+                          items:
+                            type: string
                         k_business:
                           type: string
                           description: 'Business key.  Required.'
                         k_staff:
                           type: string
+                          description: 'Deprecated, use `uid_staff`. Key of the staff member who receives the e-mail.'
+                        uid_staff:
+                          type: string
                           description: |-
-                            Key of the staff member who receives the e-mail. 
+                            User key of the staff member who receives the e-mail. 
                             Required.
                       required:
                         - k_business
-                        - k_staff
+                        - uid_staff
                     -
                       type: object
                       title: 'appointment-repeat-cancel-user (id_mail 131)'
@@ -4561,6 +4583,14 @@ paths:
                         k_appointment:
                           type: string
                           description: 'Appointment ID.'
+                        k_staff:
+                          type: string
+                          description: 'Deprecated, use `uid_staff`. Key of the staff member who is notified.'
+                        uid_staff:
+                          type: string
+                          description: |-
+                            User key of the staff member who is notified. 
+                            If empty, the staff member assigned to the appointment is notified.
                       required:
                         - is_send_force
                         - k_appointment
@@ -4687,7 +4717,7 @@ paths:
                           description: 'Business key.'
                         k_staff:
                           type: string
-                          description: 'Staff key.'
+                          description: 'Optional. Deprecated, use `uid_staff`. Staff key.'
                         k_visit:
                           type: string
                           description: 'Visit key (book ID).'
@@ -4699,6 +4729,9 @@ paths:
                           description: |-
                             Optional. Key of the client user. If empty, the default user settings are used to build the e-mail, and `uid`
                             of the result is an empty string.
+                        uid_staff:
+                          type: string
+                          description: 'User key of the staff member.'
                       required:
                         - is_secondary
                         - k_business
@@ -4706,6 +4739,7 @@ paths:
                         - k_visit
                         - s_mail
                         - uid
+                        - uid_staff
                     -
                       type: object
                       title: 'book-cancel (id_mail 210)'
@@ -4799,8 +4833,8 @@ paths:
                         is_own:
                           type: boolean
                           description: |-
-                            Optional. `true` - the schedule is derived for the staff member `k_staff` only; `false` or not set - for all
-                            staff.
+                            Optional. `true` - the schedule is derived for the staff member `uid_staff` only; `false` or not set - for
+                            all staff.
                         is_secondary:
                           type: boolean
                           description: |-
@@ -4827,9 +4861,7 @@ paths:
                             read it; it is used when the e-mail is built from its pattern.
                         k_staff:
                           type: string
-                          description: |-
-                            Optional. Staff key.  Required if `is_own` is set or if `uid` is
-                            empty.
+                          description: 'Optional. Deprecated, use `uid_staff`. Staff key.'
                         k_visit:
                           type: string
                           description: |-
@@ -4842,7 +4874,12 @@ paths:
                           type: string
                           description: |-
                             Optional. Key of the client user. It is derived automatically when `k_visit` or `k_enrollment_book` is set.
-                            If it is empty, the e-mail is built for the staff member `k_staff`.
+                            If it is empty, the e-mail is built for the staff member `uid_staff`.
+                        uid_staff:
+                          type: string
+                          description: |-
+                            Optional. User key of the staff member.  Required
+                            if `is_own` is set or if `uid` is empty.
                       required:
                         - a_asset
                         - is_calendar_attachment
@@ -4857,6 +4894,7 @@ paths:
                         - k_visit
                         - s_mail
                         - uid
+                        - uid_staff
                     -
                       type: object
                       title: 'book-cancel-enrollment-session (id_mail 128)'
@@ -4967,8 +5005,8 @@ paths:
                         is_own:
                           type: boolean
                           description: |-
-                            Optional. `true` - the schedule is derived for the staff member `k_staff` only; `false` or not set - for all
-                            staff.
+                            Optional. `true` - the schedule is derived for the staff member `uid_staff` only; `false` or not set - for
+                            all staff.
                         is_secondary:
                           type: boolean
                           description: |-
@@ -4995,9 +5033,7 @@ paths:
                             read it; it is used when the e-mail is built from its pattern.
                         k_staff:
                           type: string
-                          description: |-
-                            Optional. Staff key.  Required if `is_own` is set or if `uid` is
-                            empty.
+                          description: 'Optional. Deprecated, use `uid_staff`. Staff key.'
                         k_visit:
                           type: string
                           description: |-
@@ -5010,7 +5046,12 @@ paths:
                           type: string
                           description: |-
                             Optional. Key of the client user. It is derived automatically when `k_visit` or `k_enrollment_book` is set.
-                            If it is empty, the e-mail is built for the staff member `k_staff`.
+                            If it is empty, the e-mail is built for the staff member `uid_staff`.
+                        uid_staff:
+                          type: string
+                          description: |-
+                            Optional. User key of the staff member.  Required
+                            if `is_own` is set or if `uid` is empty.
                       required:
                         - a_asset
                         - is_calendar_attachment
@@ -5025,6 +5066,7 @@ paths:
                         - k_visit
                         - s_mail
                         - uid
+                        - uid_staff
                     -
                       type: object
                       title: 'book-cancel-penalty-class (id_mail 4)'
@@ -5099,8 +5141,8 @@ paths:
                         is_own:
                           type: boolean
                           description: |-
-                            Optional. `true` - the schedule is derived for the staff member `k_staff` only; `false` or not set - for all
-                            staff.
+                            Optional. `true` - the schedule is derived for the staff member `uid_staff` only; `false` or not set - for
+                            all staff.
                         is_secondary:
                           type: boolean
                           description: |-
@@ -5127,9 +5169,7 @@ paths:
                             read it; it is used when the e-mail is built from its pattern.
                         k_staff:
                           type: string
-                          description: |-
-                            Optional. Staff key.  Required if `is_own` is set or if `uid` is
-                            empty.
+                          description: 'Optional. Deprecated, use `uid_staff`. Staff key.'
                         k_visit:
                           type: string
                           description: |-
@@ -5142,7 +5182,12 @@ paths:
                           type: string
                           description: |-
                             Optional. Key of the client user. It is derived automatically when `k_visit` or `k_enrollment_book` is set.
-                            If it is empty, the e-mail is built for the staff member `k_staff`.
+                            If it is empty, the e-mail is built for the staff member `uid_staff`.
+                        uid_staff:
+                          type: string
+                          description: |-
+                            Optional. User key of the staff member.  Required
+                            if `is_own` is set or if `uid` is empty.
                       required:
                         - a_asset
                         - is_calendar_attachment
@@ -5157,6 +5202,7 @@ paths:
                         - k_visit
                         - s_mail
                         - uid
+                        - uid_staff
                     -
                       type: object
                       title: 'book-cancel-staff (id_mail 48)'
@@ -5179,7 +5225,7 @@ paths:
                           description: 'Business key.'
                         k_staff:
                           type: string
-                          description: 'Staff key.'
+                          description: 'Optional. Deprecated, use `uid_staff`. Staff key.'
                         k_visit:
                           type: string
                           description: 'Visit key (book ID).'
@@ -5191,6 +5237,9 @@ paths:
                           description: |-
                             Optional. Key of the client user. If empty, the default user settings are used to build the e-mail, and `uid`
                             of the result is an empty string.
+                        uid_staff:
+                          type: string
+                          description: 'User key of the staff member.'
                       required:
                         - a_asset
                         - k_business
@@ -5198,6 +5247,7 @@ paths:
                         - k_visit
                         - s_mail
                         - uid
+                        - uid_staff
                     -
                       type: object
                       title: 'book-enrollment (id_mail 69)'
@@ -5243,8 +5293,8 @@ paths:
                         is_own:
                           type: boolean
                           description: |-
-                            Optional. `true` - the schedule is derived for the staff member `k_staff` only; `false` or not set - for all
-                            staff.
+                            Optional. `true` - the schedule is derived for the staff member `uid_staff` only; `false` or not set - for
+                            all staff.
                         is_secondary:
                           type: boolean
                           description: |-
@@ -5265,9 +5315,7 @@ paths:
                             e-mail is not sent. The class and the user are taken from it.
                         k_staff:
                           type: string
-                          description: |-
-                            Optional. Staff key.  Required if `is_own` is set or if `uid` is
-                            empty.
+                          description: 'Optional. Deprecated, use `uid_staff`. Staff key.'
                         k_visit:
                           type: string
                           description: |-
@@ -5280,7 +5328,12 @@ paths:
                           type: string
                           description: |-
                             Optional. Key of the client user. It is derived automatically when `k_visit` or `k_enrollment_book` is set.
-                            If it is empty, the e-mail is built for the staff member `k_staff`.
+                            If it is empty, the e-mail is built for the staff member `uid_staff`.
+                        uid_staff:
+                          type: string
+                          description: |-
+                            Optional. User key of the staff member.  Required
+                            if `is_own` is set or if `uid` is empty.
                       required:
                         - a_asset
                         - is_calendar_attachment
@@ -5294,6 +5347,7 @@ paths:
                         - k_visit
                         - s_mail
                         - uid
+                        - uid_staff
                     -
                       type: object
                       title: 'book-enrollment-staff (id_mail 91)'
@@ -5326,8 +5380,8 @@ paths:
                         is_own:
                           type: boolean
                           description: |-
-                            Optional. `true` - the schedule is derived for the staff member `k_staff` only; `false` or not set - for all
-                            staff.
+                            Optional. `true` - the schedule is derived for the staff member `uid_staff` only; `false` or not set - for
+                            all staff.
                         is_secondary:
                           type: boolean
                           description: |-
@@ -5348,9 +5402,7 @@ paths:
                             e-mail is not sent. The class and the user are taken from it.
                         k_staff:
                           type: string
-                          description: |-
-                            Optional. Staff key.  Required if `is_own` is set or if `uid` is
-                            empty.
+                          description: 'Optional. Deprecated, use `uid_staff`. Staff key.'
                         k_visit:
                           type: string
                           description: |-
@@ -5363,7 +5415,12 @@ paths:
                           type: string
                           description: |-
                             Optional. Key of the client user. It is derived automatically when `k_visit` or `k_enrollment_book` is set.
-                            If it is empty, the e-mail is built for the staff member `k_staff`.
+                            If it is empty, the e-mail is built for the staff member `uid_staff`.
+                        uid_staff:
+                          type: string
+                          description: |-
+                            Optional. User key of the staff member.  Required
+                            if `is_own` is set or if `uid` is empty.
                       required:
                         - a_asset
                         - is_calendar_attachment
@@ -5377,6 +5434,7 @@ paths:
                         - k_visit
                         - s_mail
                         - uid
+                        - uid_staff
                     -
                       type: object
                       title: 'book-first (id_mail 73)'
@@ -5755,7 +5813,7 @@ paths:
                           description: 'Business key.'
                         k_staff:
                           type: string
-                          description: 'Staff key.'
+                          description: 'Optional. Deprecated, use `uid_staff`. Staff key.'
                         k_visit:
                           type: string
                           description: 'Visit key (book ID).'
@@ -5767,12 +5825,16 @@ paths:
                           description: |-
                             Optional. Key of the client user. If empty, the default user settings are used to build the e-mail, and `uid`
                             of the result is an empty string.
+                        uid_staff:
+                          type: string
+                          description: 'User key of the staff member.'
                       required:
                         - k_business
                         - k_staff
                         - k_visit
                         - s_mail
                         - uid
+                        - uid_staff
                     -
                       type: object
                       title: 'book-remind-service-user (id_mail 26)'
@@ -7670,10 +7732,13 @@ paths:
                           description: 'Email pattern live key.'
                         k_staff:
                           type: string
-                          description: 'Staff key.'
+                          description: 'Deprecated, use `uid_staff`. Staff key.'
+                        uid_staff:
+                          type: string
+                          description: 'User key of the staff member.'
                       required:
                         - a_visit
-                        - k_staff
+                        - uid_staff
                     -
                       type: object
                       title: 'event-promote (id_mail 160)'
@@ -9892,31 +9957,40 @@ paths:
                       type: object
                       title: 'task-assign (id_mail 104)'
                       properties:
-                        k_staff:
-                          type: string
-                          description: 'Identifier of the staff assigned to task.'
                         k_task:
                           type: string
-                          description: 'Task ID.'
+                          description: 'Key of the task.'
+                        uid_staff:
+                          type: string
+                          description: 'User key of the staff member assigned to the task.'
+                        k_business:
+                          type: string
+                          description: 'Key of the business of the request. If it is given, it must be the business of the task.'
+                        k_staff:
+                          type: string
+                          description: 'Deprecated, use `uid_staff`. Key of the staff member assigned to the task.'
                       required:
-                        - k_staff
                         - k_task
+                        - uid_staff
                     -
                       type: object
                       title: 'task-remind (id_mail 233)'
                       properties:
-                        k_staff:
-                          type: string
-                          description: 'Key of the staff member assigned to the task.'
                         k_task:
                           type: string
                           description: 'Key of the task.'
+                        uid_staff:
+                          type: string
+                          description: 'User key of the staff member assigned to the task.'
                         k_business:
                           type: string
                           description: 'Key of the business of the request. If it is given, it must be the business of the task.'
+                        k_staff:
+                          type: string
+                          description: 'Deprecated, use `uid_staff`. Key of the staff member assigned to the task.'
                       required:
-                        - k_staff
                         - k_task
+                        - uid_staff
                     -
                       type: object
                       title: 'term-copy (id_mail 99)'
@@ -62570,7 +62644,19 @@ paths:
           </li>
           <li>`recipient-syntax`: a UID of [NotificationSendApi::$s_uid](/Wl/Notification/Send/NotificationSend.json) is not a key;</li>
           <li>`recipient-many`: [NotificationSendApi::$s_uid](/Wl/Notification/Send/NotificationSend.json) has more than 1000 UIDs
-            (`RECIPIENT_MAX`).</li>
+            (`RECIPIENT_MAX`);</li>
+          <li>`staff-uid-syntax`, `staff-key-syntax`, `staff-uid-nx`, `staff-key-nx`, `staff-key-mismatch`: a key of the
+            staff member in [NotificationSendApi::$a_data](/Wl/Notification/Send/NotificationSend.json) of a notification to a staff member is not a key, no
+            staff member has it, or `k_staff` and `uid_staff` (`k_staff_old` and `uid_staff_old`) name different staff
+            members. </li>
+          <li>`appointment-syntax`, `class-syntax`, `enrollment-syntax`, `location-syntax`, `resource-syntax`,
+            `service-syntax`, `task-syntax`, `visit-syntax`: a key of a record in [NotificationSendApi::$a_data](/Wl/Notification/Send/NotificationSend.json)
+            of a notification to a staff member is not a key. 
+          </li>
+          <li>`appointment-business`, `class-business`, `enrollment-business`, `location-business`,
+            `resource-business`, `service-business`, `staff-business`, `task-business`, `visit-business`: the business
+            has no record of a key in [NotificationSendApi::$a_data](/Wl/Notification/Send/NotificationSend.json) of a notification to a staff member.
+            </li>
         </ul>
       tags:
         - Notifications
@@ -99620,8 +99706,8 @@ paths:
       summary: 'Removes task.'
       description: |-
         Deletes the task record, removes any pending due-date reminder, reindexes search data for
-         the previously assigned client, logs the removal, and notifies the task channel so that
-         connected clients refresh their task list.
+        the previously assigned client, logs the removal, and notifies the task channel so that
+        connected clients refresh their task list.
 
         If the task carries the rule of a repeat, the repeat ends with it.
       tags:
@@ -99827,7 +99913,7 @@ paths:
       summary: 'Returns data for task edit form.'
       description: |-
         Loads the task and fills the response fields the edit form needs: assigned staff, due date
-         and time, status, location, title, client, and description.
+        and time, status, location, title, client, and description.
       tags:
         - Tasks
       parameters:
@@ -99928,17 +100014,17 @@ paths:
       summary: 'Adds or changes task.'
       description: |-
         Validates the submitted task data, saves it in a transaction, reindexes search data for the
-         previously and newly assigned clients, logs the change, sends an assignment notification
-         email to newly assigned staff, and notifies the task channel.
+        previously and newly assigned clients, logs the change, sends an assignment notification
+        email to newly assigned staff, and notifies the task channel.
 
         When a task is added, every staff member gets a task of their own, all of them saved in one transaction: either
-         all the tasks are created, or none. When a task is edited, exactly one staff member is given. Inactive staff
-         members, and staff members the current user may not assign a task to, are refused; a staff member who is
-         already assigned to the edited task may stay there. The keys of the saved tasks are returned in `a_k_task`.
+        all the tasks are created, or none. When a task is edited, exactly one staff member is given. Inactive staff
+        members, and staff members the current user may not assign a task to, are refused; a staff member who is
+        already assigned to the edited task may stay there. The keys of the saved tasks are returned in `a_k_task`.
 
         A save that sets the task to Completed, where the task repeats "when this one is completed", makes the next task
-         of the repeat, and its key is returned in `k_task_next`. The repeat of the saved task as `get()` would show it
-         is returned in `is_repeat`.
+        of the repeat, and its key is returned in `k_task_next`. The repeat of the saved task as `get()`
+        would show it is returned in `is_repeat`.
       tags:
         - Tasks
       parameters:
@@ -154474,6 +154560,10 @@ paths:
         Updates one or more state flags (`is_active`, `is_public`, `is_require`, `is_require_staff`) for the specified
         progress field and returns the new values. At least one flag must be provided; the field must be active to
         change its required state.
+
+        The user must be able to enter the backend of the business (a staff member or a user of the system allowed
+        there, from an allowed IP address, while the business is active and not removed) and have the privilege to
+        manage the Progress Log there, or be an administrator of the system.
       tags:
         - Members
       parameters:
@@ -154623,8 +154713,10 @@ paths:
         Returns every measurement of the business with its key, title, current and allowed units, current and allowed
         types, and its flags, active and inactive alike, sorted by the default order of the measurements. A measurement
         that the business has no row for yet gets its row created by this call, inactive and with the default unit
-        and type, as the page of the measurements in the back office does. The user must be a staff member of the
-        business with the privilege to manage the Progress Log.
+        and type, as the page of the measurements in the back office does. The user must be able to enter the backend
+        of the business (a staff member or a user of the system allowed there, from an allowed IP address, while the
+        business is active and not removed) and have the privilege to manage the Progress Log there, or be an
+        administrator of the system.
       tags:
         - Members
       parameters:
@@ -154657,12 +154749,14 @@ paths:
                       - integer
                       - 'null'
                     format: int32
+                    minimum: 1
+                    maximum: 31
                     description: |-
                       Day of the month on which a period starts, from `1` to `31`.
 
                       It is used only when [ConfigApi::$id_duration](/Wl/Member/Progress/Config/Config.json) is [ADurationSid::MONTH](#/components/schemas/ADurationSid) and
                       [ConfigApi::$id_date_month](/Wl/Member/Progress/Config/Config.json) is [MonthDateSid::SPECIFIC](#/components/schemas/Wl.Member.Progress.Config.MonthDateSid). In the result it is `null` in the other
-                      cases.
+                      cases, and sent in them it is refused.
 
                       `null` on `post()` means that the stored value is kept.
                   i_day_prior:
@@ -154670,11 +154764,14 @@ paths:
                       - integer
                       - 'null'
                     format: int32
+                    minimum: 0
+                    maximum: 2147483647
                     description: |-
                       Number of days before the due date of a required update in which an update of a client already counts.
 
                       `0` means that an update counts only from the due date. It is used only when [ConfigApi::$is_require](/Wl/Member/Progress/Config/Config.json)
-                      is `true`, and the result is `0` when it is `false`.
+                      is `true`, and the result is `0` when it is `false`; a number other than `0` sent then is refused. A negative
+                      number and a number greater than `2147483647` are refused.
 
                       `null` on `post()` means that the stored value is kept. Not `null` in the result.
                   i_duration:
@@ -154682,6 +154779,8 @@ paths:
                       - integer
                       - 'null'
                     format: int32
+                    minimum: 1
+                    maximum: 31
                     description: |-
                       Number of periods of [ConfigApi::$id_duration](/Wl/Member/Progress/Config/Config.json) between two required updates, from `1` to `31`.
 
@@ -154692,7 +154791,7 @@ paths:
                       Day of the month on which a period starts.
 
                       It is used only when [ConfigApi::$id_duration](/Wl/Member/Progress/Config/Config.json) is [ADurationSid::MONTH](#/components/schemas/ADurationSid). In the result it is `null`
-                      in the other cases, and when it is not set.
+                      in the other cases, and when it is not set; sent with another period it is refused.
 
                       `null` on `post()` means that the stored value is kept.
                   id_date_week:
@@ -154701,7 +154800,8 @@ paths:
                       Day of the week on which a period starts.
 
                       It is used only when [ConfigApi::$id_duration](/Wl/Member/Progress/Config/Config.json) is [ADurationSid::WEEK](#/components/schemas/ADurationSid), and is required then: a
-                      weekly period without it is refused. In the result it is `null` in the other cases.
+                      weekly period without it is refused. In the result it is `null` in the other cases, and sent with another
+                      period it is refused.
 
                       `null` on `post()` means that the stored value is kept.
                   id_duration:
@@ -154734,7 +154834,7 @@ paths:
                       `true` if staff must verify the measurements that clients add, `false` otherwise.
 
                       It works only when [ConfigApi::$is_client](/Wl/Member/Progress/Config/Config.json) is `true`: the result is `false` when clients cannot add
-                      measurements, also when `true` was sent.
+                      measurements, and `true` sent then is refused.
 
                       `null` on `post()` means that the stored value is kept. Not `null` in the result.
         '400':
@@ -154751,8 +154851,8 @@ paths:
           $ref: '#/components/responses/500'
       summary: 'Returns the Progress Log settings of a business.'
       description: |-
-        The caller must be a staff member of the business with the privilege to manage the Progress Log settings.
-        A business that has never saved its settings gets the defaults: an update every day, nothing required.
+        The caller must be a staff member of the business with the privilege to manage the Progress Log settings
+        there, or an administrator of the system. A business that has never saved its settings gets the defaults: an update every day, nothing required.
       tags:
         - Members
       parameters:
@@ -154785,12 +154885,14 @@ paths:
                       - integer
                       - 'null'
                     format: int32
+                    minimum: 1
+                    maximum: 31
                     description: |-
                       Day of the month on which a period starts, from `1` to `31`.
 
                       It is used only when [ConfigApi::$id_duration](/Wl/Member/Progress/Config/Config.json) is [ADurationSid::MONTH](#/components/schemas/ADurationSid) and
                       [ConfigApi::$id_date_month](/Wl/Member/Progress/Config/Config.json) is [MonthDateSid::SPECIFIC](#/components/schemas/Wl.Member.Progress.Config.MonthDateSid). In the result it is `null` in the other
-                      cases.
+                      cases, and sent in them it is refused.
 
                       `null` on `post()` means that the stored value is kept.
                   i_day_prior:
@@ -154798,11 +154900,14 @@ paths:
                       - integer
                       - 'null'
                     format: int32
+                    minimum: 0
+                    maximum: 2147483647
                     description: |-
                       Number of days before the due date of a required update in which an update of a client already counts.
 
                       `0` means that an update counts only from the due date. It is used only when [ConfigApi::$is_require](/Wl/Member/Progress/Config/Config.json)
-                      is `true`, and the result is `0` when it is `false`.
+                      is `true`, and the result is `0` when it is `false`; a number other than `0` sent then is refused. A negative
+                      number and a number greater than `2147483647` are refused.
 
                       `null` on `post()` means that the stored value is kept. Not `null` in the result.
                   i_duration:
@@ -154810,6 +154915,8 @@ paths:
                       - integer
                       - 'null'
                     format: int32
+                    minimum: 1
+                    maximum: 31
                     description: |-
                       Number of periods of [ConfigApi::$id_duration](/Wl/Member/Progress/Config/Config.json) between two required updates, from `1` to `31`.
 
@@ -154820,7 +154927,7 @@ paths:
                       Day of the month on which a period starts.
 
                       It is used only when [ConfigApi::$id_duration](/Wl/Member/Progress/Config/Config.json) is [ADurationSid::MONTH](#/components/schemas/ADurationSid). In the result it is `null`
-                      in the other cases, and when it is not set.
+                      in the other cases, and when it is not set; sent with another period it is refused.
 
                       `null` on `post()` means that the stored value is kept.
                   id_date_week:
@@ -154829,7 +154936,8 @@ paths:
                       Day of the week on which a period starts.
 
                       It is used only when [ConfigApi::$id_duration](/Wl/Member/Progress/Config/Config.json) is [ADurationSid::WEEK](#/components/schemas/ADurationSid), and is required then: a
-                      weekly period without it is refused. In the result it is `null` in the other cases.
+                      weekly period without it is refused. In the result it is `null` in the other cases, and sent with another
+                      period it is refused.
 
                       `null` on `post()` means that the stored value is kept.
                   id_duration:
@@ -154862,7 +154970,7 @@ paths:
                       `true` if staff must verify the measurements that clients add, `false` otherwise.
 
                       It works only when [ConfigApi::$is_client](/Wl/Member/Progress/Config/Config.json) is `true`: the result is `false` when clients cannot add
-                      measurements, also when `true` was sent.
+                      measurements, and `true` sent then is refused.
 
                       `null` on `post()` means that the stored value is kept. Not `null` in the result.
         '400':
@@ -154883,8 +154991,8 @@ paths:
         setting that works only together with another one is cleared when that one is switched off or changed. So
         [ConfigApi::$i_day_prior](/Wl/Member/Progress/Config/Config.json) is cleared when [ConfigApi::$is_require](/Wl/Member/Progress/Config/Config.json) becomes `false`,
         [ConfigApi::$is_staff](/Wl/Member/Progress/Config/Config.json) when [ConfigApi::$is_client](/Wl/Member/Progress/Config/Config.json) becomes `false`, and the day of the week and
-        of the month when [ConfigApi::$id_duration](/Wl/Member/Progress/Config/Config.json) changes. Such a setting is not saved either when it is sent
-        while the other one is off.
+        of the month when [ConfigApi::$id_duration](/Wl/Member/Progress/Config/Config.json) changes. Such a setting sent while the other one is off, or
+        is switched off in the same call, is refused.
 
         The settings are checked together after the change, and nothing is saved when any of them is wrong. The result
         holds all the settings as they are saved.
@@ -154912,12 +155020,14 @@ paths:
                     - integer
                     - 'null'
                   format: int32
+                  minimum: 1
+                  maximum: 31
                   description: |-
                     Day of the month on which a period starts, from `1` to `31`.
 
                     It is used only when [ConfigApi::$id_duration](/Wl/Member/Progress/Config/Config.json) is [ADurationSid::MONTH](#/components/schemas/ADurationSid) and
                     [ConfigApi::$id_date_month](/Wl/Member/Progress/Config/Config.json) is [MonthDateSid::SPECIFIC](#/components/schemas/Wl.Member.Progress.Config.MonthDateSid). In the result it is `null` in the other
-                    cases.
+                    cases, and sent in them it is refused.
 
                     `null` on `post()` means that the stored value is kept.
                 i_day_prior:
@@ -154925,11 +155035,14 @@ paths:
                     - integer
                     - 'null'
                   format: int32
+                  minimum: 0
+                  maximum: 2147483647
                   description: |-
                     Number of days before the due date of a required update in which an update of a client already counts.
 
                     `0` means that an update counts only from the due date. It is used only when [ConfigApi::$is_require](/Wl/Member/Progress/Config/Config.json)
-                    is `true`, and the result is `0` when it is `false`.
+                    is `true`, and the result is `0` when it is `false`; a number other than `0` sent then is refused. A negative
+                    number and a number greater than `2147483647` are refused.
 
                     `null` on `post()` means that the stored value is kept. Not `null` in the result.
                 i_duration:
@@ -154937,6 +155050,8 @@ paths:
                     - integer
                     - 'null'
                   format: int32
+                  minimum: 1
+                  maximum: 31
                   description: |-
                     Number of periods of [ConfigApi::$id_duration](/Wl/Member/Progress/Config/Config.json) between two required updates, from `1` to `31`.
 
@@ -154947,7 +155062,7 @@ paths:
                     Day of the month on which a period starts.
 
                     It is used only when [ConfigApi::$id_duration](/Wl/Member/Progress/Config/Config.json) is [ADurationSid::MONTH](#/components/schemas/ADurationSid). In the result it is `null`
-                    in the other cases, and when it is not set.
+                    in the other cases, and when it is not set; sent with another period it is refused.
 
                     `null` on `post()` means that the stored value is kept.
                 id_date_week:
@@ -154956,7 +155071,8 @@ paths:
                     Day of the week on which a period starts.
 
                     It is used only when [ConfigApi::$id_duration](/Wl/Member/Progress/Config/Config.json) is [ADurationSid::WEEK](#/components/schemas/ADurationSid), and is required then: a
-                    weekly period without it is refused. In the result it is `null` in the other cases.
+                    weekly period without it is refused. In the result it is `null` in the other cases, and sent with another
+                    period it is refused.
 
                     `null` on `post()` means that the stored value is kept.
                 id_duration:
@@ -154989,7 +155105,7 @@ paths:
                     `true` if staff must verify the measurements that clients add, `false` otherwise.
 
                     It works only when [ConfigApi::$is_client](/Wl/Member/Progress/Config/Config.json) is `true`: the result is `false` when clients cannot add
-                    measurements, also when `true` was sent.
+                    measurements, and `true` sent then is refused.
 
                     `null` on `post()` means that the stored value is kept. Not `null` in the result.
       x-instance-get-key: k_business
@@ -165772,6 +165888,10 @@ paths:
       description: |-
         Loads the configuration of the specified progress field for the given business, including its type,
         measurement unit, visibility settings, and title, and populates the result properties accordingly.
+
+        The user must be able to enter the backend of the business (a staff member or a user of the system allowed
+        there, from an allowed IP address, while the business is active and not removed) and have the privilege to
+        manage the Progress Log there, or be an administrator of the system.
       tags:
         - Members
       parameters:
@@ -165836,6 +165956,10 @@ paths:
 
         This is a partial update: only the values that are sent change. A value that is not sent keeps the saved one,
         so a flag is switched off only by sending `false`.
+
+        The user must be able to enter the backend of the business (a staff member or a user of the system allowed
+        there, from an allowed IP address, while the business is active and not removed) and have the privilege to
+        manage the Progress Log there, or be an administrator of the system.
       tags:
         - Members
       parameters:
