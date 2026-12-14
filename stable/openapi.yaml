@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261214082815
+  version: 1.1.20261214105514
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -42066,6 +42066,28 @@ paths:
                         - k_shop_product
                         - k_shop_product_option
                         - m_amount
+                  a_visit_note:
+                    type:
+                      - object
+                      - 'null'
+                    description: |-
+                      Preview of the note of the visit of this appointment, as the staff see it when they hover over the appointment
+                      on the schedule.
+
+                      `null` if the visit has no note, and if the current user may not view the appointment as staff (a client who
+                      reads their own appointment). Otherwise:
+                    properties:
+                      id_note:
+                        $ref: '#/components/schemas/Wl.Visit.Note.Sid.NoteSid'
+                        description: 'Type of the note. One of [NoteSid](#/components/schemas/Wl.Visit.Note.Sid.NoteSid) constants.'
+                      text_preview:
+                        type: string
+                        description: |-
+                          Text of a quick note without HTML tags, shortened to 100 characters with three dots at the end
+                          . An empty string for a SOAP note and for a quick note without text.
+                    required:
+                      - id_note
+                      - text_preview
                   dt_date_local:
                     type: string
                     format: date-time
@@ -42254,8 +42276,8 @@ paths:
       summary: 'Gets information about appointment.'
       description: |-
         Returns detailed information about the specified appointment, including service details, staff member,
-         date and time in the location's timezone, booking status, client information, and any associated
-         assets or add-ons. Access is validated against the current user's permissions.
+        date and time in the location's timezone, booking status, client information, and any associated
+        assets or add-ons. Access is validated against the current user's permissions.
       tags:
         - Appointments
       parameters:
@@ -57380,6 +57402,8 @@ paths:
                     description: |-
                       Additional member data or `null` if any data can be shown.
                       Will be filled if [InfoApi::$is_full](/Wl/Member/Info/Info.json) flag is set.
+                      `text_mail` and `text_phone_cell` are empty strings when the current user is not the client or the client's
+                      relative and lacks the "View client details" privilege ([PrivilegeSid::PROFILE_DETAIL](#/components/schemas/Wl.Privilege.PrivilegeSid)) in the business.
                       Besides the keys below, it has the keys of the member information:
                     properties:
                       a_icon:
@@ -57652,6 +57676,9 @@ paths:
                         type: object
                         description: |-
                           Additional user's information.
+                          `text_mail` and `text_phone_cell` are empty strings when the current user is not the client or the
+                          client's relative and lacks the "View client details" privilege ([PrivilegeSid::PROFILE_DETAIL](#/components/schemas/Wl.Privilege.PrivilegeSid))
+                          in the business.
                           Besides the keys below, it has the keys of the member information:
                         properties:
                           a_icon:
@@ -86276,6 +86303,8 @@ paths:
                     description: |-
                       Additional member data or `null` if any data can be shown.
                       Will be filled if [InfoApi::$is_full](/Wl/Member/Info/Info.json) flag is set.
+                      `text_mail` and `text_phone_cell` are empty strings when the current user is not the client or the client's
+                      relative and lacks the "View client details" privilege ([PrivilegeSid::PROFILE_DETAIL](#/components/schemas/Wl.Privilege.PrivilegeSid)) in the business.
                       Besides the keys below, it has the keys of the member information:
                     properties:
                       a_icon:
@@ -86582,6 +86611,9 @@ paths:
                         type: object
                         description: |-
                           Additional user's information.
+                          `text_mail` and `text_phone_cell` are empty strings when the current user is not the client or the
+                          client's relative and lacks the "View client details" privilege ([PrivilegeSid::PROFILE_DETAIL](#/components/schemas/Wl.Privilege.PrivilegeSid))
+                          in the business.
                           Besides the keys below, it has the keys of the member information:
                         properties:
                           a_icon:
@@ -117905,7 +117937,11 @@ paths:
                           - uid_payer
                       a_service:
                         type: object
-                        description: 'Unpaid appointments data.'
+                        description: |-
+                          Appointments data: the unpaid appointments, or all the appointments when
+                          [PaymentMultipleApi::$is_unpaid](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json) is `false`. With [PaymentMultipleApi::$is_cancel](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json) and
+                          [PaymentMultipleApi::$is_simple](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json) set to `true`, also the early-cancelled appointments, which owe
+                          nothing.
                         properties:
                           a_addon:
                             type: object
@@ -117997,10 +118033,14 @@ paths:
                               - text_title_remain
                           has_unpaid_addon:
                             type: boolean
-                            description: '`true` if appointment has unpaid add-ons, otherwise `false`.'
+                            description: |-
+                              `true` if appointment has unpaid add-ons, otherwise `false`. Always `false` for an early-cancelled
+                              appointment.
                           is_pay_need:
                             type: boolean
-                            description: '`true` if the appointment is not free and not paid, otherwise `false`.'
+                            description: |-
+                              `true` if the appointment is not free and not paid, otherwise `false`. Always `false` for an
+                              early-cancelled appointment.
                           is_required:
                             type: boolean
                             description: '`true` if the payment is required, otherwise `false`.'
@@ -118102,9 +118142,9 @@ paths:
       summary: 'Loads unpaid appointments data for the multiple payment panel.'
       description: |-
         Loads unpaid appointments together with their addons, applicable purchase options, and
-         purchase options already owned by the client. Appointments are loaded either for a client
-         and their relatives on a specific day, or for an explicit list of appointments specified in
-         [PaymentMultipleApi::$a_appointment](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json).
+        purchase options already owned by the client. Appointments are loaded either for a client
+        and their relatives on a specific day, or for an explicit list of appointments specified in
+        [PaymentMultipleApi::$a_appointment](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json).
       tags:
         - 'Attendance Payment'
       parameters:
@@ -118122,8 +118162,8 @@ paths:
             List of appointment keys for which to load unpaid data.
 
             When specified, appointments are looked up directly by these keys, instead of by all unpaid
-             appointments booked for [PaymentMultipleApi::$uid](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json) on the day specified in
-             [PaymentMultipleApi::$dtl_date](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json).
+            appointments booked for [PaymentMultipleApi::$uid](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json) on the day specified in
+            [PaymentMultipleApi::$dtl_date](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json).
         -
           name: dtl_date
           in: query
@@ -118137,6 +118177,21 @@ paths:
             Local date and time for which visit is booked in MySQL format.
 
             Can be `null` in case when [PaymentMultipleApi::$a_appointment](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json) passed.
+        -
+          name: is_cancel
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` to also list the early-cancelled appointments, `false` to leave them out.
+
+            An early-cancelled appointment is one whose visit has the status [VisitSid::CANCEL](#/components/schemas/Wl.Visit.VisitSid) or
+            [VisitSid::CANCEL_MAKEUP](#/components/schemas/Wl.Visit.VisitSid). It owes nothing: its `is_pay_need` and `has_unpaid_addon` are `false`, its
+            `a_addon` has no unpaid add-ons, and it has no purchase options. The flag works only together with
+            [PaymentMultipleApi::$is_simple](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json) set to `true`, and is ignored when it is `false`. When
+            [PaymentMultipleApi::$is_unpaid](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json) is `true`, early-cancelled appointments are not listed, since they owe
+            nothing.
         -
           name: is_relationship
           in: query
@@ -118153,9 +118208,9 @@ paths:
             type: boolean
           description: |-
             When set to `true` it's mean that need load full information about unpaid visits:
-             * List of available/existing POs.
-             * List of unpaid addons.
-             When set to `false` loaded only general information about visits on passed day.
+            * List of available/existing POs.
+            * List of unpaid addons.
+            When set to `false` loaded only general information about visits on passed day.
         -
           name: is_unpaid
           in: query
@@ -118200,7 +118255,7 @@ paths:
             The user's key.
 
             Can be empty when the payment is for one or more walk-in visits, in which case
-               [PaymentMultipleApi::$a_appointment](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json) must be passed instead.
+            [PaymentMultipleApi::$a_appointment](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json) must be passed instead.
       x-instance-get-key: 'dtl_date,k_business,k_location,k_visit,uid,is_simple,a_appointment'
       x-rate-limit:
         -
@@ -118236,8 +118291,8 @@ paths:
       summary: 'Applies existing purchase options for appointments pay and generates a link for payment in the store.'
       description: |-
         Applies purchase options and session passes already owned by the client to the selected
-         visits. Redirects to the store cart or checkout page so the client can complete payment for
-         any remaining unpaid addons or newly purchased purchase options.
+        visits. Redirects to the store cart or checkout page so the client can complete payment for
+        any remaining unpaid addons or newly purchased purchase options.
       tags:
         - 'Attendance Payment'
       parameters:
@@ -118304,7 +118359,7 @@ paths:
             The user's key.
 
             Can be empty when the payment is for one or more walk-in visits, in which case
-               [PaymentMultipleApi::$a_appointment](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json) must be passed instead.
+            [PaymentMultipleApi::$a_appointment](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json) must be passed instead.
       x-instance-get-key: 'dtl_date,k_business,k_location,k_visit,uid,is_simple,a_appointment'
       x-rate-limit:
         -
@@ -148462,6 +148517,24 @@ components:
         - |-
           Eternal appointments. Such appointments are scheduled for one year
           and will be scheduled again every month.
+    Wl.Visit.Note.Sid.NoteSid:
+      type: integer
+      format: int32
+      description: |-
+        A list of types of visit note.
+
+        Values:
+        - 2 (`QUICK`): The usual quick accompanying note for the customer visit.
+        - 1 (`SOAP`): Accompanying medical note for the customer visit.
+      enum:
+        - 2
+        - 1
+      x-enum-varnames:
+        - QUICK
+        - SOAP
+      x-enum-descriptions:
+        - 'The usual quick accompanying note for the customer visit.'
+        - 'Accompanying medical note for the customer visit.'
     RsAppointmentPaySid:
       type: integer
       format: int32
@@ -148528,24 +148601,6 @@ components:
 
           Available for appointments only.
         - 'Virtual Zoom service integration.'
-    Wl.Visit.Note.Sid.NoteSid:
-      type: integer
-      format: int32
-      description: |-
-        A list of types of visit note.
-
-        Values:
-        - 2 (`QUICK`): The usual quick accompanying note for the customer visit.
-        - 1 (`SOAP`): Accompanying medical note for the customer visit.
-      enum:
-        - 2
-        - 1
-      x-enum-varnames:
-        - QUICK
-        - SOAP
-      x-enum-descriptions:
-        - 'The usual quick accompanying note for the customer visit.'
-        - 'Accompanying medical note for the customer visit.'
     Wl.Appointment.Edit.EditRangeSid:
       type: integer
       format: int32
