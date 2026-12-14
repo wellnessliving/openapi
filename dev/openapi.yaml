@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261214113321
+  version: 1.1.20261214155308
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -25659,7 +25659,8 @@ paths:
                           type: string
                           description: |-
                             Amount refunded for the tickets of the order, with the currency [TicketListApi::$k_currency](/Wl/Ticket/TicketList.json).
-                            Decimal string.
+                            The refunds include their taxes, see `m_tax_refund`. A refunded surcharge and a refunded tip are not
+                            included. Decimal string.
                         m_subtotal:
                           type: string
                           description: |-
@@ -25675,6 +25676,12 @@ paths:
                         m_tax:
                           type: string
                           description: 'Taxes of the tickets of the order, with the currency [TicketListApi::$k_currency](/Wl/Ticket/TicketList.json). Decimal string.'
+                        m_tax_refund:
+                          type: string
+                          description: |-
+                            Tax part of the refunds of the tickets of the order: the refund tax of every refund, with the currency
+                            [TicketListApi::$k_currency](/Wl/Ticket/TicketList.json). It covers the same refunds as `m_refund`, so `m_refund - m_tax_refund` is
+                            the amount refunded before tax. `0` if nothing was refunded or no tax was refunded. Decimal string.
                         m_total:
                           type: string
                           description: |-
@@ -25742,6 +25749,7 @@ paths:
                         - m_subtotal
                         - m_surcharge
                         - m_tax
+                        - m_tax_refund
                         - m_total
                         - text_contract_skip_staff
                         - text_mail
@@ -70958,7 +70966,9 @@ paths:
                         i_order:
                           type: integer
                           format: int32
-                          description: 'Order for sorting.'
+                          description: |-
+                            Custom order of the staff member. It is used only when the custom sort is set in Setup.
+                            To order the list use [StaffListApi::$a_staff_order](/Wl/Staff/StaffList/StaffList.json).
                         is_appointment:
                           type: boolean
                           description: 'Whether this staff provides appointments service.'
@@ -71019,8 +71029,20 @@ paths:
                         - uid
                         - uid_staff
                         - url_image
+                  a_staff_order:
+                    type: array
+                    description: |-
+                      The staff members in the order set in Setup > Staff > Staff Members.
+
+                      Contains the `uid_staff` of every staff member of [StaffListApi::$a_staff](/Wl/Staff/StaffList/StaffList.json), in the order to show them in.
+                      Use it instead of the order of the keys of `a_staff`: a JSON object keyed by numeric values loses its order
+                      on the client.
+                      It always holds `uid_staff`, even for applications that receive `k_staff` as the keys of `a_staff`.
+                    items:
+                      type: string
                 required:
                   - a_staff
+                  - a_staff_order
         '400':
           $ref: '#/components/responses/400'
         '401':
@@ -71067,8 +71089,8 @@ paths:
           description: |-
             Determines that only staff members which the current user has access to should be retrieved.
 
-             `true` if only staff members which the current user has access to should be retrieved.
-             `false` otherwise.
+            `true` if only staff members which the current user has access to should be retrieved.
+            `false` otherwise.
         -
           name: is_staff_inactive
           in: query
@@ -72858,8 +72880,6 @@ paths:
               properties:
                 xml_note:
                   type: string
-                  minLength: 0
-                  maxLength: 16383
                   description: |-
                     XML of the note to save, as the visual editor produced it. The server cleans it and returns the result in
                     [StaffNoteApi::$html_note](/Wl/Classes/StaffNote/StaffNote.json).
@@ -100441,8 +100461,13 @@ paths:
                         text_repeat:
                           type: string
                           description: |-
-                            Text that tells how the task repeats, such as "Repeats every week on Friday". An empty string if the task
-                            does not repeat.
+                            Text that tells how the task repeats, for the column "Repeats", such as "Every week on Friday". An empty
+                            string if the task does not repeat.
+                        text_repeat_end:
+                          type: string
+                          description: |-
+                            Text that tells how the series of the task ends, such as "Ends Jun 11, 2027" or "Ends after 10 tasks". An
+                            empty string if the task does not repeat or its series never ends.
                         text_staff:
                           type: string
                           description: |-
@@ -100502,6 +100527,7 @@ paths:
                         - text_due
                         - text_overdue
                         - text_repeat
+                        - text_repeat_end
                         - text_staff
                         - text_title
                         - uid
@@ -100762,6 +100788,18 @@ paths:
             The view of the list: whose tasks it shows. One of [TaskManagerViewEnum](#/components/schemas/Wl.Task.Manager.TaskManagerViewEnum) cases.
             `null` for the view of every staff member the user may see.
         -
+          name: is_one_time
+          in: query
+          required: false
+          schema:
+            type:
+              - boolean
+              - 'null'
+          description: |-
+            Whether to show the tasks that do not repeat now: the box "One-time tasks" of the group "Repeats". It narrows the
+            list only while the box "Repeating tasks" [TaskManagerListApi::$is_repeat](/Wl/Task/Manager/TaskManagerList.json) is not checked: both boxes
+            checked or none give the tasks of any repeat. `null` or `false` when the box is not checked.
+        -
           name: is_overdue
           in: query
           required: false
@@ -100772,6 +100810,18 @@ paths:
           description: |-
             Whether to show only the overdue tasks: the tab Overdue. They are the tasks that are not completed and whose due
             date and time have passed, and the other filters narrow them. `null` or `false` for the tasks of any due time.
+        -
+          name: is_repeat
+          in: query
+          required: false
+          schema:
+            type:
+              - boolean
+              - 'null'
+          description: |-
+            Whether to show the tasks that repeat now: the box "Repeating tasks" of the group "Repeats". It narrows the list
+            only while the box "One-time tasks" [TaskManagerListApi::$is_one_time](/Wl/Task/Manager/TaskManagerList.json) is not checked. `null` or `false` when
+            the box is not checked.
         -
           name: is_sort_desc
           in: query
@@ -109063,8 +109113,8 @@ paths:
           $ref: '#/components/responses/500'
       summary: 'Authenticates a user via Microsoft OAuth for the specified business.'
       description: |-
-        Validates the business key, sets it as the current frontend business context, and then delegates to the
-        parent Microsoft OAuth flow to complete sign-in.
+        Validates the business key, sets it as the current frontend business context, takes the mode of the page where
+        the client signs in, and then delegates to the parent Microsoft OAuth flow to complete sign-in.
       tags:
         - 'Microsoft Login'
       parameters:
@@ -109100,6 +109150,16 @@ paths:
             schema:
               type: object
               properties:
+                id_mode:
+                  $ref: '#/components/schemas/Wl.Mode.ModeSid'
+                  description: |-
+                    The mode of the page where the client signs in: a client made by the sign-in gets the lead source and the way of
+                    the arrival of that page.
+
+                    One of [ModeSid::MICROSITE](#/components/schemas/Wl.Mode.ModeSid), [ModeSid::MY_PRESENCE_SITE](#/components/schemas/Wl.Mode.ModeSid), [ModeSid::SPA_FRONTEND](#/components/schemas/Wl.Mode.ModeSid),
+                    [ModeSid::WEB_FRONTEND](#/components/schemas/Wl.Mode.ModeSid) and [ModeSid::WIDGET](#/components/schemas/Wl.Mode.ModeSid). `null` keeps the mode that the request has by itself.
+                    Any other value is ignored, and the sign-in goes on. The application of Explorer gets
+                    [ModeSid::EXPLORER](#/components/schemas/Wl.Mode.ModeSid) whatever it sends.
                 k_business:
                   type: string
                   description: 'Business in which authorization is performed.'
@@ -109139,8 +109199,8 @@ paths:
           $ref: '#/components/responses/500'
       summary: 'Performs Facebook authorization within the context of the specified business.'
       description: |-
-        Validates that the given business is active, sets it as the current frontend context, and then
-        delegates to the parent Facebook login flow to authenticate the user.
+        Validates that the given business is active, sets it as the current frontend context, takes the mode of the page
+        where the client signs in, and then delegates to the parent Facebook login flow to authenticate the user.
       tags:
         - 'Facebook Login'
       parameters:
@@ -109153,6 +109213,16 @@ paths:
             schema:
               type: object
               properties:
+                id_mode:
+                  $ref: '#/components/schemas/Wl.Mode.ModeSid'
+                  description: |-
+                    The mode of the page where the client signs in: a client made by the sign-in gets the lead source and the way of
+                    the arrival of that page.
+
+                    One of [ModeSid::MICROSITE](#/components/schemas/Wl.Mode.ModeSid), [ModeSid::MY_PRESENCE_SITE](#/components/schemas/Wl.Mode.ModeSid), [ModeSid::SPA_FRONTEND](#/components/schemas/Wl.Mode.ModeSid),
+                    [ModeSid::WEB_FRONTEND](#/components/schemas/Wl.Mode.ModeSid) and [ModeSid::WIDGET](#/components/schemas/Wl.Mode.ModeSid). `null` keeps the mode that the request has by itself.
+                    Any other value is ignored, and the sign-in goes on. The application of Explorer gets
+                    [ModeSid::EXPLORER](#/components/schemas/Wl.Mode.ModeSid) whatever it sends.
                 k_business:
                   type: string
                   description: 'Business in which authorization is performed.'
@@ -109199,8 +109269,8 @@ paths:
           $ref: '#/components/responses/500'
       summary: 'Performs Google authorization within the context of the specified business.'
       description: |-
-        Validates that the given business is active, sets it as the current frontend context, and then
-        delegates to the parent Google login flow to authenticate the user.
+        Validates that the given business is active, sets it as the current frontend context, takes the mode of the page
+        where the client signs in, and then delegates to the parent Google login flow to authenticate the user.
       tags:
         - 'Google Login'
       parameters:
@@ -109213,6 +109283,16 @@ paths:
             schema:
               type: object
               properties:
+                id_mode:
+                  $ref: '#/components/schemas/Wl.Mode.ModeSid'
+                  description: |-
+                    The mode of the page where the client signs in: a client made by the sign-in gets the lead source and the way of
+                    the arrival of that page.
+
+                    One of [ModeSid::MICROSITE](#/components/schemas/Wl.Mode.ModeSid), [ModeSid::MY_PRESENCE_SITE](#/components/schemas/Wl.Mode.ModeSid), [ModeSid::SPA_FRONTEND](#/components/schemas/Wl.Mode.ModeSid),
+                    [ModeSid::WEB_FRONTEND](#/components/schemas/Wl.Mode.ModeSid) and [ModeSid::WIDGET](#/components/schemas/Wl.Mode.ModeSid). `null` keeps the mode that the request has by itself.
+                    Any other value is ignored, and the sign-in goes on. The application of Explorer gets
+                    [ModeSid::EXPLORER](#/components/schemas/Wl.Mode.ModeSid) whatever it sends.
                 k_business:
                   type: string
                   description: 'Business in which authorization is performed.'
@@ -130958,9 +131038,7 @@ paths:
                     The staff note of the schedules, which the staff sees on the attendance list. 600 visible characters at most.
                     An event has no staff note, and this field is ignored for it.
 
-                    It is the XML of the visual editor; the server cleans it before it is saved. A longer XML is refused before the
-                    sanitizer reads it, because the limit of the visible text is checked only after the cleaning. 16383 characters
-                    of 4 bytes of UTF-8 each fill the `blob` column of the note.
+                    It is the XML of the visual editor; the server cleans it before it is saved.
               required:
                 - a_day
                 - a_resource
@@ -157959,8 +158037,8 @@ paths:
             type: boolean
           description: |-
             Whether OTP code will be sending to user via email.
-             `true` if OTP code is sending through phone number,
-             `false` if OTP code is sending through email.
+            `true` if OTP code is sending through phone number,
+            `false` if OTP code is sending through email.
         -
           name: k_business
           in: query
@@ -158036,8 +158114,9 @@ paths:
           $ref: '#/components/responses/500'
       summary: 'Verifies the submitted OTP code and establishes an authorized session for the user.'
       description: |-
-        Validates the OTP code for the given user, signs in the session, fires the post-login event,
-        completes business registration if applicable, and returns the redirect URL for the business frontend.
+        Validates the OTP code for the given user, takes the mode of the page where the client signs in, signs in the
+        session, fires the post-login event, completes business registration if applicable, and returns the redirect URL
+        for the business frontend.
 
         The user is given by [PassportOtpApi::$uid](/Wl/Passport/Login/Enter/PassportOtp.json) or by [PassportOtpApi::$text_mail](/Wl/Passport/Login/Enter/PassportOtp.json). With the email, the
         limit of the submits from the IP address is checked and spent first; only then the request is refused when no
@@ -158083,6 +158162,16 @@ paths:
             schema:
               type: object
               properties:
+                id_mode:
+                  $ref: '#/components/schemas/Wl.Mode.ModeSid'
+                  description: |-
+                    The mode of the page where the client signs in: a client made by the sign-in gets the lead source and the way of
+                    the arrival of that page.
+
+                    One of [ModeSid::MICROSITE](#/components/schemas/Wl.Mode.ModeSid), [ModeSid::MY_PRESENCE_SITE](#/components/schemas/Wl.Mode.ModeSid), [ModeSid::SPA_FRONTEND](#/components/schemas/Wl.Mode.ModeSid),
+                    [ModeSid::WEB_FRONTEND](#/components/schemas/Wl.Mode.ModeSid) and [ModeSid::WIDGET](#/components/schemas/Wl.Mode.ModeSid). `null` keeps the mode that the request has by itself.
+                    Any other value is ignored, and the sign-in goes on. The application of Explorer gets
+                    [ModeSid::EXPLORER](#/components/schemas/Wl.Mode.ModeSid) whatever it sends.
                 s_otp_code:
                   type: string
                   description: 'Otp code integer that was random generated.'
@@ -176769,11 +176858,11 @@ components:
         - 1971 (`Wl\Staff\Pay\Report\StaffPayDetailWithUpcomingReport`): Special version of the report to calculate upcoming visits revenue.
         - 2645 (`Wl\Appointment\Repeat\Report\RepeatReport`): The report "Recurring Appointments": every recurring series of the business with its next session and its end.
 
-          The rows are built by SeriesList: the series that are not cancelled and have a session in the range of the
+          The rows are built by the class `SeriesList`: the series that are not cancelled and have a session in the range of the
           report, or that ended in the 30 days before today. Which tile a series is in, and how the filters take the series, is
           decision 7 of `namespace.Wl/Appointment/Repeat/doc/recurring-report-design.md`.
 
-          The page of the report is [RepeatReportController](#/components/schemas/Wl.Report.View.ReportViewControllerSingleAbstract), its SPA is `RepeatReportSpa.js`.
+          The page of the report is the class `RepeatReportController`, its SPA is `RepeatReportSpa.js`.
         - 2193 (`Wl\Sms\History\Report\SmsHistoryReport`): "SMS History" report.
         - 1628 (`Wl\Visit\Remain\Report\VisitRemainReport`): "Visits Remaining" report.
         - 1603 (`Wl\Visit\Revenue\Report\VisitRevenueServiceReport`): "Service Revenue Summary" report.
@@ -177146,11 +177235,11 @@ components:
         - |-
           The report "Recurring Appointments": every recurring series of the business with its next session and its end.
 
-          The rows are built by {@link \Wl\Appointment\Repeat\Report\SeriesList}: the series that are not cancelled and have a session in the range of the
+          The rows are built by the class `SeriesList`: the series that are not cancelled and have a session in the range of the
           report, or that ended in the 30 days before today. Which tile a series is in, and how the filters take the series, is
           decision 7 of `namespace.Wl/Appointment/Repeat/doc/recurring-report-design.md`.
 
-          The page of the report is {@link \Wl\Appointment\Repeat\Report\RepeatReportController}, its SPA is `RepeatReportSpa.js`.
+          The page of the report is the class `RepeatReportController`, its SPA is `RepeatReportSpa.js`.
         - '"SMS History" report.'
         - '"Visits Remaining" report.'
         - '"Service Revenue Summary" report.'
@@ -184220,13 +184309,14 @@ components:
         A staff member shows, hides and orders the columns in the panel "Columns" of the page; the shown columns in their
         order are kept by [TaskManagerOption](#/components/schemas/Wl.User.Config.Option.OptionAbstract).
 
-        Last used ID: 7.
+        Last used ID: 8.
 
         Values:
         - 2 (`CLIENT`): The client of the task.
         - 5 (`CREATE`): The staff member who created the task.
         - 7 (`DATE_ADD`): The date and the time when the task was created. Hidden by default.
         - 4 (`DUE`): The date and the time when the task is due.
+        - 8 (`REPEAT`): How the task repeats, and how the series ends. Empty for a task that does not repeat. It is not sortable.
         - 3 (`STAFF`): The staff member the task is assigned to.
         - 6 (`STATUS`): The status of the task.
         - 1 (`TASK`): The name and the description of the task. Always shown: a row without it cannot be read.
@@ -184235,6 +184325,7 @@ components:
         - 5
         - 7
         - 4
+        - 8
         - 3
         - 6
         - 1
@@ -184243,6 +184334,7 @@ components:
         - CREATE
         - DATE_ADD
         - DUE
+        - REPEAT
         - STAFF
         - STATUS
         - TASK
@@ -184251,6 +184343,7 @@ components:
         - 'The staff member who created the task.'
         - 'The date and the time when the task was created. Hidden by default.'
         - 'The date and the time when the task is due.'
+        - 'How the task repeats, and how the series ends. Empty for a task that does not repeat. It is not sortable.'
         - 'The staff member the task is assigned to.'
         - 'The status of the task.'
         - 'The name and the description of the task. Always shown: a row without it cannot be read.'
