@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261213123553
+  version: 1.1.20261214113321
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -3900,10 +3900,13 @@ paths:
 
         The keys of the records in the data of a mail to a staff member are checked to belong to the business of the
         request: the API returns `appointment-syntax`, `class-syntax`, `enrollment-syntax`, `location-syntax`,
-        `resource-syntax`, `service-syntax`, `task-syntax` or `visit-syntax` for a value that is not a key, and
-        `appointment-business`, `class-business`, `enrollment-business`, `location-business`, `resource-business`,
-        `service-business`, `staff-business`, `task-business` or `visit-business` for a key that the business has no
-        record of.
+        `pattern-syntax`, `resource-syntax`, `service-syntax`, `task-syntax` or `visit-syntax` for a value that is not a
+        key, and `appointment-business`, `class-business`, `enrollment-business`, `location-business`,
+        `pattern-business`, `resource-business`, `service-business`, `staff-business`, `task-business` or
+        `visit-business` for a key that the business has no record of. The keys `k_location` and `k_mail_pattern` are
+        checked so in the data of every mail (`location-syntax`, `location-business`, `pattern-syntax`,
+        `pattern-business`), and a pattern of the system passes; `k_mail_pattern_live` of the data is dropped, not
+        checked, since the API sets its own.
       tags:
         - Email
       parameters:
@@ -48105,6 +48108,7 @@ paths:
           description: |-
             Indicates whether to display the form as a user or as a staff member.
             Staff members may have access to different fields than the user.
+            Creating a user as a staff member needs the privilege to manage client profiles.
         -
           name: k_business
           in: query
@@ -48279,6 +48283,7 @@ paths:
           description: |-
             Indicates whether to display the form as a user or as a staff member.
             Staff members may have access to different fields than the user.
+            Creating a user as a staff member needs the privilege to manage client profiles.
         -
           name: k_business
           in: query
@@ -48545,6 +48550,7 @@ paths:
           description: |-
             Indicates whether to display the form as a user or as a staff member.
             Staff members may have access to different fields than the user.
+            Creating a user as a staff member needs the privilege to manage client profiles.
         -
           name: k_business
           in: query
@@ -48977,6 +48983,7 @@ paths:
           description: |-
             Indicates whether to display the form as a user or as a staff member.
             Staff members may have access to different fields than the user.
+            Creating a user as a staff member needs the privilege to manage client profiles.
         -
           name: k_business
           in: query
@@ -49152,6 +49159,7 @@ paths:
           description: |-
             Indicates whether to display the form as a user or as a staff member.
             Staff members may have access to different fields than the user.
+            Creating a user as a staff member needs the privilege to manage client profiles.
         -
           name: k_business
           in: query
@@ -49412,6 +49420,7 @@ paths:
           description: |-
             Indicates whether to display the form as a user or as a staff member.
             Staff members may have access to different fields than the user.
+            Creating a user as a staff member needs the privilege to manage client profiles.
         -
           name: k_business
           in: query
@@ -62649,14 +62658,19 @@ paths:
             staff member in [NotificationSendApi::$a_data](/Wl/Notification/Send/NotificationSend.json) of a notification to a staff member is not a key, no
             staff member has it, or `k_staff` and `uid_staff` (`k_staff_old` and `uid_staff_old`) name different staff
             members. </li>
-          <li>`appointment-syntax`, `class-syntax`, `enrollment-syntax`, `location-syntax`, `resource-syntax`,
-            `service-syntax`, `task-syntax`, `visit-syntax`: a key of a record in [NotificationSendApi::$a_data](/Wl/Notification/Send/NotificationSend.json)
-            of a notification to a staff member is not a key. 
-          </li>
-          <li>`appointment-business`, `class-business`, `enrollment-business`, `location-business`,
-            `resource-business`, `service-business`, `staff-business`, `task-business`, `visit-business`: the business
+          <li>`appointment-syntax`, `class-syntax`, `enrollment-syntax`, `location-syntax`, `pattern-syntax`,
+            `pattern-live-syntax`, `resource-syntax`, `service-syntax`, `task-syntax`, `visit-syntax`: a key of a record
+            in [NotificationSendApi::$a_data](/Wl/Notification/Send/NotificationSend.json) of a notification to a staff member is not a key.
+            </li>
+          <li>`appointment-business`, `class-business`, `enrollment-business`, `location-business`, `pattern-business`,
+            `pattern-live-business`, `resource-business`, `service-business`, `staff-business`, `task-business`,
+            `visit-business`: the business
             has no record of a key in [NotificationSendApi::$a_data](/Wl/Notification/Send/NotificationSend.json) of a notification to a staff member.
             </li>
+          <li>`location-syntax`, `location-business`, `pattern-syntax`, `pattern-live-syntax`, `pattern-business`,
+            `pattern-live-business`: the same for `k_location` and the keys of the pattern, `k_mail_pattern` and
+            `k_mail_pattern_live`, in [NotificationSendApi::$a_data](/Wl/Notification/Send/NotificationSend.json) of every notification; a pattern of the system
+            passes. </li>
         </ul>
       tags:
         - Notifications
@@ -63239,6 +63253,11 @@ paths:
                         required:
                           - f_tax
                           - k_tax
+                      dl_service:
+                        type: string
+                        description: |-
+                          Date of the service in the format `Y-m-d`, the date at the location of the service.
+                          Used to check a discount code limited to the service dates.
                       i_quantity:
                         type: integer
                         format: int32
@@ -67079,6 +67098,11 @@ paths:
                               description: |-
                                 The part of the tuition cost that is not charged during purchase. Always `0.00` for a tuition
                                   billed as memberships: the days of the period that are gone are not billed at all.
+                        dl_service:
+                          type: string
+                          description: |-
+                            Date of the service in the format `Y-m-d`, the date at the location of the service.
+                              Used to check a discount code limited to the service dates. Optional.
                         k_login_prize:
                           type: string
                           description: 'Key of login prize used on item.'
@@ -67391,6 +67415,11 @@ paths:
                       description: |-
                         The part of the tuition cost that is not charged during purchase. Always `0.00` for a tuition
                           billed as memberships: the days of the period that are gone are not billed at all.
+                dl_service:
+                  type: string
+                  description: |-
+                    Date of the service in the format `Y-m-d`, the date at the location of the service.
+                      Used to check a discount code limited to the service dates. Optional.
                 k_login_prize:
                   type: string
                   description: 'Key of login prize used on item.'
@@ -72607,14 +72636,7 @@ paths:
                     description: 'Whether the user can change the note.'
                   html_note:
                     type: string
-                    minLength: 0
-                    maxLength: 16383
-                    description: |-
-                      HTML of the note the session shows.
-
-                      On POST it is the note to save, as the editor produced it. On return it is the clean saved note.
-
-                      A note of more than 600 visible characters is refused.
+                    description: 'HTML of the note the session shows, cleaned. On POST it is the note that was saved.'
                   id_layer:
                     $ref: '#/components/schemas/Wl.Classes.StaffNote.StaffNoteLayerEnum'
                     description: 'Where the shown note comes from. One of [StaffNoteLayerEnum](#/components/schemas/Wl.Classes.StaffNote.StaffNoteLayerEnum) values.'
@@ -72693,14 +72715,7 @@ paths:
                     description: 'Whether the user can change the note.'
                   html_note:
                     type: string
-                    minLength: 0
-                    maxLength: 16383
-                    description: |-
-                      HTML of the note the session shows.
-
-                      On POST it is the note to save, as the editor produced it. On return it is the clean saved note.
-
-                      A note of more than 600 visible characters is refused.
+                    description: 'HTML of the note the session shows, cleaned. On POST it is the note that was saved.'
                   id_layer:
                     $ref: '#/components/schemas/Wl.Classes.StaffNote.StaffNoteLayerEnum'
                     description: 'Where the shown note comes from. One of [StaffNoteLayerEnum](#/components/schemas/Wl.Classes.StaffNote.StaffNoteLayerEnum) values.'
@@ -72777,14 +72792,7 @@ paths:
                     description: 'Whether the user can change the note.'
                   html_note:
                     type: string
-                    minLength: 0
-                    maxLength: 16383
-                    description: |-
-                      HTML of the note the session shows.
-
-                      On POST it is the note to save, as the editor produced it. On return it is the clean saved note.
-
-                      A note of more than 600 visible characters is refused.
+                    description: 'HTML of the note the session shows, cleaned. On POST it is the note that was saved.'
                   id_layer:
                     $ref: '#/components/schemas/Wl.Classes.StaffNote.StaffNoteLayerEnum'
                     description: 'Where the shown note comes from. One of [StaffNoteLayerEnum](#/components/schemas/Wl.Classes.StaffNote.StaffNoteLayerEnum) values.'
@@ -72848,18 +72856,17 @@ paths:
             schema:
               type: object
               properties:
-                html_note:
+                xml_note:
                   type: string
                   minLength: 0
                   maxLength: 16383
                   description: |-
-                    HTML of the note the session shows.
-
-                    On POST it is the note to save, as the editor produced it. On return it is the clean saved note.
+                    XML of the note to save, as the visual editor produced it. The server cleans it and returns the result in
+                    [StaffNoteApi::$html_note](/Wl/Classes/StaffNote/StaffNote.json).
 
                     A note of more than 600 visible characters is refused.
               required:
-                - html_note
+                - xml_note
       x-instance-get-key: 'dtu_date,k_business,k_class_period'
       x-rate-limit:
         -
@@ -121760,6 +121767,9 @@ paths:
                       required:
                         - k_class
                         - uid
+                dl_service:
+                  type: string
+                  description: 'Date of the service in the format `Y-m-d`, the date at the location of the service. Used to check a discount code limited to the service dates.'
                 i_session:
                   type: integer
                   format: int32
@@ -128597,6 +128607,11 @@ paths:
                           type: number
                           format: float
                           description: 'The discount percentage, applied to the current item.'
+                        dl_service:
+                          type: string
+                          description: |-
+                            Date of the service in the format `Y-m-d`, the date at the location of the service.
+                            Used to check a discount code limited to the service dates. Optional.
                         i_quantity:
                           type: integer
                           format: int32
@@ -128982,6 +128997,11 @@ paths:
                   type: number
                   format: float
                   description: 'The discount percentage, applied to the current item.'
+                dl_service:
+                  type: string
+                  description: |-
+                    Date of the service in the format `Y-m-d`, the date at the location of the service.
+                    Used to check a discount code limited to the service dates. Optional.
                 i_quantity:
                   type: integer
                   format: int32
@@ -130834,16 +130854,6 @@ paths:
                   description: |-
                     Whether the clients of other locations, [PeriodEditApi::$a_virtual_location](/Wl/Classes/Period/Edit/PeriodEdit.json), may book the virtual
                     sessions. Used for a virtual class.
-                html_staff_note:
-                  type: string
-                  minLength: 0
-                  maxLength: 16383
-                  description: |-
-                    The staff note of the schedules, which the staff sees on the attendance list. 600 visible characters at most.
-                    An event has no staff note, and this field is ignored for it.
-
-                    A longer HTML is refused before the sanitizer reads it, because the limit of the visible text is checked only
-                    after the cleaning. 16383 characters of 4 bytes of UTF-8 each fill the `blob` column of the note.
                 i_available:
                   type: integer
                   format: int32
@@ -130940,6 +130950,17 @@ paths:
                   description: |-
                     The link to join the sessions of a virtual class of a service that is not integrated. 1024 characters at most.
                     Another class refuses a link.
+                xml_staff_note:
+                  type: string
+                  minLength: 0
+                  maxLength: 16383
+                  description: |-
+                    The staff note of the schedules, which the staff sees on the attendance list. 600 visible characters at most.
+                    An event has no staff note, and this field is ignored for it.
+
+                    It is the XML of the visual editor; the server cleans it before it is saved. A longer XML is refused before the
+                    sanitizer reads it, because the limit of the visible text is checked only after the cleaning. 16383 characters
+                    of 4 bytes of UTF-8 each fill the `blob` column of the note.
               required:
                 - a_day
                 - a_resource
@@ -130948,7 +130969,6 @@ paths:
                 - a_virtual_location
                 - dl_start
                 - has_virtual_location
-                - html_staff_note
                 - i_available
                 - i_repeat
                 - id_repeat
@@ -130965,6 +130985,7 @@ paths:
                 - s_special
                 - text_tuition_id
                 - url_join
+                - xml_staff_note
       x-instance-get-key: k_business
       x-rate-limit:
         -
@@ -147517,6 +147538,11 @@ paths:
                 items:
                   type: integer
                   format: int32
+              dt_date:
+                type: string
+                description: |-
+                  Date and time of the appointment in the time zone of the location, in MySQL format. It is the date of the
+                  service for a discount code that is limited by the dates of the services. May be missing.
               dl_client_prorate:
                 type: string
                 description: 'Client prorate date. Used when the purchased promotion is prorated.'
@@ -147562,6 +147588,7 @@ paths:
                 description: 'Client signature for a contract. Required when the purchase option has a contract.'
             required:
               - a_product
+              - dt_date
               - dl_client_prorate
               - id_class_tab
               - is_pay_later
@@ -147769,6 +147796,11 @@ paths:
                 items:
                   type: integer
                   format: int32
+              dt_date:
+                type: string
+                description: |-
+                  Date and time of the appointment in the time zone of the location, in MySQL format. It is the date of the
+                  service for a discount code that is limited by the dates of the services. May be missing.
               dl_client_prorate:
                 type: string
                 description: 'Client prorate date. Used when the purchased promotion is prorated.'
@@ -147814,6 +147846,7 @@ paths:
                 description: 'Client signature for a contract. Required when the purchase option has a contract.'
             required:
               - a_product
+              - dt_date
               - dl_client_prorate
               - id_class_tab
               - is_pay_later
@@ -149314,6 +149347,11 @@ paths:
                       items:
                         type: integer
                         format: int32
+                    dt_date:
+                      type: string
+                      description: |-
+                        Date and time of the appointment in the time zone of the location, in MySQL format. It is the date of the
+                        service for a discount code that is limited by the dates of the services. May be missing.
                     dl_client_prorate:
                       type: string
                       description: 'Client prorate date. Used when the purchased promotion is prorated.'
@@ -149359,6 +149397,7 @@ paths:
                       description: 'Client signature for a contract. Required when the purchase option has a contract.'
                   required:
                     - a_product
+                    - dt_date
                     - dl_client_prorate
                     - id_class_tab
                     - is_pay_later
@@ -150811,6 +150850,28 @@ paths:
                       Activation date.
 
                       `null` on an edit keeps the stored date. `null` on a create leaves the date empty, which is refused.
+                  dl_take_place_from:
+                    type:
+                      - string
+                      - 'null'
+                    format: date
+                    description: |-
+                      The first date of the service that the code applies to. Empty if it is not set.
+
+                      It limits the code only while [DiscountCodeEditApi::$is_take_place_limit](/Wl/Discount/Code/Edit/DiscountCodeEdit.json) is `true`, and is required then.
+                      The date stays stored when the limit is turned off. `null` on an edit keeps the stored date. `null` on a create
+                      leaves the date empty.
+                  dl_take_place_to:
+                    type:
+                      - string
+                      - 'null'
+                    format: date
+                    description: |-
+                      The last date of the service that the code applies to. Empty if it is not set.
+
+                      It limits the code only while [DiscountCodeEditApi::$is_take_place_limit](/Wl/Discount/Code/Edit/DiscountCodeEdit.json) is `true`, and is required then,
+                      not before [DiscountCodeEditApi::$dl_take_place_from](/Wl/Discount/Code/Edit/DiscountCodeEdit.json). The date stays stored when the limit is turned off.
+                      `null` on an edit keeps the stored date. `null` on a create leaves the date empty.
                   f_value:
                     type:
                       - string
@@ -150928,6 +150989,16 @@ paths:
                     description: |-
                       `true` means discount can be applied to all products and purchase options.
                       `false` means discount can be applied only to the selected product and purchase options.
+
+                      `null` on an edit keeps the stored value. `null` on a create is `false`.
+                  is_take_place_limit:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      `true` means the code applies only to a class, an event, an appointment or an asset booking whose date is from
+                      [DiscountCodeEditApi::$dl_take_place_from](/Wl/Discount/Code/Edit/DiscountCodeEdit.json) to [DiscountCodeEditApi::$dl_take_place_to](/Wl/Discount/Code/Edit/DiscountCodeEdit.json).
+                      `false` means the date of the service does not matter.
 
                       `null` on an edit keeps the stored value. `null` on a create is `false`.
                   s_component:
@@ -151125,6 +151196,28 @@ paths:
                     Activation date.
 
                     `null` on an edit keeps the stored date. `null` on a create leaves the date empty, which is refused.
+                dl_take_place_from:
+                  type:
+                    - string
+                    - 'null'
+                  format: date
+                  description: |-
+                    The first date of the service that the code applies to. Empty if it is not set.
+
+                    It limits the code only while [DiscountCodeEditApi::$is_take_place_limit](/Wl/Discount/Code/Edit/DiscountCodeEdit.json) is `true`, and is required then.
+                    The date stays stored when the limit is turned off. `null` on an edit keeps the stored date. `null` on a create
+                    leaves the date empty.
+                dl_take_place_to:
+                  type:
+                    - string
+                    - 'null'
+                  format: date
+                  description: |-
+                    The last date of the service that the code applies to. Empty if it is not set.
+
+                    It limits the code only while [DiscountCodeEditApi::$is_take_place_limit](/Wl/Discount/Code/Edit/DiscountCodeEdit.json) is `true`, and is required then,
+                    not before [DiscountCodeEditApi::$dl_take_place_from](/Wl/Discount/Code/Edit/DiscountCodeEdit.json). The date stays stored when the limit is turned off.
+                    `null` on an edit keeps the stored date. `null` on a create leaves the date empty.
                 f_value:
                   type:
                     - string
@@ -151242,6 +151335,16 @@ paths:
                   description: |-
                     `true` means discount can be applied to all products and purchase options.
                     `false` means discount can be applied only to the selected product and purchase options.
+
+                    `null` on an edit keeps the stored value. `null` on a create is `false`.
+                is_take_place_limit:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    `true` means the code applies only to a class, an event, an appointment or an asset booking whose date is from
+                    [DiscountCodeEditApi::$dl_take_place_from](/Wl/Discount/Code/Edit/DiscountCodeEdit.json) to [DiscountCodeEditApi::$dl_take_place_to](/Wl/Discount/Code/Edit/DiscountCodeEdit.json).
+                    `false` means the date of the service does not matter.
 
                     `null` on an edit keeps the stored value. `null` on a create is `false`.
                 s_component:
@@ -176744,6 +176847,8 @@ components:
         - 1261 (`Wl\Purchase\Item\Report\FilterLimiterClient\FilterLimiterReport`): Supporting report which used for filter limiter of client reports.
         - 1748 (`Wl\Staff\Pay\Report\StaffMemberLimiter\FilterLimiterReport`): Supporting report which used for payroll details filter limiter.
         - 1727 (`Wl\Shop\Product\Inventory\Report\InventoryReport`): "Inventory On Hand" report.
+        - 2657 (`Wl\Appointment\Repeat\Skip\Report\SkipDateReport`): Report of the page "Dates not booked": the dates that were not booked.
+        - 2659 (`Wl\Appointment\Repeat\Skip\Report\SkipStopReport`): Report of the page "Dates not booked": the series that stopped booking.
         - 1456 (`Wl\Visit\Location\Cross\Detail\VisitLocationCrossDetailReport`): "Cross-Location Visit Details" report.
         - 1480 (`Wl\Visit\Location\Cross\Summary\VisitLocationCrossDetailSummaryReport`): "Cross-Location Visit Summary" report.
         - 1668 (`Wl\Contact\Member\History\Report\ContactHistoryReport`): "Contact History" report.
@@ -176844,6 +176949,8 @@ components:
         - 1261
         - 1748
         - 1727
+        - 2657
+        - 2659
         - 1456
         - 1480
         - 1668
@@ -176937,6 +177044,8 @@ components:
         - Wl\Purchase\Item\Report\FilterLimiterClient\FilterLimiterReport
         - Wl\Staff\Pay\Report\StaffMemberLimiter\FilterLimiterReport
         - Wl\Shop\Product\Inventory\Report\InventoryReport
+        - Wl\Appointment\Repeat\Skip\Report\SkipDateReport
+        - Wl\Appointment\Repeat\Skip\Report\SkipStopReport
         - Wl\Visit\Location\Cross\Detail\VisitLocationCrossDetailReport
         - Wl\Visit\Location\Cross\Summary\VisitLocationCrossDetailSummaryReport
         - Wl\Contact\Member\History\Report\ContactHistoryReport
@@ -177124,6 +177233,8 @@ components:
         - 'Supporting report which used for filter limiter of client reports.'
         - 'Supporting report which used for payroll details filter limiter.'
         - '"Inventory On Hand" report.'
+        - 'Report of the page "Dates not booked": the dates that were not booked.'
+        - 'Report of the page "Dates not booked": the series that stopped booking.'
         - '"Cross-Location Visit Details" report.'
         - '"Cross-Location Visit Summary" report.'
         - '"Contact History" report.'
@@ -184259,6 +184370,7 @@ components:
         - 802 (`Thoth\Report\SalesReport\Transaction\TransactionAllReportPageController`): "All transactions" report page controller. Table representation.
         - 1567 (`Thoth\Report\SalesReport\Closeout\SalesCloseoutReportPageController`): "Sales and Attendance Summary" report page controller.
         - 1044 (`Thoth\Report\SalesReport\Location\Summary\PurchaseLocationSummaryReportPageController`): "Sales Summary By Location" report page controller. Table representation.
+        - 2655 (`Wl\Appointment\Repeat\Skip\Report\SkipReportPageController`): Controller of the page "Dates not booked".
         - 1563 (`Thoth\Report\SalesReport\Transaction\Batch\Summary\SummaryReportPageController`): "Batch Reconciliation Summary" report page controller. Table representation.
         - 1036 (`Thoth\Report\SalesReport\Franchise\Location\Detail\PurchaseFranchiseLocationReportPageController`): "Sales Details By Location" report page controller, table representation.
         - 1039 (`Thoth\Report\SalesReport\Franchise\Location\Summary\PurchaseFranchiseLocationSummaryReportPageController`): Controller for "Sales Summary By Location" corporate report page.
@@ -184338,6 +184450,8 @@ components:
         - 2238 (`Wl\Business\Franchise\Location\Asset\LocationAssetReportController`): "Location Assets" franchise report view controller. Table representation.
         - 1454 (`Wl\Business\Franchise\Hours\ReportGeneration\BusinessHoursReportController`): "Business Hours" report controller. Table representation.
         - 1728 (`Wl\Shop\Product\Inventory\Report\InventoryReportController`): "Inventory On Hand" report page controller. Table representation.
+        - 2658 (`Wl\Appointment\Repeat\Skip\Report\SkipDateReportController`): Controller of the report "Dates not booked" of the page "Dates not booked".
+        - 2660 (`Wl\Appointment\Repeat\Skip\Report\SkipStopReportController`): Controller of the report "Series that stopped booking" of the page "Dates not booked".
         - 1457 (`Wl\Visit\Location\Cross\Detail\VisitLocationCrossDetailReportController`): "Cross-Location Visit Details" report controller. Table representation.
         - 1482 (`Wl\Visit\Location\Cross\Summary\VisitLocationCrossDetailSummaryReportController`): "Cross-Location Visit Summary" report controller. Table representation.
         - 1691 (`Wl\Contact\Member\History\Report\ContactHistoryClientReportController`): "Contact History" report controller.
@@ -184385,6 +184499,7 @@ components:
         - 802
         - 1567
         - 1044
+        - 2655
         - 1563
         - 1036
         - 1039
@@ -184455,6 +184570,8 @@ components:
         - 2238
         - 1454
         - 1728
+        - 2658
+        - 2660
         - 1457
         - 1482
         - 1691
@@ -184500,6 +184617,7 @@ components:
         - Thoth\Report\SalesReport\Transaction\TransactionAllReportPageController
         - Thoth\Report\SalesReport\Closeout\SalesCloseoutReportPageController
         - Thoth\Report\SalesReport\Location\Summary\PurchaseLocationSummaryReportPageController
+        - Wl\Appointment\Repeat\Skip\Report\SkipReportPageController
         - Thoth\Report\SalesReport\Transaction\Batch\Summary\SummaryReportPageController
         - Thoth\Report\SalesReport\Franchise\Location\Detail\PurchaseFranchiseLocationReportPageController
         - Thoth\Report\SalesReport\Franchise\Location\Summary\PurchaseFranchiseLocationSummaryReportPageController
@@ -184570,6 +184688,8 @@ components:
         - Wl\Business\Franchise\Location\Asset\LocationAssetReportController
         - Wl\Business\Franchise\Hours\ReportGeneration\BusinessHoursReportController
         - Wl\Shop\Product\Inventory\Report\InventoryReportController
+        - Wl\Appointment\Repeat\Skip\Report\SkipDateReportController
+        - Wl\Appointment\Repeat\Skip\Report\SkipStopReportController
         - Wl\Visit\Location\Cross\Detail\VisitLocationCrossDetailReportController
         - Wl\Visit\Location\Cross\Summary\VisitLocationCrossDetailSummaryReportController
         - Wl\Contact\Member\History\Report\ContactHistoryClientReportController
@@ -184619,6 +184739,7 @@ components:
         - '"All transactions" report page controller. Table representation.'
         - '"Sales and Attendance Summary" report page controller.'
         - '"Sales Summary By Location" report page controller. Table representation.'
+        - 'Controller of the page "Dates not booked".'
         - '"Batch Reconciliation Summary" report page controller. Table representation.'
         - '"Sales Details By Location" report page controller, table representation.'
         - 'Controller for "Sales Summary By Location" corporate report page.'
@@ -184706,6 +184827,8 @@ components:
         - '"Location Assets" franchise report view controller. Table representation.'
         - '"Business Hours" report controller. Table representation.'
         - '"Inventory On Hand" report page controller. Table representation.'
+        - 'Controller of the report "Dates not booked" of the page "Dates not booked".'
+        - 'Controller of the report "Series that stopped booking" of the page "Dates not booked".'
         - '"Cross-Location Visit Details" report controller. Table representation.'
         - '"Cross-Location Visit Summary" report controller. Table representation.'
         - '"Contact History" report controller.'
@@ -184750,6 +184873,9 @@ components:
         - 801 (`Thoth\Report\SalesReport\Transaction\TransactionAllReportPage`): "All transactions" report page.
         - 1566 (`Thoth\Report\SalesReport\Closeout\SalesCloseoutReportPage`): "Sales and Attendance Summary" report page.
         - 1043 (`Thoth\Report\SalesReport\Location\Summary\PurchaseLocationSummaryReportPage`): "Sales Summary By Location" franchisee report page.
+        - 2656 (`Wl\Appointment\Repeat\Skip\Report\SkipReportPage`): The page "Dates not booked": the dates of recurring series that were not booked and the series that stopped booking.
+
+          The page stands inside the report "Recurring Appointments" (`Wl\Appointment\Repeat\Report\RepeatReport`).
         - 1562 (`Thoth\Report\SalesReport\Transaction\Batch\Summary\SummaryReportPage`): "Batch Reconciliation Summary" report page.
         - 1035 (`Thoth\Report\SalesReport\Franchise\Location\Detail\PurchaseFranchiseLocationReportPage`): "Sales Details by Location" report page.
         - 1040 (`Thoth\Report\SalesReport\Franchise\Location\Summary\PurchaseFranchiseLocationSummaryReportPage`): "Sales Summary By Location" report page.
@@ -184758,6 +184884,7 @@ components:
         - 801
         - 1566
         - 1043
+        - 2656
         - 1562
         - 1035
         - 1040
@@ -184766,6 +184893,7 @@ components:
         - Thoth\Report\SalesReport\Transaction\TransactionAllReportPage
         - Thoth\Report\SalesReport\Closeout\SalesCloseoutReportPage
         - Thoth\Report\SalesReport\Location\Summary\PurchaseLocationSummaryReportPage
+        - Wl\Appointment\Repeat\Skip\Report\SkipReportPage
         - Thoth\Report\SalesReport\Transaction\Batch\Summary\SummaryReportPage
         - Thoth\Report\SalesReport\Franchise\Location\Detail\PurchaseFranchiseLocationReportPage
         - Thoth\Report\SalesReport\Franchise\Location\Summary\PurchaseFranchiseLocationSummaryReportPage
@@ -184778,6 +184906,10 @@ components:
         - '"All transactions" report page.'
         - '"Sales and Attendance Summary" report page.'
         - '"Sales Summary By Location" franchisee report page.'
+        - |-
+          The page "Dates not booked": the dates of recurring series that were not booked and the series that stopped booking.
+
+          The page stands inside the report "Recurring Appointments" (`Wl\Appointment\Repeat\Report\RepeatReport`).
         - '"Batch Reconciliation Summary" report page.'
         - '"Sales Details by Location" report page.'
         - '"Sales Summary By Location" report page.'
