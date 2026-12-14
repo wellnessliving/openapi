@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261214141225
+  version: 1.1.20261214143803
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -69329,7 +69329,10 @@ paths:
                           description: 'Key of a book/visit.'
                         id_visit:
                           $ref: '#/components/schemas/Wl.Visit.VisitSid'
-                          description: 'Visit status ID. One of [VisitSid](#/components/schemas/Wl.Visit.VisitSid) constants.'
+                          description: |-
+                            Visit status ID. One of [VisitSid](#/components/schemas/Wl.Visit.VisitSid) constants.
+                            [VisitSid::CANCEL_MAKEUP](#/components/schemas/Wl.Visit.VisitSid) is returned only when [PageListApi::$is_cancel_makeup](/Wl/Schedule/Page/PageList.json)
+                            is `true`.
                         is_phone_call:
                           type: boolean
                           description: |-
@@ -69402,6 +69405,18 @@ paths:
             If the date is set, a list of services after this date will be returned.
             The date and time is in UTC and in MySQL format.
             If left as `null`, then a list of services that aren't limited to the start date will be returned.
+        -
+          name: is_cancel_makeup
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` to add the visits in Early Cancel (Make-up) to the list: to the upcoming visits while the session has not
+            ended, to the previous visits after it has ended. Their `id_visit` is
+            [VisitSid::CANCEL_MAKEUP](#/components/schemas/Wl.Visit.VisitSid).
+
+            `false` to leave these visits out. Then `id_visit` is never [VisitSid::CANCEL_MAKEUP](#/components/schemas/Wl.Visit.VisitSid).
         -
           name: is_past
           in: query
@@ -137695,7 +137710,8 @@ components:
           the reservation stays on the schedule and on the client's Upcoming Schedule, the same way a
           [VisitSid::PENALTY](#/components/schemas/Wl.Visit.VisitSid) visit does, and the time slot is open for a new booking. No late-cancel fee is
           charged. A client-facing or an external (API, SDK, integration) output must show this status as
-          [VisitSid::CANCEL](#/components/schemas/Wl.Visit.VisitSid).
+          [VisitSid::CANCEL](#/components/schemas/Wl.Visit.VisitSid). The one exception is [PageListApi](/Wl/Schedule/Page/PageList.json), which returns this status
+          to a caller that asks for it by [PageListApi::$is_cancel_makeup](/Wl/Schedule/Page/PageList.json).
         - 4 (`PENALTY`): Client has cancelled his reservation too late.
         - 7 (`PENDING`): This state means that visit is registered, but it is unknown is it [VisitSid::ATTEND](#/components/schemas/Wl.Visit.VisitSid)
           or [VisitSid::TRUANCY](#/components/schemas/Wl.Visit.VisitSid) or [VisitSid::PENALTY](#/components/schemas/Wl.Visit.VisitSid) but definitely one of these states.
@@ -137738,7 +137754,8 @@ components:
           the reservation stays on the schedule and on the client's Upcoming Schedule, the same way a
           {@link \Wl\Visit\VisitSid::PENALTY} visit does, and the time slot is open for a new booking. No late-cancel fee is
           charged. A client-facing or an external (API, SDK, integration) output must show this status as
-          {@link \Wl\Visit\VisitSid::CANCEL}.
+          {@link \Wl\Visit\VisitSid::CANCEL}. The one exception is {@link \Wl\Schedule\Page\PageListApi}, which returns this status
+          to a caller that asks for it by {@link \Wl\Schedule\Page\PageListApi::$is_cancel_makeup}.
         - 'Client has cancelled his reservation too late.'
         - |-
           This state means that visit is registered, but it is unknown is it {@link \Wl\Visit\VisitSid::ATTEND}
