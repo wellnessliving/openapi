@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261214155308
+  version: 1.1.20261214160838
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -163449,6 +163449,9 @@ paths:
                       its active locations. `null` if it is not sent: the taxes are kept. An empty list can not be sent by a form, so
                       all the taxes are removed by [StoreSettingApi::$is_tax_clear](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json).
 
+                      Together with [StoreSettingApi::$is_tax_change](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json) the list holds only the taxes to create or to change, and
+                      the saved taxes that are not in it are kept; the taxes to remove are in [StoreSettingApi::$a_tax_remove](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json).
+
                       In the result: the saved taxes.
 
                       Each element:
@@ -164102,6 +164105,9 @@ paths:
                       its active locations. `null` if it is not sent: the taxes are kept. An empty list can not be sent by a form, so
                       all the taxes are removed by [StoreSettingApi::$is_tax_clear](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json).
 
+                      Together with [StoreSettingApi::$is_tax_change](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json) the list holds only the taxes to create or to change, and
+                      the saved taxes that are not in it are kept; the taxes to remove are in [StoreSettingApi::$a_tax_remove](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json).
+
                       In the result: the saved taxes.
 
                       Each element:
@@ -164675,6 +164681,9 @@ paths:
                     its active locations. `null` if it is not sent: the taxes are kept. An empty list can not be sent by a form, so
                     all the taxes are removed by [StoreSettingApi::$is_tax_clear](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json).
 
+                    Together with [StoreSettingApi::$is_tax_change](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json) the list holds only the taxes to create or to change, and
+                    the saved taxes that are not in it are kept; the taxes to remove are in [StoreSettingApi::$a_tax_remove](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json).
+
                     In the result: the saved taxes.
 
                     Each element:
@@ -164713,6 +164722,20 @@ paths:
                       - f_value
                       - id_tax
                       - text_title
+                a_tax_remove:
+                  type:
+                    - array
+                    - 'null'
+                  description: |-
+                    The keys of the sales taxes to remove, when the taxes are sent as changes.
+
+                    In a POST request: the saved taxes to remove, the other saved taxes are kept. It is sent only together with
+                    [StoreSettingApi::$is_tax_change](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json). A tax of this list must be a saved tax of the business, and may not be
+                    in [StoreSettingApi::$a_tax](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json) too. An empty list can not be sent by a form, and `null` removes nothing.
+
+                    Not in the result: the saved taxes are in [StoreSettingApi::$a_tax](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json).
+                  items:
+                    type: string
                 a_tip_percent:
                   type:
                     - array
@@ -164969,6 +164992,18 @@ paths:
                     In a POST request: the new value. `null` if it is not sent: the value is kept.
 
                     In the result: the saved value, `false` if the business has never saved it.
+                is_tax_change:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    `true` if the sales taxes are sent as changes and not as the whole list.
+
+                    In a POST request: [StoreSettingApi::$a_tax](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json) holds only the taxes to create or to change, and
+                    [StoreSettingApi::$a_tax_remove](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json) the taxes to remove; every other saved tax is kept, so a tax that another
+                    user has added since the page was loaded is not removed. It can not be sent together with
+                    [StoreSettingApi::$is_tax_clear](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json). `false` or `null` if it is not sent: [StoreSettingApi::$a_tax](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json) is the
+                    whole list.
                 is_tax_clear:
                   type:
                     - boolean
