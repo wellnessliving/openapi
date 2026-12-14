@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261214172438
+  version: 1.1.20261214181325
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -48386,6 +48386,9 @@ paths:
                     - 'null'
                   description: |-
                     Family relation data for the newly created user.
+                    When the email of the new user is their own (not inherited), it must not belong to any user; otherwise the
+                    error `mail-exists` is returned. Not checked when an existing profile is added by
+                    [EditApi::$uid_existed](/Wl/Profile/Edit/Edit.json) or [EditApi::$text_business_uid_key](/Wl/Profile/Edit/Edit.json).
                     `null` if no family relation is required:
                   properties:
                     id_family_relation:
@@ -49262,6 +49265,9 @@ paths:
                     - 'null'
                   description: |-
                     Family relation data for the newly created user.
+                    When the email of the new user is their own (not inherited), it must not belong to any user; otherwise the
+                    error `mail-exists` is returned. Not checked when an existing profile is added by
+                    [EditApi::$uid_existed](/Wl/Profile/Edit/Edit.json) or [EditApi::$text_business_uid_key](/Wl/Profile/Edit/Edit.json).
                     `null` if no family relation is required:
                   properties:
                     id_family_relation:
@@ -136007,8 +136013,8 @@ paths:
       summary: 'Retrieves a list of available appointment booking schedule.'
       description: |-
         Returns available time slots for the specified service, location, staff member, and date range.
-         Each slot includes the start time, duration, available capacity, and staff information. Supports
-         both frontend and backend modes, as well as asset bookings and back-to-back scheduling.
+        Each slot includes the start time, duration, available capacity, and staff information. Supports
+        both frontend and backend modes, as well as asset bookings and back-to-back scheduling.
 
         On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
         own confirmed bookings of the same service are excluded.
@@ -136386,8 +136392,8 @@ paths:
       summary: 'Retrieves a list of available appointment booking schedule.'
       description: |-
         Returns available time slots for the specified service, location, staff member, and date range.
-         Each slot includes the start time, duration, available capacity, and staff information. Supports
-         both frontend and backend modes, as well as asset bookings and back-to-back scheduling.
+        Each slot includes the start time, duration, available capacity, and staff information. Supports
+        both frontend and backend modes, as well as asset bookings and back-to-back scheduling.
 
         On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
         own confirmed bookings of the same service are excluded.
@@ -137936,6 +137942,22 @@ paths:
             default: true
           description: 'If calendar should be displayed in month view mode.'
         -
+          name: is_resource_any
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` to mark a day as available when at least one asset of the location that clients can book is free on it,
+            without naming the asset. It works whatever the business setting "Allow clients to select a date and time, then
+            the available asset" is.
+            `false` to mark the days of the service or of the asset of the request.
+
+            It cannot be combined with [Calendar78Api::$k_service](/Wl/Appointment/Book/Schedule/Calendar78.json), [Calendar78Api::$k_resource](/Wl/Appointment/Book/Schedule/Calendar78.json),
+            [Calendar78Api::$s_appointment](/Wl/Appointment/Book/Schedule/Calendar78.json) or [Calendar78Api::$is_back_to_back](/Wl/Appointment/Book/Schedule/Calendar78.json).
+            With [Calendar78Api::$i_duration](/Wl/Appointment/Book/Schedule/Calendar78.json), only the assets that offer that duration count. Without it, the first
+            duration of each asset is used.
+        -
           name: is_same_time
           in: query
           required: true
@@ -138044,6 +138066,16 @@ paths:
           description: |-
             The resource key to show which days are available for booking.
             Should be `0` in case of back-to-back booking.
+        -
+          name: k_resource_category
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            Key of the asset category that limits [Calendar78Api::$is_resource_any](/Wl/Appointment/Book/Schedule/Calendar78.json) to the assets of that category.
+            `'0'` for the assets of all the categories.
+            It may be set only together with [Calendar78Api::$is_resource_any](/Wl/Appointment/Book/Schedule/Calendar78.json).
         -
           name: k_service
           in: query
@@ -138246,8 +138278,8 @@ paths:
       summary: 'Retrieves a list of available appointment booking schedule.'
       description: |-
         Returns available time slots for the specified service, location, staff member, and date range.
-         Each slot includes the start time, duration, available capacity, and staff information. Supports
-         both frontend and backend modes, as well as asset bookings and back-to-back scheduling.
+        Each slot includes the start time, duration, available capacity, and staff information. Supports
+        both frontend and backend modes, as well as asset bookings and back-to-back scheduling.
 
         On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
         own confirmed bookings of the same service are excluded.
@@ -138328,6 +138360,22 @@ paths:
           schema:
             type: boolean
           description: 'Determines whether multiple appointments are booked in back-to-back mode.'
+        -
+          name: is_resource_any
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` to return the times when at least one asset of the location that clients can book is free, without
+            naming the asset. It works whatever the business setting "Allow clients to select a date and time, then the
+            available asset" is.
+            `false` to return the times of the service or of the asset of the request.
+
+            It cannot be combined with [DayTime78Api::$k_service](/Wl/Appointment/Book/Schedule/DayTime78.json), [DayTime78Api::$k_resource](/Wl/Appointment/Book/Schedule/DayTime78.json),
+            [DayTime78Api::$s_appointment](/Wl/Appointment/Book/Schedule/DayTime78.json) or [DayTime78Api::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime78.json).
+            With [DayTime78Api::$i_duration](/Wl/Appointment/Book/Schedule/DayTime78.json), only the assets that offer that duration count. Without it, the first
+            duration of each asset is used.
         -
           name: is_same_time
           in: query
@@ -138437,6 +138485,16 @@ paths:
           description: |-
             The resource key to show which days are available for booking.
             Should be `0` in case of back-to-back booking.
+        -
+          name: k_resource_category
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            Key of the asset category that limits [DayTime78Api::$is_resource_any](/Wl/Appointment/Book/Schedule/DayTime78.json) to the assets of that category.
+            `'0'` for the assets of all the categories.
+            It may be set only together with [DayTime78Api::$is_resource_any](/Wl/Appointment/Book/Schedule/DayTime78.json).
         -
           name: k_service
           in: query
@@ -139210,6 +139268,22 @@ paths:
             default: true
           description: 'If calendar should be displayed in month view mode.'
         -
+          name: is_resource_any
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` to mark a day as available when at least one asset of the location that clients can book is free on it,
+            without naming the asset. It works whatever the business setting "Allow clients to select a date and time, then
+            the available asset" is.
+            `false` to mark the days of the service or of the asset of the request.
+
+            It cannot be combined with [Calendar78Api::$k_service](/Wl/Appointment/Book/Schedule/Calendar78.json), [Calendar78Api::$k_resource](/Wl/Appointment/Book/Schedule/Calendar78.json),
+            [Calendar78Api::$s_appointment](/Wl/Appointment/Book/Schedule/Calendar78.json) or [Calendar78Api::$is_back_to_back](/Wl/Appointment/Book/Schedule/Calendar78.json).
+            With [Calendar78Api::$i_duration](/Wl/Appointment/Book/Schedule/Calendar78.json), only the assets that offer that duration count. Without it, the first
+            duration of each asset is used.
+        -
           name: is_same_time
           in: query
           required: true
@@ -139318,6 +139392,16 @@ paths:
           description: |-
             The resource key to show which days are available for booking.
             Should be `0` in case of back-to-back booking.
+        -
+          name: k_resource_category
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            Key of the asset category that limits [Calendar78Api::$is_resource_any](/Wl/Appointment/Book/Schedule/Calendar78.json) to the assets of that category.
+            `'0'` for the assets of all the categories.
+            It may be set only together with [Calendar78Api::$is_resource_any](/Wl/Appointment/Book/Schedule/Calendar78.json).
         -
           name: k_service
           in: query
@@ -139520,8 +139604,8 @@ paths:
       summary: 'Retrieves a list of available appointment booking schedule.'
       description: |-
         Returns available time slots for the specified service, location, staff member, and date range.
-         Each slot includes the start time, duration, available capacity, and staff information. Supports
-         both frontend and backend modes, as well as asset bookings and back-to-back scheduling.
+        Each slot includes the start time, duration, available capacity, and staff information. Supports
+        both frontend and backend modes, as well as asset bookings and back-to-back scheduling.
 
         On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
         own confirmed bookings of the same service are excluded.
@@ -139628,6 +139712,22 @@ paths:
           schema:
             type: boolean
           description: 'Determines whether multiple appointments are booked in back-to-back mode.'
+        -
+          name: is_resource_any
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` to return the times when at least one asset of the location that clients can book is free, without
+            naming the asset. It works whatever the business setting "Allow clients to select a date and time, then the
+            available asset" is.
+            `false` to return the times of the service or of the asset of the request.
+
+            It cannot be combined with [DayTime78Api::$k_service](/Wl/Appointment/Book/Schedule/DayTime78.json), [DayTime78Api::$k_resource](/Wl/Appointment/Book/Schedule/DayTime78.json),
+            [DayTime78Api::$s_appointment](/Wl/Appointment/Book/Schedule/DayTime78.json) or [DayTime78Api::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime78.json).
+            With [DayTime78Api::$i_duration](/Wl/Appointment/Book/Schedule/DayTime78.json), only the assets that offer that duration count. Without it, the first
+            duration of each asset is used.
         -
           name: is_same_time
           in: query
@@ -139737,6 +139837,16 @@ paths:
           description: |-
             The resource key to show which days are available for booking.
             Should be `0` in case of back-to-back booking.
+        -
+          name: k_resource_category
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            Key of the asset category that limits [DayTime78Api::$is_resource_any](/Wl/Appointment/Book/Schedule/DayTime78.json) to the assets of that category.
+            `'0'` for the assets of all the categories.
+            It may be set only together with [DayTime78Api::$is_resource_any](/Wl/Appointment/Book/Schedule/DayTime78.json).
         -
           name: k_service
           in: query
