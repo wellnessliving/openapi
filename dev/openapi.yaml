@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261215113753
+  version: 1.1.20261215142149
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -82925,6 +82925,86 @@ paths:
         -
           limit: 200000
           period: 3600
+  /Wl/Appointment/Phone/PhoneValidate.json:
+    get:
+      operationId: Wl.Appointment.Phone.PhoneValidate.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  text_phone:
+                    type: string
+                    description: |-
+                      The phone number to call the client at.
+
+                      In the request, the number in any format, as the client types it. In the result, the number in the
+                      international E.164 format, the same value that the booking stores for this number.
+                      A number that is longer than 25 characters, the brackets and the spaces around the number not counted, is not
+                      valid.
+                required:
+                  - text_phone
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Checks a phone number for a Phone Call booking and returns it in the form that the booking stores.'
+      description: |-
+        The number is checked by the same rule and refused with the same error as `text_phone` of an entry of
+        `a_provider` of [FinishMultipleApi::$a_book_data](/Wl/Appointment/Book/Finish/FinishMultiple.json): the code `phone-invalid`, the field `text_phone` and the
+        same message. `put()` accepts a number by the same rule as well, and refuses it with another
+        message. An empty number is refused too. Nothing is saved.
+        The number may be checked by a user with the [PrivilegeSid::PROFILE_DETAIL](#/components/schemas/Wl.Privilege.PrivilegeSid) privilege for the client, as
+        the default number of a future booking is read by `get()`: the client, a relative who manages
+        the client, and staff of the business.
+      tags:
+        - Appointments
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Business key.'
+        -
+          name: text_phone
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            The phone number to call the client at.
+
+            In the request, the number in any format, as the client types it. In the result, the number in the
+            international E.164 format, the same value that the booking stores for this number.
+            A number that is longer than 25 characters, the brackets and the spaces around the number not counted, is not
+            valid.
+        -
+          name: uid
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the client of the future booking.'
+      x-instance-get-key: 'k_business,text_phone,uid'
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
   /Wl/Calendar/Cordova/CordovaCalendarStaff.json:
     post:
       operationId: Wl.Calendar.Cordova.CordovaCalendarStaff.post
@@ -115499,7 +115579,9 @@ paths:
                               early-cancelled appointment.
                           is_required:
                             type: boolean
-                            description: '`true` if the payment is required, otherwise `false`.'
+                            description: |-
+                              `true` if the payment is required, otherwise `false`. Always `false` for an early-cancelled appointment,
+                              even when it is the one passed in [PaymentMultipleApi::$k_visit](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json).
                           k_appointment:
                             type: string
                             description: 'Appointment key.'
@@ -115564,7 +115646,13 @@ paths:
                   i_unpaid_number:
                     type: integer
                     format: int32
-                    description: 'Total number of unpaid appointments.'
+                    description: |-
+                      Total number of the listed appointments.
+
+                      It is the number of the rows of `a_service` of all the clients. With [PaymentMultipleApi::$is_unpaid](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json) set
+                      to `true` they are the unpaid appointments only. With [PaymentMultipleApi::$is_cancel](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json) and
+                      [PaymentMultipleApi::$is_simple](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json) set to `true` and [PaymentMultipleApi::$is_unpaid](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json) set to `false`
+                      the early-cancelled appointments are counted too, although they owe nothing.
                   is_tip:
                     type: boolean
                     description: 'Whether tips are accepted.'
@@ -145047,6 +145135,8 @@ paths:
         processes payment using the selected Purchase Option, creates appointment records, and sends
         booking confirmation notifications. A new client account can be created by supplying user
         details in [FinishMultipleApi::$a_user](/Wl/Appointment/Book/Finish/FinishMultiple.json) when no UID is provided.
+        When the phone number of an entry is refused with the `phone-invalid` error,
+        [FinishMultipleApi::$i_provider_error](/Wl/Appointment/Book/Finish/FinishMultiple.json) gives the position of that entry with the error.
       tags:
         - Appointments
       parameters:
@@ -145551,6 +145641,8 @@ paths:
                             Required if the user who books is not staff and neither this user nor the client has a valid cell phone
                             in the profile. Staff members may leave it empty.
                             Empty string if not provided.
+                            A number that is not valid is refused with the `phone-invalid` error, and `i_provider_error` then
+                            gives the position of this entry in the list.
                         uid:
                           type: string
                           description: |-
@@ -145710,6 +145802,8 @@ paths:
                 - is_try
                 - k_skip
                 - s_id
+      x-error-fields:
+        - i_provider_error
       x-rate-limit:
         -
           limit: 200000
@@ -146971,6 +147065,8 @@ paths:
                             Required if the user who books is not staff and neither this user nor the client has a valid cell phone
                             in the profile. Staff members may leave it empty.
                             Empty string if not provided.
+                            A number that is not valid is refused with the `phone-invalid` error, and `i_provider_error` then
+                            gives the position of this entry in the list.
                         uid:
                           type: string
                           description: |-
@@ -150132,6 +150228,12 @@ paths:
                     items:
                       type: object
                       properties:
+                        is_repeat:
+                          type: boolean
+                          description: |-
+                            `true` if the service is booked in a bundle that asks its own forms, and is not the first service of the
+                            bundle: the person fills in the form of the bundle once, with the first service, the form is not asked
+                            again, its response is linked to this visit too, and `is_require` is `false`. `false` otherwise.
                         is_require:
                           type: boolean
                           description: 'Whether the quiz is required.'
@@ -150142,6 +150244,7 @@ paths:
                           type: string
                           description: 'Quiz title.'
                       required:
+                        - is_repeat
                         - is_require
                         - k_quiz
                         - text_title
@@ -150231,7 +150334,12 @@ paths:
             type:
               - string
               - 'null'
-          description: 'Key of the service bundle the service is booked in. `null` if the service is booked on its own.'
+          description: |-
+            Key of the service bundle the service is booked in. `null` if the service is booked on its own.
+
+            A bundle that asks its own forms (Bundle::formBundleIs()) gives them in place of the forms of the
+            service, and marks them as a repeat for every service of the bundle but the first (`is_repeat` of
+            [QuizApi::$a_quiz](/Wl/Appointment/Book/Quiz/Quiz.json)).
         -
           name: uid
           in: query
