@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261215062828
+  version: 1.1.20261215110051
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -7671,6 +7671,36 @@ paths:
                         - s_id
                         - s_realname
                         - dl_birthday
+                    -
+                      type: object
+                      title: 'client-made-referral (id_mail 238)'
+                      properties:
+                        k_business:
+                          type: string
+                          description: 'Key of the business. Required.'
+                        uid:
+                          type: string
+                          description: 'Key of the referrer, who is the recipient of the mail. Required.'
+                        uid_referral:
+                          type: string
+                          description: 'Optional. Key of the client whom the referrer referred.  Empty if the client is not known.'
+                      required:
+                        - k_business
+                        - uid
+                        - uid_referral
+                    -
+                      type: object
+                      title: 'client-referred (id_mail 237)'
+                      properties:
+                        k_business:
+                          type: string
+                          description: 'Key of the business. Required.'
+                        uid:
+                          type: string
+                          description: 'Key of the referred client, who is the recipient of the mail. Required.'
+                      required:
+                        - k_business
+                        - uid
                     -
                       type: object
                       title: 'contract-copy (id_mail 98)'
@@ -25660,6 +25690,14 @@ paths:
                           description: |-
                             `true` if the order was bought by a guest, who has no profile. In this case `text_name` is the name the
                             guest gave with the order.
+                        is_refundable:
+                          type: boolean
+                          description: |-
+                            `true` while the refund panel of the purchase lists a line with an amount left to refund: the items with
+                            their taxes, the tip, the penalty fee for a late payment, the card and the ACH surcharge. `false` when
+                            everything is refunded, for a free order, and for an order with no purchase. Returned to every staff member
+                            whatever [TicketListApi::$is_sales_report](/Wl/Ticket/TicketList.json) is; whether the current user may refund is
+                            [TicketListApi::$can_refund](/Wl/Ticket/TicketList.json).
                         k_purchase:
                           type: string
                           description: 'Number of the order: key of the purchase the tickets were bought with. Key of the purchase.'
@@ -25685,7 +25723,10 @@ paths:
                             to the prices, and `m_subtotal - m_discount = m_total + m_refund` where taxes are included in the prices.
                         m_surcharge:
                           type: string
-                          description: 'Surcharge taken for the purchase of the order. `0` if there is none. Decimal string.'
+                          description: |-
+                            Surcharge taken for the purchase of the order. `0` if there is none. Decimal string. It is the surcharge
+                            taken at the sale, and a refund of the surcharge does not change it: whether it is left to refund is told by
+                            `is_refundable`.
                         m_tax:
                           type: string
                           description: 'Taxes of the tickets of the order, with the currency [TicketListApi::$k_currency](/Wl/Ticket/TicketList.json). Decimal string.'
@@ -25763,6 +25804,7 @@ paths:
                         - id_contract_status
                         - is_email
                         - is_guest
+                        - is_refundable
                         - k_purchase
                         - m_discount
                         - m_refund
@@ -36816,8 +36858,8 @@ paths:
                       The disclosure that the payer sees at the checkout next to the surcharge line .
 
                       It is set only for a business that has the card surcharge on and is under the rule of the surcharge of Stripe (the
-                      country of the business and the switch of the feature decide). An empty string for any other business and any other
-                      processor: nothing is shown for them.  It is a plain text, the widget escapes it.
+                      country of the business and the switch of the feature decide).  An empty string for any other business: nothing is shown for them.  It is a plain text, the
+                      widget escapes it.
                 required:
                   - a_card_system
                   - a_method_staff
@@ -36846,7 +36888,7 @@ paths:
         Called before rendering a payment form to determine which payment methods and card types are available
         for a given business and location, what surcharges apply, and how the form should behave (tip prompt,
         optional card save). This endpoint is deprecated; use [EnvironmentUserApi](/Thoth/WlPay/Form/EnvironmentUser.json)
-         for new integrations.
+        for new integrations.
       tags:
         - Payments
       parameters:
@@ -37396,8 +37438,8 @@ paths:
                       The disclosure that the payer sees at the checkout next to the surcharge line .
 
                       It is set only for a business that has the card surcharge on and is under the rule of the surcharge of Stripe (the
-                      country of the business and the switch of the feature decide). An empty string for any other business and any other
-                      processor: nothing is shown for them.  It is a plain text, the widget escapes it.
+                      country of the business and the switch of the feature decide).  An empty string for any other business: nothing is shown for them.  It is a plain text, the
+                      widget escapes it.
                 required:
                   - a_card_system
                   - a_method_staff
@@ -37426,7 +37468,7 @@ paths:
         Called before rendering a payment form to determine which payment methods and card types are available
         for a given business and location, what surcharges apply, and how the form should behave (tip prompt,
         optional card save). This endpoint is deprecated; use [EnvironmentUserApi](/Thoth/WlPay/Form/EnvironmentUser.json)
-         for new integrations.
+        for new integrations.
       tags:
         - Payments
       parameters:
@@ -43121,6 +43163,15 @@ paths:
                         k_login_promotion:
                           type: string
                           description: "The key of the client's Purchase Option."
+                        k_login_promotion_spend:
+                          type: string
+                          description: |-
+                            The key of the Purchase Option whose visit was spent when the visit was cancelled early and a make-up pass
+                            was issued. Such a visit is returned with `id_visit` [VisitSid::CANCEL](#/components/schemas/Wl.Visit.VisitSid) and has no
+                            `k_login_promotion`. The Purchase Option may belong to another client (a shared pass).
+                            An empty string for any other visit, including an early cancel that issued no make-up pass (the client holds
+                            the maximum of the make-up passes or reached their purchase limit) and a visit whose status was changed after
+                            such a cancel.
                         k_visit:
                           type: string
                           description: 'The key of the visit.'
@@ -43222,6 +43273,12 @@ paths:
                             The description of the type of Purchase Option.
                             When `is_guest` is `true`, this contains a formatted label such as "Guest of [Member Name] - [Pass Name]"
                             instead of the raw Purchase Option title.
+                        text_promotion_spend:
+                          type: string
+                          description: |-
+                            The title of the Purchase Option whose visit was spent when the visit was cancelled early and a make-up pass
+                            was issued, see `k_login_promotion_spend`. The plain title, without the guest label of `text_promotion`.
+                            An empty string when `k_login_promotion_spend` is empty.
                         text_restrict_title:
                           type: string
                           description: 'The Purchase Option restriction description. It can be empty string when the Purchase Option has no restrictions.'
@@ -43308,6 +43365,7 @@ paths:
                         - is_wait_priority
                         - k_location
                         - k_login_promotion
+                        - k_login_promotion_spend
                         - k_visit
                         - o_purchase_item
                         - s_expire
@@ -43325,6 +43383,7 @@ paths:
                         - text_note
                         - text_phone
                         - text_promotion
+                        - text_promotion_spend
                         - text_restrict_title
                         - text_visit_status_class
                         - text_visit_status_icon
@@ -43835,6 +43894,15 @@ paths:
                         k_login_promotion:
                           type: string
                           description: "The key of the client's Purchase Option."
+                        k_login_promotion_spend:
+                          type: string
+                          description: |-
+                            The key of the Purchase Option whose visit was spent when the visit was cancelled early and a make-up pass
+                            was issued. Such a visit is returned with `id_visit` [VisitSid::CANCEL](#/components/schemas/Wl.Visit.VisitSid) and has no
+                            `k_login_promotion`. The Purchase Option may belong to another client (a shared pass).
+                            An empty string for any other visit, including an early cancel that issued no make-up pass (the client holds
+                            the maximum of the make-up passes or reached their purchase limit) and a visit whose status was changed after
+                            such a cancel.
                         k_visit:
                           type: string
                           description: 'The key of the visit.'
@@ -43936,6 +44004,12 @@ paths:
                             The description of the type of Purchase Option.
                             When `is_guest` is `true`, this contains a formatted label such as "Guest of [Member Name] - [Pass Name]"
                             instead of the raw Purchase Option title.
+                        text_promotion_spend:
+                          type: string
+                          description: |-
+                            The title of the Purchase Option whose visit was spent when the visit was cancelled early and a make-up pass
+                            was issued, see `k_login_promotion_spend`. The plain title, without the guest label of `text_promotion`.
+                            An empty string when `k_login_promotion_spend` is empty.
                         text_restrict_title:
                           type: string
                           description: 'The Purchase Option restriction description. It can be empty string when the Purchase Option has no restrictions.'
@@ -44022,6 +44096,7 @@ paths:
                         - is_wait_priority
                         - k_location
                         - k_login_promotion
+                        - k_login_promotion_spend
                         - k_visit
                         - o_purchase_item
                         - s_expire
@@ -44039,6 +44114,7 @@ paths:
                         - text_note
                         - text_phone
                         - text_promotion
+                        - text_promotion_spend
                         - text_restrict_title
                         - text_visit_status_class
                         - text_visit_status_icon
@@ -44549,6 +44625,15 @@ paths:
                         k_login_promotion:
                           type: string
                           description: "The key of the client's Purchase Option."
+                        k_login_promotion_spend:
+                          type: string
+                          description: |-
+                            The key of the Purchase Option whose visit was spent when the visit was cancelled early and a make-up pass
+                            was issued. Such a visit is returned with `id_visit` [VisitSid::CANCEL](#/components/schemas/Wl.Visit.VisitSid) and has no
+                            `k_login_promotion`. The Purchase Option may belong to another client (a shared pass).
+                            An empty string for any other visit, including an early cancel that issued no make-up pass (the client holds
+                            the maximum of the make-up passes or reached their purchase limit) and a visit whose status was changed after
+                            such a cancel.
                         k_visit:
                           type: string
                           description: 'The key of the visit.'
@@ -44650,6 +44735,12 @@ paths:
                             The description of the type of Purchase Option.
                             When `is_guest` is `true`, this contains a formatted label such as "Guest of [Member Name] - [Pass Name]"
                             instead of the raw Purchase Option title.
+                        text_promotion_spend:
+                          type: string
+                          description: |-
+                            The title of the Purchase Option whose visit was spent when the visit was cancelled early and a make-up pass
+                            was issued, see `k_login_promotion_spend`. The plain title, without the guest label of `text_promotion`.
+                            An empty string when `k_login_promotion_spend` is empty.
                         text_restrict_title:
                           type: string
                           description: 'The Purchase Option restriction description. It can be empty string when the Purchase Option has no restrictions.'
@@ -44736,6 +44827,7 @@ paths:
                         - is_wait_priority
                         - k_location
                         - k_login_promotion
+                        - k_login_promotion_spend
                         - k_visit
                         - o_purchase_item
                         - s_expire
@@ -44753,6 +44845,7 @@ paths:
                         - text_note
                         - text_phone
                         - text_promotion
+                        - text_promotion_spend
                         - text_restrict_title
                         - text_visit_status_class
                         - text_visit_status_icon
@@ -45372,6 +45465,15 @@ paths:
                         k_login_promotion:
                           type: string
                           description: "The key of the client's Purchase Option."
+                        k_login_promotion_spend:
+                          type: string
+                          description: |-
+                            The key of the Purchase Option whose visit was spent when the visit was cancelled early and a make-up pass
+                            was issued. Such a visit is returned with `id_visit` [VisitSid::CANCEL](#/components/schemas/Wl.Visit.VisitSid) and has no
+                            `k_login_promotion`. The Purchase Option may belong to another client (a shared pass).
+                            An empty string for any other visit, including an early cancel that issued no make-up pass (the client holds
+                            the maximum of the make-up passes or reached their purchase limit) and a visit whose status was changed after
+                            such a cancel.
                         k_visit:
                           type: string
                           description: 'The key of the visit.'
@@ -45473,6 +45575,12 @@ paths:
                             The description of the type of Purchase Option.
                             When `is_guest` is `true`, this contains a formatted label such as "Guest of [Member Name] - [Pass Name]"
                             instead of the raw Purchase Option title.
+                        text_promotion_spend:
+                          type: string
+                          description: |-
+                            The title of the Purchase Option whose visit was spent when the visit was cancelled early and a make-up pass
+                            was issued, see `k_login_promotion_spend`. The plain title, without the guest label of `text_promotion`.
+                            An empty string when `k_login_promotion_spend` is empty.
                         text_restrict_title:
                           type: string
                           description: 'The Purchase Option restriction description. It can be empty string when the Purchase Option has no restrictions.'
@@ -45559,6 +45667,7 @@ paths:
                         - is_wait_priority
                         - k_location
                         - k_login_promotion
+                        - k_login_promotion_spend
                         - k_visit
                         - o_purchase_item
                         - s_expire
@@ -45576,6 +45685,7 @@ paths:
                         - text_note
                         - text_phone
                         - text_promotion
+                        - text_promotion_spend
                         - text_restrict_title
                         - text_visit_status_class
                         - text_visit_status_icon
@@ -46086,6 +46196,15 @@ paths:
                         k_login_promotion:
                           type: string
                           description: "The key of the client's Purchase Option."
+                        k_login_promotion_spend:
+                          type: string
+                          description: |-
+                            The key of the Purchase Option whose visit was spent when the visit was cancelled early and a make-up pass
+                            was issued. Such a visit is returned with `id_visit` [VisitSid::CANCEL](#/components/schemas/Wl.Visit.VisitSid) and has no
+                            `k_login_promotion`. The Purchase Option may belong to another client (a shared pass).
+                            An empty string for any other visit, including an early cancel that issued no make-up pass (the client holds
+                            the maximum of the make-up passes or reached their purchase limit) and a visit whose status was changed after
+                            such a cancel.
                         k_visit:
                           type: string
                           description: 'The key of the visit.'
@@ -46187,6 +46306,12 @@ paths:
                             The description of the type of Purchase Option.
                             When `is_guest` is `true`, this contains a formatted label such as "Guest of [Member Name] - [Pass Name]"
                             instead of the raw Purchase Option title.
+                        text_promotion_spend:
+                          type: string
+                          description: |-
+                            The title of the Purchase Option whose visit was spent when the visit was cancelled early and a make-up pass
+                            was issued, see `k_login_promotion_spend`. The plain title, without the guest label of `text_promotion`.
+                            An empty string when `k_login_promotion_spend` is empty.
                         text_restrict_title:
                           type: string
                           description: 'The Purchase Option restriction description. It can be empty string when the Purchase Option has no restrictions.'
@@ -46273,6 +46398,7 @@ paths:
                         - is_wait_priority
                         - k_location
                         - k_login_promotion
+                        - k_login_promotion_spend
                         - k_visit
                         - o_purchase_item
                         - s_expire
@@ -46290,6 +46416,7 @@ paths:
                         - text_note
                         - text_phone
                         - text_promotion
+                        - text_promotion_spend
                         - text_restrict_title
                         - text_visit_status_class
                         - text_visit_status_icon
@@ -46800,6 +46927,15 @@ paths:
                         k_login_promotion:
                           type: string
                           description: "The key of the client's Purchase Option."
+                        k_login_promotion_spend:
+                          type: string
+                          description: |-
+                            The key of the Purchase Option whose visit was spent when the visit was cancelled early and a make-up pass
+                            was issued. Such a visit is returned with `id_visit` [VisitSid::CANCEL](#/components/schemas/Wl.Visit.VisitSid) and has no
+                            `k_login_promotion`. The Purchase Option may belong to another client (a shared pass).
+                            An empty string for any other visit, including an early cancel that issued no make-up pass (the client holds
+                            the maximum of the make-up passes or reached their purchase limit) and a visit whose status was changed after
+                            such a cancel.
                         k_visit:
                           type: string
                           description: 'The key of the visit.'
@@ -46901,6 +47037,12 @@ paths:
                             The description of the type of Purchase Option.
                             When `is_guest` is `true`, this contains a formatted label such as "Guest of [Member Name] - [Pass Name]"
                             instead of the raw Purchase Option title.
+                        text_promotion_spend:
+                          type: string
+                          description: |-
+                            The title of the Purchase Option whose visit was spent when the visit was cancelled early and a make-up pass
+                            was issued, see `k_login_promotion_spend`. The plain title, without the guest label of `text_promotion`.
+                            An empty string when `k_login_promotion_spend` is empty.
                         text_restrict_title:
                           type: string
                           description: 'The Purchase Option restriction description. It can be empty string when the Purchase Option has no restrictions.'
@@ -46987,6 +47129,7 @@ paths:
                         - is_wait_priority
                         - k_location
                         - k_login_promotion
+                        - k_login_promotion_spend
                         - k_visit
                         - o_purchase_item
                         - s_expire
@@ -47004,6 +47147,7 @@ paths:
                         - text_note
                         - text_phone
                         - text_promotion
+                        - text_promotion_spend
                         - text_restrict_title
                         - text_visit_status_class
                         - text_visit_status_icon
@@ -53544,7 +53688,11 @@ paths:
       summary: "Retrieves a list of notices to show in user's profile."
       description: |-
         Returns `a_alert` (system alerts including unconfirmed contracts) and `a_warning` (login notes
-         and flags with author and editor information) for the specified user in the given business.
+        and flags with author and editor information) for the specified user in the given business.
+
+        A staff member of the business who has no access to the profile of the user gets no error: `a_warning` holds
+        the notes that the privileges of the staff member allow to see, the same notes that the appointment panel of
+        the backend shows, and `a_alert` is empty. Any other user without access to the profile gets an error.
       tags:
         - Profile
       parameters:
@@ -56464,7 +56612,8 @@ paths:
 
                       The keys of the purchase options as the business policy stores them, so a purchase option removed since may be
                       listed. A purchase of a client that is based on another purchase option is matched by the key of that base
-                      purchase option.
+                      purchase option. A late cancellation that is waived because the client was promoted from the wait list always
+                      returns the visit, whatever this list holds.
                     items:
                       type: string
                   a_return_truancy:
@@ -56498,7 +56647,8 @@ paths:
                       Whether a visit is returned to the purchase option of the client on a late cancellation, the setting "Return
                       visit on late cancel". `false` if the visit stays used.
 
-                      The visit is returned only for the purchase options of `a_return_penalty`.
+                      The visit is returned only for the purchase options of `a_return_penalty`, except a late cancellation that is
+                      waived because the client was promoted from the wait list: it always returns the visit.
                   can_return_truancy:
                     type: boolean
                     description: |-
@@ -67925,6 +68075,9 @@ paths:
                       html_receipt:
                         type: string
                         description: 'Text which will be in footer of receipt check.'
+                      html_surcharge_disclosure:
+                        type: string
+                        description: 'Disclosure of the card surcharge, an empty string if there is nothing to disclose.'
                       html_user_address:
                         type: string
                         description: 'Customer address.'
@@ -67943,6 +68096,7 @@ paths:
                       - html_business_phone
                       - html_business_title
                       - html_receipt
+                      - html_surcharge_disclosure
                       - html_user_address
                       - html_user_mail
                       - html_user_name
@@ -68156,12 +68310,12 @@ paths:
       summary: "Gets information about purchase and it's items."
       description: |-
         Validates the purchase and checks that the current user has access to it: either being the
-         purchase owner, or a staff member with the `rs.purchase.item.list` privilege, or location
-         access when the purchase belongs to a location. Depending on
-         [PurchaseItemListApi::$is_web](/Wl/Purchase/Item/PurchaseItemList.json), returns either a compact list of purchase items with
-         plain amounts, or a fully formatted set of items and totals (discount, subtotal, surcharge,
-         tax, tip, total) with `HTML`-formatted money values and additional business and client
-         contact information for receipts.
+        purchase owner, or a staff member with the `rs.purchase.item.list` privilege, or location
+        access when the purchase belongs to a location. Depending on
+        [PurchaseItemListApi::$is_web](/Wl/Purchase/Item/PurchaseItemList.json), returns either a compact list of purchase items with
+        plain amounts, or a fully formatted set of items and totals (discount, subtotal, surcharge,
+        tax, tip, total) with `HTML`-formatted money values and additional business and client
+        contact information for receipts.
       tags:
         - Purchases
       parameters:
@@ -78114,7 +78268,24 @@ paths:
                     listing calls are not slowed down; enable it only when the caller actually needs these fields.
                 show_cancel:
                   type: boolean
-                  description: "If `true`, canceled sessions will be returned. If `false`, canceled sessions won't be returned."
+                  description: |-
+                    If `true`, canceled sessions will be returned. If `false`, canceled sessions won't be returned.
+
+                    Only the canceled sessions that are shown on the schedule are returned, unless
+                    [ClassList68Api::$show_cancel_all](/Wl/Schedule/ClassList/ClassList68.json) is `true`.
+                show_cancel_all:
+                  type: boolean
+                  description: |-
+                    If `true` together with [ClassList68Api::$show_cancel](/Wl/Schedule/ClassList/ClassList68.json) and a non-empty [ClassList68Api::$a_event](/Wl/Schedule/ClassList/ClassList68.json),
+                    canceled sessions are returned whether they are shown on the schedule or not: also the sessions canceled with
+                    the option "Display as canceled on schedule" turned off.
+                    If [ClassList68Api::$a_event](/Wl/Schedule/ClassList/ClassList68.json) is empty, or [ClassList68Api::$show_cancel](/Wl/Schedule/ClassList/ClassList68.json) is `false`, this flag has
+                    no effect on the list.
+
+                    If `true`, the current user must be signed in and have access to the backend of the business of
+                    [ClassList68Api::$k_business](/Wl/Schedule/ClassList/ClassList68.json), otherwise the request fails with the error `access-backend`.
+
+                    If `false`, the canceled sessions are returned as [ClassList68Api::$show_cancel](/Wl/Schedule/ClassList/ClassList68.json) says.
                 show_class:
                   type: boolean
                   description: 'If `true`, classes will be included in the response. `false` - otherwise.'
@@ -78155,6 +78326,7 @@ paths:
                 - s_staff_uid
                 - show_book_status
                 - show_cancel
+                - show_cancel_all
                 - show_class
                 - show_event
                 - show_quick_filter
@@ -82146,6 +82318,28 @@ paths:
                       others in their order. Empty if no staff member conducts it (an asset is booked).
                     items:
                       type: string
+                  a_visit_note:
+                    type:
+                      - object
+                      - 'null'
+                    description: |-
+                      Preview of the note of the visit of this appointment, as the staff see it when they hover over the appointment
+                      on the schedule.
+
+                      `null` if the visit has no note, and if the current user may not view the appointment as staff (a client who
+                      reads their own appointment). Otherwise:
+                    properties:
+                      id_note:
+                        $ref: '#/components/schemas/Wl.Visit.Note.Sid.NoteSid'
+                        description: 'Type of the note. One of [NoteSid](#/components/schemas/Wl.Visit.Note.Sid.NoteSid) constants.'
+                      text_preview:
+                        type: string
+                        description: |-
+                          Text of a quick note without HTML tags, shortened to 100 characters with three dots at the end
+                          . An empty string for a SOAP note and for a quick note without text.
+                    required:
+                      - id_note
+                      - text_preview
                   dt_date_local:
                     type: string
                     format: date-time
@@ -99096,6 +99290,8 @@ paths:
                     description: |-
                       Additional member data or `null` if any data can be shown.
                       Will be filled if [InfoApi::$is_full](/Wl/Member/Info/Info.json) flag is set.
+                      `text_mail` and `text_phone_cell` are empty strings when the current user is not the client or the client's
+                      relative and lacks the "View client details" privilege ([PrivilegeSid::PROFILE_DETAIL](#/components/schemas/Wl.Privilege.PrivilegeSid)) in the business.
                       Besides the keys below, it has the keys of the member information:
                     properties:
                       a_icon:
@@ -99368,6 +99564,9 @@ paths:
                         type: object
                         description: |-
                           Additional user's information.
+                          `text_mail` and `text_phone_cell` are empty strings when the current user is not the client or the
+                          client's relative and lacks the "View client details" privilege ([PrivilegeSid::PROFILE_DETAIL](#/components/schemas/Wl.Privilege.PrivilegeSid))
+                          in the business.
                           Besides the keys below, it has the keys of the member information:
                         properties:
                           a_icon:
@@ -100602,8 +100801,8 @@ paths:
                         text_repeat_end:
                           type: string
                           description: |-
-                            Text that tells how the series of the task ends, such as "Ends Jun 11, 2027" or "Ends after 10 tasks". An
-                            empty string if the task does not repeat or its series never ends.
+                            Text that tells how the series of the task ends, such as "Ends Jun 11, 2027" or "Ends after 4 more tasks"
+                            (the number of the tasks left). An empty string if the task does not repeat or its series never ends.
                         text_staff:
                           type: string
                           description: |-
@@ -104236,6 +104435,8 @@ paths:
                     description: |-
                       Additional member data or `null` if any data can be shown.
                       Will be filled if [InfoApi::$is_full](/Wl/Member/Info/Info.json) flag is set.
+                      `text_mail` and `text_phone_cell` are empty strings when the current user is not the client or the client's
+                      relative and lacks the "View client details" privilege ([PrivilegeSid::PROFILE_DETAIL](#/components/schemas/Wl.Privilege.PrivilegeSid)) in the business.
                       Besides the keys below, it has the keys of the member information:
                     properties:
                       a_icon:
@@ -104542,6 +104743,9 @@ paths:
                         type: object
                         description: |-
                           Additional user's information.
+                          `text_mail` and `text_phone_cell` are empty strings when the current user is not the client or the
+                          client's relative and lacks the "View client details" privilege ([PrivilegeSid::PROFILE_DETAIL](#/components/schemas/Wl.Privilege.PrivilegeSid))
+                          in the business.
                           Besides the keys below, it has the keys of the member information:
                         properties:
                           a_icon:
@@ -115157,7 +115361,11 @@ paths:
                           - uid_payer
                       a_service:
                         type: object
-                        description: 'Unpaid appointments data.'
+                        description: |-
+                          Appointments data: the unpaid appointments, or all the appointments when
+                          [PaymentMultipleApi::$is_unpaid](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json) is `false`. With [PaymentMultipleApi::$is_cancel](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json) and
+                          [PaymentMultipleApi::$is_simple](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json) set to `true`, also the early-cancelled appointments, which owe
+                          nothing.
                         properties:
                           a_addon:
                             type: object
@@ -115257,10 +115465,14 @@ paths:
                               type: string
                           has_unpaid_addon:
                             type: boolean
-                            description: '`true` if appointment has unpaid add-ons, otherwise `false`.'
+                            description: |-
+                              `true` if appointment has unpaid add-ons, otherwise `false`. Always `false` for an early-cancelled
+                              appointment.
                           is_pay_need:
                             type: boolean
-                            description: '`true` if the appointment is not free and not paid, otherwise `false`.'
+                            description: |-
+                              `true` if the appointment is not free and not paid, otherwise `false`. Always `false` for an
+                              early-cancelled appointment.
                           is_required:
                             type: boolean
                             description: '`true` if the payment is required, otherwise `false`.'
@@ -115387,6 +115599,21 @@ paths:
             Local date and time for which visit is booked in MySQL format.
 
             Can be `null` in case when [PaymentMultipleApi::$a_appointment](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json) passed.
+        -
+          name: is_cancel
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` to also list the early-cancelled appointments, `false` to leave them out.
+
+            An early-cancelled appointment is one whose visit has the status [VisitSid::CANCEL](#/components/schemas/Wl.Visit.VisitSid) or
+            [VisitSid::CANCEL_MAKEUP](#/components/schemas/Wl.Visit.VisitSid). It owes nothing: its `is_pay_need` and `has_unpaid_addon` are `false`, its
+            `a_addon` has no unpaid add-ons, and it has no purchase options. The flag works only together with
+            [PaymentMultipleApi::$is_simple](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json) set to `true`, and is ignored when it is `false`. When
+            [PaymentMultipleApi::$is_unpaid](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json) is `true`, early-cancelled appointments are not listed, since they owe
+            nothing.
         -
           name: is_relationship
           in: query
@@ -117664,7 +117891,8 @@ paths:
                     description: |-
                       Date since which the currently active plan of the subscription is active.
 
-                      A local date of the business in MySQL format (`Y-m-d`). `null` if the subscription is not active.
+                      A local date of the business in MySQL format (`Y-m-d`). `null` if the subscription is not active, or if it is
+                      active only because of a trial and its plan is not a paid one.
                   id_locale:
                     $ref: '#/components/schemas/Core.Locale.LocaleSid'
                     description: 'Locale ID of the business which subscription information is requested for.'
@@ -135535,6 +135763,8 @@ paths:
                           User key of the staff member the system would assign for this time if the client booked with any staff member.
                           Populated only when no specific staff member is requested and the booking is not back-to-back.
                           When [DayTimeApi::$a_staff](/Wl/Appointment/Book/Schedule/DayTime.json) is set, this is a staff member from that list.
+                          A staff member who is free at this time is suggested before one who can take the client only into a wait
+                          list; the latter is suggested only when no staff member is free at this time.
 
                           `'0'` when not applicable or for asset bookings, and for an appointment type with several staff members
                           on one appointment, which one staff member does not describe.
@@ -135996,6 +136226,8 @@ paths:
                           User key of the staff member the system would assign for this time if the client booked with any staff member.
                           Populated only when no specific staff member is requested and the booking is not back-to-back.
                           When [DayTimeApi::$a_staff](/Wl/Appointment/Book/Schedule/DayTime.json) is set, this is a staff member from that list.
+                          A staff member who is free at this time is suggested before one who can take the client only into a wait
+                          list; the latter is suggested only when no staff member is free at this time.
 
                           `'0'` when not applicable or for asset bookings, and for an appointment type with several staff members
                           on one appointment, which one staff member does not describe.
@@ -136375,6 +136607,8 @@ paths:
                           User key of the staff member the system would assign for this time if the client booked with any staff member.
                           Populated only when no specific staff member is requested and the booking is not back-to-back.
                           When [DayTimeApi::$a_staff](/Wl/Appointment/Book/Schedule/DayTime.json) is set, this is a staff member from that list.
+                          A staff member who is free at this time is suggested before one who can take the client only into a wait
+                          list; the latter is suggested only when no staff member is free at this time.
 
                           `'0'` when not applicable or for asset bookings, and for an appointment type with several staff members
                           on one appointment, which one staff member does not describe.
@@ -136918,6 +137152,8 @@ paths:
                           User key of the staff member the system would assign for this time if the client booked with any staff member.
                           Populated only when no specific staff member is requested and the booking is not back-to-back.
                           When [DayTimeApi::$a_staff](/Wl/Appointment/Book/Schedule/DayTime.json) is set, this is a staff member from that list.
+                          A staff member who is free at this time is suggested before one who can take the client only into a wait
+                          list; the latter is suggested only when no staff member is free at this time.
 
                           `'0'` when not applicable or for asset bookings, and for an appointment type with several staff members
                           on one appointment, which one staff member does not describe.
@@ -137760,6 +137996,8 @@ paths:
                           User key of the staff member the system would assign for this time if the client booked with any staff member.
                           Populated only when no specific staff member is requested and the booking is not back-to-back.
                           When [DayTimeApi::$a_staff](/Wl/Appointment/Book/Schedule/DayTime.json) is set, this is a staff member from that list.
+                          A staff member who is free at this time is suggested before one who can take the client only into a wait
+                          list; the latter is suggested only when no staff member is free at this time.
 
                           `'0'` when not applicable or for asset bookings, and for an appointment type with several staff members
                           on one appointment, which one staff member does not describe.
@@ -138261,6 +138499,8 @@ paths:
                           User key of the staff member the system would assign for this time if the client booked with any staff member.
                           Populated only when no specific staff member is requested and the booking is not back-to-back.
                           When [DayTimeApi::$a_staff](/Wl/Appointment/Book/Schedule/DayTime.json) is set, this is a staff member from that list.
+                          A staff member who is free at this time is suggested before one who can take the client only into a wait
+                          list; the latter is suggested only when no staff member is free at this time.
 
                           `'0'` when not applicable or for asset bookings, and for an appointment type with several staff members
                           on one appointment, which one staff member does not describe.
@@ -139060,6 +139300,8 @@ paths:
                           User key of the staff member the system would assign for this time if the client booked with any staff member.
                           Populated only when no specific staff member is requested and the booking is not back-to-back.
                           When [DayTimeApi::$a_staff](/Wl/Appointment/Book/Schedule/DayTime.json) is set, this is a staff member from that list.
+                          A staff member who is free at this time is suggested before one who can take the client only into a wait
+                          list; the latter is suggested only when no staff member is free at this time.
 
                           `'0'` when not applicable or for asset bookings, and for an appointment type with several staff members
                           on one appointment, which one staff member does not describe.
@@ -139587,6 +139829,8 @@ paths:
                           User key of the staff member the system would assign for this time if the client booked with any staff member.
                           Populated only when no specific staff member is requested and the booking is not back-to-back.
                           When [DayTimeApi::$a_staff](/Wl/Appointment/Book/Schedule/DayTime.json) is set, this is a staff member from that list.
+                          A staff member who is free at this time is suggested before one who can take the client only into a wait
+                          list; the latter is suggested only when no staff member is free at this time.
 
                           `'0'` when not applicable or for asset bookings, and for an appointment type with several staff members
                           on one appointment, which one staff member does not describe.
@@ -174151,7 +174395,7 @@ components:
 
         Pay attention that all `\MailPrioritySid` must start with backslash.
 
-        Last used ID: 236.
+        Last used ID: 238.
 
         Values:
         - 220 (`ABANDONED_CHECKOUT`): Sent when a client abandons a checkout (used in automations).
@@ -174385,6 +174629,8 @@ components:
           It is sent only when this staff is a substitution.
         - 161 (`CLASSES_VIDEO_PUBLISH`): Sent to the client after a video uploaded to an attendance list is published.
         - 221 (`CLIENT_BIRTHDAY`): Automated marketing email sent on the client's birthday.
+        - 238 (`CLIENT_MADE_REFERRAL`): Sent to a client who referred another client (used in automations: the trigger "Client made a referral").
+        - 237 (`CLIENT_REFERRED`): Sent to a client who was referred by another client (used in automations: the trigger "Client was referred").
         - 98 (`CONTRACT_COPY`): Send a copy of contract.
         - 84 (`COUPON_PURCHASE`): Sent after purchase of coupon.
         - 129 (`EVENT_BOOK_SESSION_CLIENT`): Enrollment Session(s) Booking Confirmation.
@@ -174594,7 +174840,7 @@ components:
           Sent to the client after they purchase an introductory offer.
 
           Whether delay sending email after purchasing is set to 0 the introductory email will be delayed 5 - 10 minutes
-           to allow for client group recalculation to occur .
+          to allow for client group recalculation to occur .
         - 108 (`PURCHASE_REFUND`): Send refund receipt.
         - 172 (`QUIZ_FORM_SUBMITTION`): Quiz form submission - Client.
 
@@ -174745,6 +174991,8 @@ components:
         - 117
         - 161
         - 221
+        - 238
+        - 237
         - 98
         - 84
         - 129
@@ -174956,6 +175204,8 @@ components:
         - CLASSES_STAFF_SUBSTITUTION_REMIND
         - CLASSES_VIDEO_PUBLISH
         - CLIENT_BIRTHDAY
+        - CLIENT_MADE_REFERRAL
+        - CLIENT_REFERRED
         - CONTRACT_COPY
         - COUPON_PURCHASE
         - EVENT_BOOK_SESSION_CLIENT
@@ -175345,6 +175595,8 @@ components:
           It is sent only when this staff is a substitution.
         - 'Sent to the client after a video uploaded to an attendance list is published.'
         - "Automated marketing email sent on the client's birthday."
+        - 'Sent to a client who referred another client (used in automations: the trigger "Client made a referral").'
+        - 'Sent to a client who was referred by another client (used in automations: the trigger "Client was referred").'
         - 'Send a copy of contract.'
         - 'Sent after purchase of coupon.'
         - 'Enrollment Session(s) Booking Confirmation.'
@@ -175584,7 +175836,7 @@ components:
           Sent to the client after they purchase an introductory offer.
 
           Whether delay sending email after purchasing is set to 0 the introductory email will be delayed 5 - 10 minutes
-           to allow for client group recalculation to occur .
+          to allow for client group recalculation to occur .
         - 'Send refund receipt.'
         - |-
           Quiz form submission - Client.
@@ -186344,7 +186596,7 @@ components:
       description: |-
         Manages mails groups.
 
-        Last used ID: 48.
+        Last used ID: 49.
 
         Values:
         - 45 (`ABANDONED_CHECKOUT`): Abandoned checkout automation mails.
@@ -186388,6 +186640,8 @@ components:
         - 15 (`PROFILE_NOTIFICATION`): Other notifications for client
         - 19 (`PURCHASE_CAMPAIGN`): Purchase campaign group.
         - 29 (`PURCHASES_STAFF`): Purchases for staff.
+        - 49 (`REFERRAL`): The mails of the automations started by the triggers "Client was referred" and "Client made a referral"
+          ([TriggerSid::CLIENT_REFERRED](#/components/schemas/Wl.Marketing.Automation.TriggerSid), [TriggerSid::CLIENT_MADE_REFERRAL](#/components/schemas/Wl.Marketing.Automation.TriggerSid)).
         - 16 (`REGISTRATION`): Group of mails that been used in registration
         - 17 (`RETENTION`): Retention mails.
         - 43 (`REVIEW_CLIENT`): Client review group.
@@ -186437,6 +186691,7 @@ components:
         - 15
         - 19
         - 29
+        - 49
         - 16
         - 17
         - 43
@@ -186486,6 +186741,7 @@ components:
         - PROFILE_NOTIFICATION
         - PURCHASE_CAMPAIGN
         - PURCHASES_STAFF
+        - REFERRAL
         - REGISTRATION
         - RETENTION
         - REVIEW_CLIENT
@@ -186540,6 +186796,9 @@ components:
         - 'Other notifications for client'
         - 'Purchase campaign group.'
         - 'Purchases for staff.'
+        - |-
+          The mails of the automations started by the triggers "Client was referred" and "Client made a referral"
+          ({@link \Wl\Marketing\Automation\TriggerSid::CLIENT_REFERRED}, {@link \Wl\Marketing\Automation\TriggerSid::CLIENT_MADE_REFERRAL}).
         - 'Group of mails that been used in registration'
         - 'Retention mails.'
         - 'Client review group.'
