@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261215081217
+  version: 1.1.20261215082825
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -118589,7 +118589,9 @@ paths:
                               early-cancelled appointment.
                           is_required:
                             type: boolean
-                            description: '`true` if the payment is required, otherwise `false`.'
+                            description: |-
+                              `true` if the payment is required, otherwise `false`. Always `false` for an early-cancelled appointment,
+                              even when it is the one passed in [PaymentMultipleApi::$k_visit](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json).
                           k_appointment:
                             type: string
                             description: 'Appointment key.'
@@ -118664,7 +118666,13 @@ paths:
                   i_unpaid_number:
                     type: integer
                     format: int32
-                    description: 'Total number of unpaid appointments.'
+                    description: |-
+                      Total number of the listed appointments.
+
+                      It is the number of the rows of `a_service` of all the clients. With [PaymentMultipleApi::$is_unpaid](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json) set
+                      to `true` they are the unpaid appointments only. With [PaymentMultipleApi::$is_cancel](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json) and
+                      [PaymentMultipleApi::$is_simple](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json) set to `true` and [PaymentMultipleApi::$is_unpaid](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json) set to `false`
+                      the early-cancelled appointments are counted too, although they owe nothing.
                   is_tip:
                     type: boolean
                     description: 'Whether tips are accepted.'
