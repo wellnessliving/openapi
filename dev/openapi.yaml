@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261215142149
+  version: 1.1.20261215182559
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -82184,6 +82184,14 @@ paths:
                         description: |-
                           Date when the repeat cycle stops, in location timezone.
                           Empty if the repeat cycle does not stop at a certain date.
+                      dl_end_plan:
+                        type: string
+                        description: |-
+                          Planned end date of the series, in location timezone.
+                          For a series that stops at a certain date, this is that date.
+                          For a series that stops after a number of occurrences, this is the date of the last occurrence, computed
+                          from the repeat settings of the series, not from the booked appointments.
+                          Empty for a series that does not stop, or when the date can not be computed.
                       i_occurrence:
                         type: integer
                         format: int32
@@ -82205,6 +82213,13 @@ paths:
                         description: |-
                           `true` if the appointment repeats monthly at the same date.
                           `false` if the appointment repeats monthly at the same week day or does not repeat monthly.
+                      is_stopped:
+                        type: boolean
+                        description: |-
+                          `true` if the series does not stop, is not cancelled by staff, and no longer books new occurrences because
+                          its service is deleted or its staff member is removed.
+                          Always `false` for a series that stops at a certain date or after a number of occurrences, and for a
+                          cancelled series.
                       s_time:
                         type: string
                         description: |-
@@ -82217,11 +82232,13 @@ paths:
                       - dl_edit_from
                       - dl_edit_to
                       - dl_end
+                      - dl_end_plan
                       - i_occurrence
                       - i_period
                       - id_end
                       - id_period
                       - is_month
+                      - is_stopped
                       - s_time
                   a_request_answer:
                     type:
@@ -139880,7 +139897,7 @@ paths:
             The staff user key used for showing the available appointment booking schedule.
             In case of back-to-back booking - staff user key of first appointment.
             `0` means any available staff.
-      x-instance-get-key: 'id_gender_staff,k_location,k_service,k_resource,i_index,i_duration,uid,s_product,is_month_view,s_appointment,is_staff,is_back_to_back,k_timezone,k_class_tab,is_tab_all,uid_staff,json_service_addon,a_uid_staff_list'
+      x-instance-get-key: 'id_gender_staff,k_location,k_service,k_resource,i_index,i_duration,uid,s_product,is_month_view,s_appointment,is_staff,is_back_to_back,k_timezone,k_class_tab,is_tab_all,uid_staff,json_service_addon,a_uid_staff_list,k_service_bundle,is_same_time,is_staff_same'
       x-rate-limit:
         -
           limit: 200000
@@ -140327,7 +140344,7 @@ paths:
             The staff user key used for showing the available appointment booking schedule.
             In case of back-to-back booking - staff user key of first appointment.
             `0` means any available staff.
-      x-instance-get-key: 'id_gender_staff,dt_date,k_location,k_service,k_resource,i_index,i_duration,uid,is_unavailable,s_product,s_appointment,is_staff,is_back_to_back,k_timezone,k_class_tab,is_tab_all,uid_staff,json_service_addon,a_uid_staff_list'
+      x-instance-get-key: 'id_gender_staff,dt_date,k_location,k_service,k_resource,i_index,i_duration,uid,is_unavailable,s_product,s_appointment,is_staff,is_back_to_back,k_timezone,k_class_tab,is_tab_all,uid_staff,json_service_addon,a_uid_staff_list,k_service_bundle,is_same_time,is_staff_same'
       x-rate-limit:
         -
           limit: 200000
@@ -140683,7 +140700,7 @@ paths:
             The staff user key used for showing the available appointment booking schedule.
             In case of back-to-back booking - staff user key of first appointment.
             `0` means any available staff.
-      x-instance-get-key: 'id_gender_staff,dt_date,k_location,k_service,k_resource,i_index,i_duration,uid,s_product,s_appointment,is_staff,is_back_to_back,k_timezone,k_class_tab,is_tab_all,uid_staff,json_service_addon,a_uid_staff_list'
+      x-instance-get-key: 'id_gender_staff,dt_date,k_location,k_service,k_resource,i_index,i_duration,uid,s_product,s_appointment,is_staff,is_back_to_back,k_timezone,k_class_tab,is_tab_all,uid_staff,json_service_addon,a_uid_staff_list,k_service_bundle,is_same_time,is_staff_same'
       x-rate-limit:
         -
           limit: 200000
@@ -145438,9 +145455,11 @@ paths:
                             appointment type, otherwise the booking is refused with the error `staff-not-service`.
                             A list of 2 or more staff members is refused with the error `staff-multiple-off` while the business
                             cannot book several staff members on one appointment yet.
-                            Specify this for appointment bookings only, not for an add-on (`i_provider_parent`), a service bundle,
-                            a back-to-back booking, a booking into an existing appointment (`uid_staff_date`) or a reschedule of
-                            a range of a recurring series.
+                            Specify this for appointment bookings only, not for an add-on (`i_provider_parent`), a back-to-back
+                            booking (`is_back_to_back`), a booking into an existing appointment (`uid_staff_date`) or a reschedule
+                            of a range of a recurring series. A service bundle (`k_service_bundle`) may give it for each of its
+                            services: the services of a bundle are booked without `is_back_to_back`, which a bundle does not need
+                            here, as the bundle is known by `k_service_bundle`.
                             Omitted or empty if `uid_staff` decides the staff member.
                             An appointment with 2 or more staff members can be rescheduled only with this list: a request with
                             `uid_staff` alone is refused with the error `staff-multiple`.
@@ -146862,9 +146881,11 @@ paths:
                             appointment type, otherwise the booking is refused with the error `staff-not-service`.
                             A list of 2 or more staff members is refused with the error `staff-multiple-off` while the business
                             cannot book several staff members on one appointment yet.
-                            Specify this for appointment bookings only, not for an add-on (`i_provider_parent`), a service bundle,
-                            a back-to-back booking, a booking into an existing appointment (`uid_staff_date`) or a reschedule of
-                            a range of a recurring series.
+                            Specify this for appointment bookings only, not for an add-on (`i_provider_parent`), a back-to-back
+                            booking (`is_back_to_back`), a booking into an existing appointment (`uid_staff_date`) or a reschedule
+                            of a range of a recurring series. A service bundle (`k_service_bundle`) may give it for each of its
+                            services: the services of a bundle are booked without `is_back_to_back`, which a bundle does not need
+                            here, as the bundle is known by `k_service_bundle`.
                             Omitted or empty if `uid_staff` decides the staff member.
                             An appointment with 2 or more staff members can be rescheduled only with this list: a request with
                             `uid_staff` alone is refused with the error `staff-multiple`.
@@ -164066,7 +164087,10 @@ paths:
                       all the taxes are removed by [StoreSettingApi::$is_tax_clear](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json).
 
                       Together with [StoreSettingApi::$is_tax_change](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json) the list holds only the taxes to create or to change, and
-                      the saved taxes that are not in it are kept; the taxes to remove are in [StoreSettingApi::$a_tax_remove](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json).
+                      the saved taxes that are not in it are kept; the taxes to remove are in [StoreSettingApi::$a_tax_remove](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json). A
+                      saved tax of such a list may be sent as its key and the fields that have changed: the fields that are not sent keep
+                      their saved values. The names of the taxes of the list are compared with the names of the saved taxes that stay,
+                      and those taxes are not validated otherwise.
 
                       In the result: the saved taxes.
 
@@ -164722,7 +164746,10 @@ paths:
                       all the taxes are removed by [StoreSettingApi::$is_tax_clear](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json).
 
                       Together with [StoreSettingApi::$is_tax_change](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json) the list holds only the taxes to create or to change, and
-                      the saved taxes that are not in it are kept; the taxes to remove are in [StoreSettingApi::$a_tax_remove](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json).
+                      the saved taxes that are not in it are kept; the taxes to remove are in [StoreSettingApi::$a_tax_remove](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json). A
+                      saved tax of such a list may be sent as its key and the fields that have changed: the fields that are not sent keep
+                      their saved values. The names of the taxes of the list are compared with the names of the saved taxes that stay,
+                      and those taxes are not validated otherwise.
 
                       In the result: the saved taxes.
 
@@ -165232,8 +165259,11 @@ paths:
       summary: 'Saves the payment settings of the store of a business.'
       description: |-
         Saves only the fields that are sent: a field that is not sent keeps the value of the row that is locked for the
-        saving. Nothing is saved if any of the sent fields is invalid. A sent list replaces the saved one. The change is
-        written to the log of the store settings. Returns the saved settings, as the GET request does.
+        saving. Nothing is saved if any of the sent fields is invalid. A sent list replaces the saved one, except the list
+        of the taxes that is sent as changes ([StoreSettingApi::$is_tax_change](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json)): it holds only the taxes to create
+        or to change, the keys of the taxes to remove are in [StoreSettingApi::$a_tax_remove](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json), and every other saved
+        tax is kept. The change is written to the log of the store settings. Returns the saved settings, as the GET request
+        does.
       tags:
         - Business
       parameters:
@@ -165298,7 +165328,10 @@ paths:
                     all the taxes are removed by [StoreSettingApi::$is_tax_clear](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json).
 
                     Together with [StoreSettingApi::$is_tax_change](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json) the list holds only the taxes to create or to change, and
-                    the saved taxes that are not in it are kept; the taxes to remove are in [StoreSettingApi::$a_tax_remove](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json).
+                    the saved taxes that are not in it are kept; the taxes to remove are in [StoreSettingApi::$a_tax_remove](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json). A
+                    saved tax of such a list may be sent as its key and the fields that have changed: the fields that are not sent keep
+                    their saved values. The names of the taxes of the list are compared with the names of the saved taxes that stay,
+                    and those taxes are not validated otherwise.
 
                     In the result: the saved taxes.
 
