@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261215082825
+  version: 1.1.20261215144953
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -13231,6 +13231,14 @@ paths:
                           description: |-
                             `true` if the order was bought by a guest, who has no profile. In this case `text_name` is the name the
                             guest gave with the order.
+                        is_refundable:
+                          type: boolean
+                          description: |-
+                            `true` while the refund panel of the purchase lists a line with an amount left to refund: the items with
+                            their taxes, the tip, the penalty fee for a late payment, the card and the ACH surcharge. `false` when
+                            everything is refunded, for a free order, and for an order with no purchase. Returned to every staff member
+                            whatever [TicketListApi::$is_sales_report](/Wl/Ticket/TicketList.json) is; whether the current user may refund is
+                            [TicketListApi::$can_refund](/Wl/Ticket/TicketList.json).
                         k_purchase:
                           type: string
                           description: 'Number of the order: key of the purchase the tickets were bought with. Key of the purchase.'
@@ -13243,7 +13251,8 @@ paths:
                           type: string
                           description: |-
                             Amount refunded for the tickets of the order, with the currency [TicketListApi::$k_currency](/Wl/Ticket/TicketList.json).
-                            Decimal string.
+                            The refunds include their taxes, see `m_tax_refund`. A refunded surcharge and a refunded tip are not
+                            included. Decimal string.
                         m_subtotal:
                           type: string
                           description: |-
@@ -13255,10 +13264,19 @@ paths:
                             to the prices, and `m_subtotal - m_discount = m_total + m_refund` where taxes are included in the prices.
                         m_surcharge:
                           type: string
-                          description: 'Surcharge taken for the purchase of the order. `0` if there is none. Decimal string.'
+                          description: |-
+                            Surcharge taken for the purchase of the order. `0` if there is none. Decimal string. It is the surcharge
+                            taken at the sale, and a refund of the surcharge does not change it: whether it is left to refund is told by
+                            `is_refundable`.
                         m_tax:
                           type: string
                           description: 'Taxes of the tickets of the order, with the currency [TicketListApi::$k_currency](/Wl/Ticket/TicketList.json). Decimal string.'
+                        m_tax_refund:
+                          type: string
+                          description: |-
+                            Tax part of the refunds of the tickets of the order: the refund tax of every refund, with the currency
+                            [TicketListApi::$k_currency](/Wl/Ticket/TicketList.json). It covers the same refunds as `m_refund`, so `m_refund - m_tax_refund` is
+                            the amount refunded before tax. `0` if nothing was refunded or no tax was refunded. Decimal string.
                         m_total:
                           type: string
                           description: |-
@@ -13320,12 +13338,14 @@ paths:
                         - id_contract_status
                         - is_email
                         - is_guest
+                        - is_refundable
                         - k_purchase
                         - m_discount
                         - m_refund
                         - m_subtotal
                         - m_surcharge
                         - m_tax
+                        - m_tax_refund
                         - m_total
                         - text_contract_skip_staff
                         - text_mail
@@ -13503,6 +13523,17 @@ paths:
                         - k_ticket_option
                         - m_price
                         - text_title
+                  can_cancel:
+                    type: boolean
+                    description: |-
+                      Whether the current user may cancel this session, by the same check as the form that modifies the schedule: the
+                      form lets the user in, and accepts a change of this single session on save. A WL admin needs the
+                      `rs.class.period.edit` privilege. A staff member needs a privilege to edit the schedule of events (of classes for
+                      a class), access to the class, and the privilege to edit the events (classes) of others or to own the class. A
+                      session that starts in the past also needs the privilege to edit the past schedule, and a session that starts in
+                      the future the privilege to edit the future schedule.
+
+                      Always the same as [TicketListApi::$can_substitute](/Wl/Ticket/TicketList.json).
                   can_refund:
                     type: boolean
                     description: |-
@@ -13516,6 +13547,17 @@ paths:
                       sold. A staff member needs the privilege to sell in the store. A WL admin always may.
 
                       Unlike [TicketListApi::$is_sell](/Wl/Ticket/TicketList.json), it does not depend on free seats or on the time of the session.
+                  can_substitute:
+                    type: boolean
+                    description: |-
+                      Whether the current user may substitute the instructor of this session, by the same check as the form that
+                      modifies the schedule: the form lets the user in, and accepts a change of this single session on save. A WL
+                      admin needs the `rs.class.period.edit` privilege. A staff member needs a privilege to edit the schedule of events
+                      (of classes for a class), access to the class, and the privilege to edit the events (classes) of others or to own
+                      the class. A session that starts in the past also needs the privilege to edit the past schedule, and a session
+                      that starts in the future the privilege to edit the future schedule.
+
+                      Always the same as [TicketListApi::$can_cancel](/Wl/Ticket/TicketList.json).
                   dtl_end:
                     type: string
                     format: date-time
@@ -13574,8 +13616,10 @@ paths:
                   - a_staff
                   - a_ticket
                   - a_ticket_option
+                  - can_cancel
                   - can_refund
                   - can_sell
+                  - can_substitute
                   - dtl_end
                   - dtl_start
                   - i_attend
@@ -14143,12 +14187,13 @@ paths:
       description: |-
         Returns the status of the contract, the time of the decision, the staff member who skipped the contract, and
         the text of the contract: the copy saved at the sale, not the current terms of the event. The access is the same
-        as for the check-in list: a staff member with access to the business and the attendance privilege for the
-        session; the access to the sales report is not needed. Errors (`UserException`): `access-backend` if the user
-        has no staff session or no access to the business; `class-period-nx` if the session does not exist in the
-        business; `access` if the staff member has no attendance privilege for the session; `ticket-nx` if the session
-        is not a session of a ticketed event; `ticket-hide` if ticketed events are turned off for the business;
-        `order-nx` if the order has no ticket of the session that is not removed.
+        as for the check-in list: a staff member with access to the business, access to the location of the session and
+        the attendance privilege for the session; the access to the sales report is not needed. Errors
+        (`UserException`): `access-backend` if the user has no staff session or no access to the business;
+        `class-period-nx` if the session does not exist in the business; `access-location` if the staff member has no
+        access to the location of the session; `access` if the staff member has no attendance privilege for the
+        session; `ticket-nx` if the session is not a session of a ticketed event; `ticket-hide` if ticketed events are
+        turned off for the business; `order-nx` if the order has no ticket of the session that is not removed.
       tags:
         - Events
         - Tickets
@@ -41520,7 +41565,7 @@ paths:
       summary: "Return data about appointment's add-ons."
       description: |-
         Returns the current list of add-ons attached to the specified appointment along with the full
-         catalog of available add-ons for the service. The caller must have view access to the appointment.
+        catalog of available add-ons for the service. The caller must have view access to the appointment.
       tags:
         - Appointments
       parameters:
@@ -41594,8 +41639,8 @@ paths:
       summary: 'Replaces the add-ons for the appointment with the provided list, optionally updating the appointment duration.'
       description: |-
         Removes all existing add-ons from the appointment and attaches the provided set in their place.
-         When add-ons with a duration are included, the appointment end time is recalculated accordingly.
-         The operation runs inside a database transaction to ensure consistency.
+        When add-ons with a duration are included, the appointment end time is recalculated accordingly.
+        The operation runs inside a database transaction to ensure consistency.
       tags:
         - Appointments
       parameters:
@@ -41697,10 +41742,10 @@ paths:
       summary: 'Loads information about amounts that must be paid for an appointment.'
       description: |-
         Checks that the caller may view the appointment - either the client who booked it, or a staff member
-         with the corresponding privilege - and that the appointment belongs to the specified business. Fills
-         `a_item` with the price of the service or resource (or its default promotion, if one applies),
-         a deposit item when only a deposit is charged, and a paid and an unpaid item for every add-on product
-         of the appointment.
+        with the corresponding privilege - and that the appointment belongs to the specified business. Fills
+        `a_item` with the price of the service or resource (or its default promotion, if one applies),
+        a deposit item when only a deposit is charged, and a paid and an unpaid item for every add-on product
+        of the appointment.
       tags:
         - Appointments
       parameters:
