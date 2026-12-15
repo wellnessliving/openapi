@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261214184456
+  version: 1.1.20261215062828
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -25779,6 +25779,26 @@ paths:
                         - url_pdf
                         - url_transaction
                         - url_viewer
+                  a_resource_location:
+                    type:
+                      - object
+                      - 'null'
+                    description: |-
+                      Off-site location of the session: an asset of the Off-site Location category assigned to the class period of
+                      the session, which the schedule shows instead of the location. `null` if the session has no off-site location.
+                      Has the next structure:
+                    properties:
+                      k_resource_location:
+                        type: string
+                        description: |-
+                          Key of the asset. The same value as `k_resource_location` of
+                          [ClassList68Api::$a_session](/Wl/Schedule/ClassList/ClassList68.json).
+                      text_title:
+                        type: string
+                        description: 'Name of the asset in the current language.'
+                    required:
+                      - k_resource_location
+                      - text_title
                   a_staff:
                     type: array
                     description: 'Staff members of the session, who lead it. Every item has the next structure:'
@@ -25841,6 +25861,15 @@ paths:
                         k_purchase:
                           type: string
                           description: 'Order of the ticket, see [TicketListApi::$a_order](/Wl/Ticket/TicketList.json).'
+                        k_purchase_item:
+                          type:
+                            - string
+                            - 'null'
+                          description: |-
+                            Purchase item the ticket was sold as: the line of the purchase that a refund shows for the ticket.
+                            Tickets bought in one line of the cart with a quantity above 1 share one purchase item: they return the same
+                            key, a refund of that line covers all of them, and "Cancel Event Purchase" on that item cancels all of them.
+                            `null` if the ticket was reserved to be paid at the door, see `is_paid`.
                         k_ticket_item:
                           type: string
                           description: 'Key of the ticket, the one [TicketScanApi](/Wl/Ticket/TicketScan.json) takes.'
@@ -25888,6 +25917,7 @@ paths:
                         - is_paid
                         - is_refund
                         - k_purchase
+                        - k_purchase_item
                         - k_ticket_item
                         - k_ticket_option
                         - m_refund
@@ -26019,7 +26049,7 @@ paths:
       summary: 'Returns tickets and orders of the session.'
       description: |-
         Returns every ticket of the session, cancelled ones included, the orders they belong to, the counters of the
-        session, and the data needed to show the session: its name, location, start and end.
+        session, and the data needed to show the session: its name, location, off-site location, start and end.
         Requires access of the current staff member to the business.
       tags:
         - Events
