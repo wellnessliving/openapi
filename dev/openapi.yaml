@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261215182559
+  version: 1.1.20261216111831
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -8873,6 +8873,47 @@ paths:
                         - k_purchase
                         - uid
                         - uid_money
+                    -
+                      type: object
+                      title: 'pay-bank-fail-studio (id_mail 236)'
+                      properties:
+                        k_business:
+                          type: string
+                          description: 'Business key.'
+                        k_pay_transaction:
+                          type: string
+                          description: 'Key of the failed transaction.'
+                        s_purchase:
+                          type: string
+                          description: 'The number of the purchase that the payment paid. Empty if the payment has no purchase.'
+                        text_amount:
+                          type: string
+                          description: 'The amount of the payment with the currency.'
+                        text_client:
+                          type: string
+                          description: 'Name of the client who paid. Empty if it is not known.'
+                        text_date_payment:
+                          type: string
+                          description: 'Date of the payment in the time zone of the business.'
+                        text_reason_source:
+                          type:
+                            - string
+                            - 'null'
+                          description: |-
+                            The source of the translatable message of the reason of the failure, from
+                            `ErrorResolver::bankDeclineSource()`. `null` if the reason is not known.
+                        uid:
+                          type: string
+                          description: 'Key of the user who receives the mail.'
+                      required:
+                        - k_business
+                        - k_pay_transaction
+                        - s_purchase
+                        - text_amount
+                        - text_client
+                        - text_date_payment
+                        - text_reason_source
+                        - uid
                     -
                       type: object
                       title: 'pay-dispute-funds-fail (id_mail 228)'
@@ -34747,6 +34788,18 @@ paths:
                       - i_quantity
                       - m_amount
                       - text_name
+                i_mandate_version:
+                  type:
+                    - integer
+                    - 'null'
+                  format: int32
+                  description: |-
+                    Version of the text of the mandate that the client accepted on the payment form, for a bank payment in US dollars.
+
+                    The form shows the mandate of the US bank debit with a checkbox and posts the version of the text that it showed,
+                    only when the client checked it. A bank payment in US dollars is started only with the current version, which is
+                    saved in the metadata of the Payment Intent (`i_mandate_version`), and so in the log of the transaction too.
+                    `null` for every other payment.
                 id_currency:
                   $ref: '#/components/schemas/Core.Locale.CurrencySid'
                   description: |-
@@ -34820,6 +34873,7 @@ paths:
 
                     `null` if the payer enters a new bank account in the modal of Stripe. Used only if the payment method is
                     [RsPayMethodSid::ACH](#/components/schemas/RsPayMethodSid). The payer confirms the mandate in the modal of Stripe for every payment.
+                    A bank payment in US dollars refuses it: a bank account in the United States is never saved.
                 k_pay_method:
                   type:
                     - string
@@ -52371,8 +52425,8 @@ paths:
       summary: 'Retrieves information about 1 purchase item.'
       description: |-
         Loads the full details of a single purchase item for display on the client profile, including
-        pricing, discounts, taxes, refunds, and current status. The item can be identified by
-        purchase item key, redemption code, or login promotion key.
+         pricing, discounts, taxes, refunds, and current status. The item can be identified by
+         purchase item key, redemption code, or login promotion key.
       tags:
         - Profile
       parameters:
@@ -80795,10 +80849,10 @@ paths:
       summary: 'Loads information about amounts that must be paid for an appointment.'
       description: |-
         Checks that the caller may view the appointment - either the client who booked it, or a staff member
-         with the corresponding privilege - and that the appointment belongs to the specified business. Fills
-         `a_item` with the price of the service or resource (or its default promotion, if one applies),
-         a deposit item when only a deposit is charged, and a paid and an unpaid item for every add-on product
-         of the appointment.
+        with the corresponding privilege - and that the appointment belongs to the specified business. Fills
+        `a_item` with the price of the service or resource (or its default promotion, if one applies),
+        a deposit item when only a deposit is charged, and a paid and an unpaid item for every add-on product
+        of the appointment.
       tags:
         - Appointments
       parameters:
@@ -81896,7 +81950,7 @@ paths:
       summary: "Return data about appointment's add-ons."
       description: |-
         Returns the current list of add-ons attached to the specified appointment along with the full
-         catalog of available add-ons for the service. The caller must have view access to the appointment.
+        catalog of available add-ons for the service. The caller must have view access to the appointment.
       tags:
         - Appointments
       parameters:
@@ -82748,10 +82802,11 @@ paths:
                   is_forward_endless:
                     type: boolean
                     description: |-
-                      `true` if the visit is in a recurring series that has no end.
+                      `true` if the visit is in a recurring series that has no end and still adds sessions.
 
                       Then the change of the number for this and all following sessions also reaches the sessions that the series
-                      adds later. `false` for a walk-in visit, or if the current user may not change the number now.
+                      adds later. `false` for a walk-in visit, for a series that has no end but is cancelled (it adds no sessions),
+                      or if the current user may not change the number now.
                   text_phone:
                     type:
                       - string
@@ -82981,7 +83036,9 @@ paths:
         The number is checked by the same rule and refused with the same error as `text_phone` of an entry of
         `a_provider` of [FinishMultipleApi::$a_book_data](/Wl/Appointment/Book/Finish/FinishMultiple.json): the code `phone-invalid`, the field `text_phone` and the
         same message. `put()` accepts a number by the same rule as well, and refuses it with another
-        message. An empty number is refused too. Nothing is saved.
+        message. An empty number is refused too.
+        The number is also checked by Twilio Lookup, exactly as the booking checks it, and is refused with the message of
+        the reason that Twilio gives; it is accepted when Twilio does not answer. Nothing is saved.
         The number may be checked by a user with the [PrivilegeSid::PROFILE_DETAIL](#/components/schemas/Wl.Privilege.PrivilegeSid) privilege for the client, as
         the default number of a future booking is read by `get()`: the client, a relative who manages
         the client, and staff of the business.
@@ -110702,7 +110759,8 @@ paths:
                   is_wait_bank:
                     type: boolean
                     description: |-
-                      Whether the refill waits for a payment by a Stripe bank account (EFT) that the bank has not confirmed yet.
+                      Whether the refill waits for a payment by a Stripe bank account (EFT in Canada, ACH in the US) that the bank
+                      has not confirmed yet.
 
                       The client is told that the refill is pending: the bank can take several business days to confirm it.
                       Always `false` for a card, for the ACH of other processors and for a manual credit or debit.
@@ -110712,9 +110770,17 @@ paths:
                       The ID of the purchase that was created during payment.
                       This value is only returned in cases where a purchase was created.
                       A new purchase is created when [ChargeApi::$id_pay_account_charge](/Thoth/WlPay/Account/Charge/Charge.json) equals [RsPayAccountChargeSid::AUTO](#/components/schemas/RsPayAccountChargeSid).
+                  text_wait_bank:
+                    type: string
+                    description: |-
+                      The text that the refill waits for a payment by a Stripe bank account, with the clearing time of its method: up to
+                      five business days for the Canadian pre-authorized debit (EFT), up to four for the US bank debit (ACH).
+
+                      Empty for a card, for the ACH of other processors and for a manual credit or debit.
                 required:
                   - is_wait_bank
                   - k_purchase
+                  - text_wait_bank
         '400':
           $ref: '#/components/responses/400'
         '401':
@@ -145152,8 +145218,9 @@ paths:
         processes payment using the selected Purchase Option, creates appointment records, and sends
         booking confirmation notifications. A new client account can be created by supplying user
         details in [FinishMultipleApi::$a_user](/Wl/Appointment/Book/Finish/FinishMultiple.json) when no UID is provided.
-        When the phone number of an entry is refused with the `phone-invalid` error,
-        [FinishMultipleApi::$i_provider_error](/Wl/Appointment/Book/Finish/FinishMultiple.json) gives the position of that entry with the error.
+        When the phone number of an entry is refused with the `phone-invalid` error, by the check of its format or by
+        the check of Twilio Lookup, [FinishMultipleApi::$i_provider_error](/Wl/Appointment/Book/Finish/FinishMultiple.json) gives the position of that entry with
+        the error.
       tags:
         - Appointments
       parameters:
@@ -145551,8 +145618,7 @@ paths:
                             for a series of a date. Only the end is sent: the day, the time and the staff member of the new sessions
                             are the ones of the series, and `i_period`, `id_period`, `a_week` and `is_month`, if sent, must be the
                             ones of the series. The series must end by a number of sessions or by a date, and must not be cancelled.
-                            Payment, Pay with and notifications are the ones of any recurring booking. A series of 25 new sessions
-                            or more is finished by a task, as a new series is.
+                            Payment, Pay with and notifications are the ones of any recurring booking. 
                             Works only in the staff modes, for a new booking of one client who is the client of the series, with
                             exactly one provider: not together with the top-level `k_appointment` or `id_edit_range`. Such a request
                             is refused with the error `extend-access`.
@@ -145561,8 +145627,12 @@ paths:
                             (the pattern, the day or the time is not the one of the series), `extend-count-small` (the new total is
                             not more than the series has), `extend-count-limit` (the total is more than 255), `extend-date-invalid`
                             (the date is not after the end of the series, leaves a gap, or the new last day is before the first new
-                            session), `extend-date-past` (the first new session is in the past) or `end-invalid` (both
-                            `i_occurrence` and `dl_end` are sent, or the end is not the one the series has).
+                            session), `extend-date-past` (the first new session is in the past), `end-invalid` (both
+                            `i_occurrence` and `dl_end` are sent, or the end is not the one the series has),
+                            `extend-series-differs` (the new sessions are not of the service, the staff member and the location of the
+                            series), `extend-series-changed` (the series was changed while the sessions were booked),
+                            `extend-series-busy` (the series is being booked now), `extend-input-invalid` (a number or the days of
+                            the week are not valid) or `business-mismatch` (the session is of another business).
                             The same key, with the same values, is the input of the conflict check
                             [Conflict56Api::$k_appointment_extend](/Wl/Appointment/Book/Conflict/Conflict56.json).
                             Omitted or empty if the booking does not extend a series.
@@ -146977,8 +147047,7 @@ paths:
                             for a series of a date. Only the end is sent: the day, the time and the staff member of the new sessions
                             are the ones of the series, and `i_period`, `id_period`, `a_week` and `is_month`, if sent, must be the
                             ones of the series. The series must end by a number of sessions or by a date, and must not be cancelled.
-                            Payment, Pay with and notifications are the ones of any recurring booking. A series of 25 new sessions
-                            or more is finished by a task, as a new series is.
+                            Payment, Pay with and notifications are the ones of any recurring booking. 
                             Works only in the staff modes, for a new booking of one client who is the client of the series, with
                             exactly one provider: not together with the top-level `k_appointment` or `id_edit_range`. Such a request
                             is refused with the error `extend-access`.
@@ -146987,8 +147056,12 @@ paths:
                             (the pattern, the day or the time is not the one of the series), `extend-count-small` (the new total is
                             not more than the series has), `extend-count-limit` (the total is more than 255), `extend-date-invalid`
                             (the date is not after the end of the series, leaves a gap, or the new last day is before the first new
-                            session), `extend-date-past` (the first new session is in the past) or `end-invalid` (both
-                            `i_occurrence` and `dl_end` are sent, or the end is not the one the series has).
+                            session), `extend-date-past` (the first new session is in the past), `end-invalid` (both
+                            `i_occurrence` and `dl_end` are sent, or the end is not the one the series has),
+                            `extend-series-differs` (the new sessions are not of the service, the staff member and the location of the
+                            series), `extend-series-changed` (the series was changed while the sessions were booked),
+                            `extend-series-busy` (the series is being booked now), `extend-input-invalid` (a number or the days of
+                            the week are not valid) or `business-mismatch` (the session is of another business).
                             The same key, with the same values, is the input of the conflict check
                             [Conflict56Api::$k_appointment_extend](/Wl/Appointment/Book/Conflict/Conflict56.json).
                             Omitted or empty if the booking does not extend a series.
@@ -164089,8 +164162,9 @@ paths:
                       Together with [StoreSettingApi::$is_tax_change](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json) the list holds only the taxes to create or to change, and
                       the saved taxes that are not in it are kept; the taxes to remove are in [StoreSettingApi::$a_tax_remove](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json). A
                       saved tax of such a list may be sent as its key and the fields that have changed: the fields that are not sent keep
-                      their saved values. The names of the taxes of the list are compared with the names of the saved taxes that stay,
-                      and those taxes are not validated otherwise.
+                      their saved values, with the groups `f_value` with `id_tax` and `a_location` with `is_location_all` taken as one
+                      field (a group of which one field is sent has the other as sent, empty if not). The names of the taxes of the list
+                      are compared with the names of the saved taxes that stay, and those taxes are not validated otherwise.
 
                       In the result: the saved taxes.
 
@@ -164748,8 +164822,9 @@ paths:
                       Together with [StoreSettingApi::$is_tax_change](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json) the list holds only the taxes to create or to change, and
                       the saved taxes that are not in it are kept; the taxes to remove are in [StoreSettingApi::$a_tax_remove](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json). A
                       saved tax of such a list may be sent as its key and the fields that have changed: the fields that are not sent keep
-                      their saved values. The names of the taxes of the list are compared with the names of the saved taxes that stay,
-                      and those taxes are not validated otherwise.
+                      their saved values, with the groups `f_value` with `id_tax` and `a_location` with `is_location_all` taken as one
+                      field (a group of which one field is sent has the other as sent, empty if not). The names of the taxes of the list
+                      are compared with the names of the saved taxes that stay, and those taxes are not validated otherwise.
 
                       In the result: the saved taxes.
 
@@ -165330,8 +165405,9 @@ paths:
                     Together with [StoreSettingApi::$is_tax_change](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json) the list holds only the taxes to create or to change, and
                     the saved taxes that are not in it are kept; the taxes to remove are in [StoreSettingApi::$a_tax_remove](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json). A
                     saved tax of such a list may be sent as its key and the fields that have changed: the fields that are not sent keep
-                    their saved values. The names of the taxes of the list are compared with the names of the saved taxes that stay,
-                    and those taxes are not validated otherwise.
+                    their saved values, with the groups `f_value` with `id_tax` and `a_location` with `is_location_all` taken as one
+                    field (a group of which one field is sent has the other as sent, empty if not). The names of the taxes of the list
+                    are compared with the names of the saved taxes that stay, and those taxes are not validated otherwise.
 
                     In the result: the saved taxes.
 
@@ -177550,11 +177626,11 @@ components:
         - 1971 (`Wl\Staff\Pay\Report\StaffPayDetailWithUpcomingReport`): Special version of the report to calculate upcoming visits revenue.
         - 2645 (`Wl\Appointment\Repeat\Report\RepeatReport`): The report "Recurring Appointments": every recurring series of the business with its next session and its end.
 
-          The rows are built by the class `SeriesList`: the series that are not cancelled and have a session in the range of the
+          The rows are built by the class SeriesList: the series that are not cancelled and have a session in the range of the
           report, or that ended in the 30 days before today. Which tile a series is in, and how the filters take the series, is
           decision 7 of `namespace.Wl/Appointment/Repeat/doc/recurring-report-design.md`.
 
-          The page of the report is the class `RepeatReportController`, its SPA is `RepeatReportSpa.js`.
+          The page of the report is the class [RepeatReportController](#/components/schemas/Wl.Report.View.ReportViewControllerSingleAbstract), its SPA is `RepeatReportSpa.js`.
         - 2193 (`Wl\Sms\History\Report\SmsHistoryReport`): "SMS History" report.
         - 1628 (`Wl\Visit\Remain\Report\VisitRemainReport`): "Visits Remaining" report.
         - 1603 (`Wl\Visit\Revenue\Report\VisitRevenueServiceReport`): "Service Revenue Summary" report.
@@ -177927,11 +178003,11 @@ components:
         - |-
           The report "Recurring Appointments": every recurring series of the business with its next session and its end.
 
-          The rows are built by the class `SeriesList`: the series that are not cancelled and have a session in the range of the
+          The rows are built by the class {@link \Wl\Appointment\Repeat\Report\SeriesList}: the series that are not cancelled and have a session in the range of the
           report, or that ended in the 30 days before today. Which tile a series is in, and how the filters take the series, is
           decision 7 of `namespace.Wl/Appointment/Repeat/doc/recurring-report-design.md`.
 
-          The page of the report is the class `RepeatReportController`, its SPA is `RepeatReportSpa.js`.
+          The page of the report is the class {@link \Wl\Appointment\Repeat\Report\RepeatReportController}, its SPA is `RepeatReportSpa.js`.
         - '"SMS History" report.'
         - '"Visits Remaining" report.'
         - '"Service Revenue Summary" report.'
@@ -187886,8 +187962,8 @@ components:
           sum of its components, so its place may differ from the price shown.
         - 4 (`VISIT`): By the number of the visits that the Purchase Option includes.
 
-          The order follows the limit that is saved with the Purchase Option, as the old list does. A guest pass shows the
-          limit of its own settings, so its place may differ from the visits shown.
+          The order follows the number of the visits that the column shows. A guest pass with settings is sorted by the
+          limit of its settings, and the settings with no limit count as one visit; the options with no limit go last.
       enum:
         - 3
         - 1
@@ -187912,8 +187988,8 @@ components:
         - |-
           By the number of the visits that the Purchase Option includes.
 
-          The order follows the limit that is saved with the Purchase Option, as the old list does. A guest pass shows the
-          limit of its own settings, so its place may differ from the visits shown.
+          The order follows the number of the visits that the column shows. A guest pass with settings is sorted by the
+          limit of its settings, and the settings with no limit count as one visit; the options with no limit go last.
       default: 1
     Wl.Promotion.Editor.List.ListStatusEnum:
       type: integer
