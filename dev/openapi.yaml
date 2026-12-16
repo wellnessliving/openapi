@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261216111831
+  version: 1.1.20261216130732
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -24984,6 +24984,20 @@ paths:
       responses:
         '200':
           description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id_visit_from:
+                    $ref: '#/components/schemas/Wl.Visit.VisitSid'
+                    description: |-
+                      The status of the visit from which the transition is made. One of the [VisitSid](#/components/schemas/Wl.Visit.VisitSid) constants.
+
+                      If the visit status is passed, it will be used to check with the actual status in the database.
+                      If `null`, the visit hasn't yet passed.
+
+                      If the status of this parameter is out of date, the API call will refresh it.
         '400':
           $ref: '#/components/responses/400'
         '401':
@@ -25535,6 +25549,9 @@ paths:
                       `false` if the ticket was reserved to be paid at the door: the session pass of the ticket is not tied to a
                       purchase item. The client offers to collect the payment in this case.
                     default: true
+                  k_class_period:
+                    type: string
+                    description: 'Key of the class period the session being checked in belongs to.'
                   k_class_period_ticket:
                     type: string
                     description: |-
@@ -63181,6 +63198,27 @@ paths:
           schema:
             type: object
             properties:
+              a_split:
+                type: object
+                description: |-
+                  The second staff member who shares the commission. Empty if the commission is not shared.
+                  The second staff member must work in the business and differ from the main one. A wrong second staff member
+                  or a wrong payment schema is refused before the payment.
+                properties:
+                  k_staff:
+                    type: string
+                    description: |-
+                      <b>Deprecated!</b> Use `uid_staff` instead.
+                      Staff key of the second staff member. 
+                      If `uid_staff` is sent too, both must be keys of the same staff member.
+                  k_staff_pay:
+                    type: string
+                    description: |-
+                      The payment schema key of the second staff member: a commission schema of this staff member.
+                      Required if the second staff member is specified.
+                  uid_staff:
+                    type: string
+                    description: 'The user ID of the second staff member. `0` or an empty string if there is no second staff member.'
               uid_staff:
                 type: string
                 description: 'The staff user ID.'
@@ -112025,6 +112063,12 @@ paths:
               schema:
                 type: object
                 properties:
+                  url_captcha:
+                    type: string
+                    description: |-
+                      Optional URL to get captcha image.
+
+                      This field is filled in a case when a captcha code is required to sign in.
                   url_redirect:
                     type: string
                     description: 'An optional URL for redirection after the user has signed in to the web application.'
@@ -116483,6 +116527,9 @@ paths:
                     description: 'The keys of the users from [DeleteApi::$a_uid](/Wl/Profile/Setting/Delete/Delete.json) that can be deleted.'
                     items:
                       type: string
+                  text_reason:
+                    type: string
+                    description: 'The reason why the account cannot be deleted, returned with the error.'
                 required:
                   - a_error_info
                   - a_uid_valid
@@ -116638,6 +116685,9 @@ paths:
                     description: 'The keys of the users from [DeleteApi::$a_uid](/Wl/Profile/Setting/Delete/Delete.json) that can be deleted.'
                     items:
                       type: string
+                  text_reason:
+                    type: string
+                    description: 'The reason why the account cannot be deleted, returned with the error.'
                   url_sign_out:
                     type: string
                     description: |-
@@ -134816,22 +134866,6 @@ paths:
             type: string
           description: 'Appointment key. Empty for a new appointment.'
         -
-          name: k_appointment_extend
-          in: query
-          required: true
-          schema:
-            type: string
-          description: |-
-            A session of a recurring series to extend. Empty for a booking that does not extend a series.
-
-            Given, the request checks the new sessions of the series as [FinishMultipleApi::$a_book_data](/Wl/Appointment/Book/Finish/FinishMultiple.json) books them
-            (key `k_appointment_extend` of a provider): `dt_date` is the first new session, `a_repeat` has only the new end
-            of the series (`id_end` with `i_occurrence`, the new total of the sessions, or with `dl_end`, the new last day),
-            and the pattern, the staff member and the time of the sessions are the ones of the series. The conflicts are
-            the ones of the new sessions alone. Requires exactly one client, who is the client of the series, a staff
-            member with access to the back office, no `k_appointment` and no `id_edit_range` other than
-            [EditRangeSid::ONCE](#/components/schemas/Wl.Appointment.Edit.EditRangeSid).
-        -
           name: k_location
           in: query
           required: true
@@ -135198,22 +135232,6 @@ paths:
           schema:
             type: string
           description: 'Appointment key. Empty for a new appointment.'
-        -
-          name: k_appointment_extend
-          in: query
-          required: true
-          schema:
-            type: string
-          description: |-
-            A session of a recurring series to extend. Empty for a booking that does not extend a series.
-
-            Given, the request checks the new sessions of the series as [FinishMultipleApi::$a_book_data](/Wl/Appointment/Book/Finish/FinishMultiple.json) books them
-            (key `k_appointment_extend` of a provider): `dt_date` is the first new session, `a_repeat` has only the new end
-            of the series (`id_end` with `i_occurrence`, the new total of the sessions, or with `dl_end`, the new last day),
-            and the pattern, the staff member and the time of the sessions are the ones of the series. The conflicts are
-            the ones of the new sessions alone. Requires exactly one client, who is the client of the series, a staff
-            member with access to the back office, no `k_appointment` and no `id_edit_range` other than
-            [EditRangeSid::ONCE](#/components/schemas/Wl.Appointment.Edit.EditRangeSid).
         -
           name: k_location
           in: query
@@ -135628,13 +135646,7 @@ paths:
           description: |-
             A session of a recurring series to extend. Empty for a booking that does not extend a series.
 
-            Given, the request checks the new sessions of the series as [FinishMultipleApi::$a_book_data](/Wl/Appointment/Book/Finish/FinishMultiple.json) books them
-            (key `k_appointment_extend` of a provider): `dt_date` is the first new session, `a_repeat` has only the new end
-            of the series (`id_end` with `i_occurrence`, the new total of the sessions, or with `dl_end`, the new last day),
-            and the pattern, the staff member and the time of the sessions are the ones of the series. The conflicts are
-            the ones of the new sessions alone. Requires exactly one client, who is the client of the series, a staff
-            member with access to the back office, no `k_appointment` and no `id_edit_range` other than
-            [EditRangeSid::ONCE](#/components/schemas/Wl.Appointment.Edit.EditRangeSid).
+            Given, the request checks the new sessions of the series as the booking with ExtendModel::create() makes them.
         -
           name: k_location
           in: query
@@ -145195,6 +145207,19 @@ paths:
                       type: array
                       items:
                         type: string
+                  i_provider_error:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      The position of the entry of `a_provider` of `a_book_data` whose phone number `text_phone` is refused with the
+                      `phone-invalid` error, counted from `0` as `i_provider_parent` counts.
+
+                      When several numbers are not valid, only the entry refused first is named. The number of every entry is checked
+                      by Twilio Lookup before the format of the number of any entry is checked, so an entry whose number Twilio refuses
+                      is named before an earlier entry whose number has a wrong format.
+                      `null` on success and for any other error.
                 required:
                   - a_appointment
                   - a_login_activity_visit
@@ -145634,7 +145659,7 @@ paths:
                             `extend-series-busy` (the series is being booked now), `extend-input-invalid` (a number or the days of
                             the week are not valid) or `business-mismatch` (the session is of another business).
                             The same key, with the same values, is the input of the conflict check
-                            [Conflict56Api::$k_appointment_extend](/Wl/Appointment/Book/Conflict/Conflict56.json).
+                            [Conflict78Api::$k_appointment_extend](/Wl/Appointment/Book/Conflict/Conflict78.json).
                             Omitted or empty if the booking does not extend a series.
                         k_appointment_over:
                           type: string
@@ -147063,7 +147088,7 @@ paths:
                             `extend-series-busy` (the series is being booked now), `extend-input-invalid` (a number or the days of
                             the week are not valid) or `business-mismatch` (the session is of another business).
                             The same key, with the same values, is the input of the conflict check
-                            [Conflict56Api::$k_appointment_extend](/Wl/Appointment/Book/Conflict/Conflict56.json).
+                            [Conflict78Api::$k_appointment_extend](/Wl/Appointment/Book/Conflict/Conflict78.json).
                             Omitted or empty if the booking does not extend a series.
                         k_appointment_over:
                           type: string
@@ -177626,11 +177651,12 @@ components:
         - 1971 (`Wl\Staff\Pay\Report\StaffPayDetailWithUpcomingReport`): Special version of the report to calculate upcoming visits revenue.
         - 2645 (`Wl\Appointment\Repeat\Report\RepeatReport`): The report "Recurring Appointments": every recurring series of the business with its next session and its end.
 
-          The rows are built by the class SeriesList: the series that are not cancelled and have a session in the range of the
+          The rows are built by the class `SeriesList`: the series that are not cancelled and have a session in the range of the
           report, or that ended in the 30 days before today. Which tile a series is in, and how the filters take the series, is
-          decision 7 of `namespace.Wl/Appointment/Repeat/doc/recurring-report-design.md`.
+          decision 7 of `namespace.Wl/Appointment/Repeat/doc/recurring-report-design.md`; the overview of the report is
+          `namespace.Wl/Appointment/Repeat/doc/recurring-report-intro.md`.
 
-          The page of the report is the class [RepeatReportController](#/components/schemas/Wl.Report.View.ReportViewControllerSingleAbstract), its SPA is `RepeatReportSpa.js`.
+          The page of the report is the class `RepeatReportController`, its SPA is `RepeatReportSpa.js`.
         - 2193 (`Wl\Sms\History\Report\SmsHistoryReport`): "SMS History" report.
         - 1628 (`Wl\Visit\Remain\Report\VisitRemainReport`): "Visits Remaining" report.
         - 1603 (`Wl\Visit\Revenue\Report\VisitRevenueServiceReport`): "Service Revenue Summary" report.
@@ -177704,8 +177730,7 @@ components:
         - 1261 (`Wl\Purchase\Item\Report\FilterLimiterClient\FilterLimiterReport`): Supporting report which used for filter limiter of client reports.
         - 1748 (`Wl\Staff\Pay\Report\StaffMemberLimiter\FilterLimiterReport`): Supporting report which used for payroll details filter limiter.
         - 1727 (`Wl\Shop\Product\Inventory\Report\InventoryReport`): "Inventory On Hand" report.
-        - 2657 (`Wl\Appointment\Repeat\Skip\Report\SkipDateReport`): Report of the page "Dates not booked": the dates that were not booked.
-        - 2659 (`Wl\Appointment\Repeat\Skip\Report\SkipStopReport`): Report of the page "Dates not booked": the series that stopped booking.
+        - 2657 (`Wl\Appointment\Repeat\Skip\Report\SkipDateReport`): Report of the page "Dates not booked": the dates that were not booked and the series that stopped booking, in one list.
         - 1456 (`Wl\Visit\Location\Cross\Detail\VisitLocationCrossDetailReport`): "Cross-Location Visit Details" report.
         - 1480 (`Wl\Visit\Location\Cross\Summary\VisitLocationCrossDetailSummaryReport`): "Cross-Location Visit Summary" report.
         - 1668 (`Wl\Contact\Member\History\Report\ContactHistoryReport`): "Contact History" report.
@@ -177807,7 +177832,6 @@ components:
         - 1748
         - 1727
         - 2657
-        - 2659
         - 1456
         - 1480
         - 1668
@@ -177902,7 +177926,6 @@ components:
         - Wl\Staff\Pay\Report\StaffMemberLimiter\FilterLimiterReport
         - Wl\Shop\Product\Inventory\Report\InventoryReport
         - Wl\Appointment\Repeat\Skip\Report\SkipDateReport
-        - Wl\Appointment\Repeat\Skip\Report\SkipStopReport
         - Wl\Visit\Location\Cross\Detail\VisitLocationCrossDetailReport
         - Wl\Visit\Location\Cross\Summary\VisitLocationCrossDetailSummaryReport
         - Wl\Contact\Member\History\Report\ContactHistoryReport
@@ -178003,11 +178026,12 @@ components:
         - |-
           The report "Recurring Appointments": every recurring series of the business with its next session and its end.
 
-          The rows are built by the class {@link \Wl\Appointment\Repeat\Report\SeriesList}: the series that are not cancelled and have a session in the range of the
+          The rows are built by the class `SeriesList`: the series that are not cancelled and have a session in the range of the
           report, or that ended in the 30 days before today. Which tile a series is in, and how the filters take the series, is
-          decision 7 of `namespace.Wl/Appointment/Repeat/doc/recurring-report-design.md`.
+          decision 7 of `namespace.Wl/Appointment/Repeat/doc/recurring-report-design.md`; the overview of the report is
+          `namespace.Wl/Appointment/Repeat/doc/recurring-report-intro.md`.
 
-          The page of the report is the class {@link \Wl\Appointment\Repeat\Report\RepeatReportController}, its SPA is `RepeatReportSpa.js`.
+          The page of the report is the class `RepeatReportController`, its SPA is `RepeatReportSpa.js`.
         - '"SMS History" report.'
         - '"Visits Remaining" report.'
         - '"Service Revenue Summary" report.'
@@ -178090,8 +178114,7 @@ components:
         - 'Supporting report which used for filter limiter of client reports.'
         - 'Supporting report which used for payroll details filter limiter.'
         - '"Inventory On Hand" report.'
-        - 'Report of the page "Dates not booked": the dates that were not booked.'
-        - 'Report of the page "Dates not booked": the series that stopped booking.'
+        - 'Report of the page "Dates not booked": the dates that were not booked and the series that stopped booking, in one list.'
         - '"Cross-Location Visit Details" report.'
         - '"Cross-Location Visit Summary" report.'
         - '"Contact History" report.'
@@ -185331,7 +185354,6 @@ components:
         - 1454 (`Wl\Business\Franchise\Hours\ReportGeneration\BusinessHoursReportController`): "Business Hours" report controller. Table representation.
         - 1728 (`Wl\Shop\Product\Inventory\Report\InventoryReportController`): "Inventory On Hand" report page controller. Table representation.
         - 2658 (`Wl\Appointment\Repeat\Skip\Report\SkipDateReportController`): Controller of the report "Dates not booked" of the page "Dates not booked".
-        - 2660 (`Wl\Appointment\Repeat\Skip\Report\SkipStopReportController`): Controller of the report "Series that stopped booking" of the page "Dates not booked".
         - 1457 (`Wl\Visit\Location\Cross\Detail\VisitLocationCrossDetailReportController`): "Cross-Location Visit Details" report controller. Table representation.
         - 1482 (`Wl\Visit\Location\Cross\Summary\VisitLocationCrossDetailSummaryReportController`): "Cross-Location Visit Summary" report controller. Table representation.
         - 1691 (`Wl\Contact\Member\History\Report\ContactHistoryClientReportController`): "Contact History" report controller.
@@ -185451,7 +185473,6 @@ components:
         - 1454
         - 1728
         - 2658
-        - 2660
         - 1457
         - 1482
         - 1691
@@ -185569,7 +185590,6 @@ components:
         - Wl\Business\Franchise\Hours\ReportGeneration\BusinessHoursReportController
         - Wl\Shop\Product\Inventory\Report\InventoryReportController
         - Wl\Appointment\Repeat\Skip\Report\SkipDateReportController
-        - Wl\Appointment\Repeat\Skip\Report\SkipStopReportController
         - Wl\Visit\Location\Cross\Detail\VisitLocationCrossDetailReportController
         - Wl\Visit\Location\Cross\Summary\VisitLocationCrossDetailSummaryReportController
         - Wl\Contact\Member\History\Report\ContactHistoryClientReportController
@@ -185708,7 +185728,6 @@ components:
         - '"Business Hours" report controller. Table representation.'
         - '"Inventory On Hand" report page controller. Table representation.'
         - 'Controller of the report "Dates not booked" of the page "Dates not booked".'
-        - 'Controller of the report "Series that stopped booking" of the page "Dates not booked".'
         - '"Cross-Location Visit Details" report controller. Table representation.'
         - '"Cross-Location Visit Summary" report controller. Table representation.'
         - '"Contact History" report controller.'
@@ -185753,7 +185772,8 @@ components:
         - 801 (`Thoth\Report\SalesReport\Transaction\TransactionAllReportPage`): "All transactions" report page.
         - 1566 (`Thoth\Report\SalesReport\Closeout\SalesCloseoutReportPage`): "Sales and Attendance Summary" report page.
         - 1043 (`Thoth\Report\SalesReport\Location\Summary\PurchaseLocationSummaryReportPage`): "Sales Summary By Location" franchisee report page.
-        - 2656 (`Wl\Appointment\Repeat\Skip\Report\SkipReportPage`): The page "Dates not booked": the dates of recurring series that were not booked and the series that stopped booking.
+        - 2656 (`Wl\Appointment\Repeat\Skip\Report\SkipReportPage`): The page "Dates not booked": the dates of recurring series that were not booked and the series that stopped booking, in
+          one report.
 
           The page stands inside the report "Recurring Appointments" (`Wl\Appointment\Repeat\Report\RepeatReport`).
         - 1562 (`Thoth\Report\SalesReport\Transaction\Batch\Summary\SummaryReportPage`): "Batch Reconciliation Summary" report page.
@@ -185787,7 +185807,8 @@ components:
         - '"Sales and Attendance Summary" report page.'
         - '"Sales Summary By Location" franchisee report page.'
         - |-
-          The page "Dates not booked": the dates of recurring series that were not booked and the series that stopped booking.
+          The page "Dates not booked": the dates of recurring series that were not booked and the series that stopped booking, in
+          one report.
 
           The page stands inside the report "Recurring Appointments" (`Wl\Appointment\Repeat\Report\RepeatReport`).
         - '"Batch Reconciliation Summary" report page.'
