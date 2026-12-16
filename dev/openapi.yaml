@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261216195043
+  version: 1.1.20261216201727
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -106063,6 +106063,12 @@ paths:
       description: |-
         Validates the Attendance Kiosk secret and updates the specified visit record to reflect that the client did
         not attend the session. The session must be one that the staff member who set up the Attendance Kiosk may view.
+
+        If `is_cancel_skip` is `true`, the checked-in visit returns to the booked status and the booking is never
+        cancelled, whether or not the session has started .
+
+        If `is_cancel_skip` is `false`, a booking that has been made less than 5 minutes ago is cancelled, and otherwise
+        the visit returns to the booked status .
       tags:
         - Reception
       parameters:
@@ -106075,6 +106081,16 @@ paths:
             schema:
               type: object
               properties:
+                is_cancel_skip:
+                  type: boolean
+                  description: |-
+                    Whether to return the checked-in visit to the booked status and never cancel the booking.
+
+                    `true` to return the visit to the booked status, whether or not the session has started. The booking is not
+                    cancelled, even if it has been made a moment ago. Only a checked-in visit can be processed this way.
+
+                    `false` (the default): a booking that has been made less than 5 minutes ago is cancelled, otherwise the visit
+                    returns to the booked status.
                 k_business:
                   type: string
                   description: 'The business key.'
@@ -106085,6 +106101,7 @@ paths:
                   type: string
                   description: 'The secret for authenticating the attendance kiosk.'
               required:
+                - is_cancel_skip
                 - k_business
                 - k_visit
                 - s_secret
