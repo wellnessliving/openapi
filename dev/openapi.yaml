@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261216130732
+  version: 1.1.20261216170855
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -25489,6 +25489,239 @@ paths:
             type: string
           description: 'The business key.'
       x-instance-get-key: 'dl_work,k_business'
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Holiday/HolidayList.json:
+    get:
+      operationId: Wl.Holiday.HolidayList.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_count:
+                    type: object
+                    description: |-
+                      The numbers of the closed days of each quick filter that match the search
+                      [HolidayListApi::$text_search](/Wl/Holiday/HolidayList.json), whatever filter [HolidayListApi::$id_filter](/Wl/Holiday/HolidayList.json) is chosen.
+                    properties:
+                      i_all:
+                        type: integer
+                        format: int32
+                        description: 'The number of every closed day that matches the search.'
+                      i_past:
+                        type: integer
+                        format: int32
+                        description: |-
+                          The number of the closed days that match the search and ended before today in the time zone of the
+                          business.
+                      i_upcoming:
+                        type: integer
+                        format: int32
+                        description: |-
+                          The number of the closed days that match the search and end today or later in the time zone of the
+                          business, those that are running now included.
+                    required:
+                      - i_all
+                      - i_past
+                      - i_upcoming
+                  a_holiday:
+                    type: array
+                    description: 'The closed days of the requested page, in the requested order.'
+                    items:
+                      type: object
+                      properties:
+                        a_create:
+                          type: object
+                          description: 'Who added the closed day and when.'
+                          properties:
+                            dtu_create:
+                              type:
+                                - string
+                                - 'null'
+                              description: |-
+                                The date and the time when the closed day was added, in UTC. `null` if it is not known, as for some
+                                  closed days of old.
+                            text_name:
+                              type: string
+                              description: |-
+                                The name of the staff member who added the closed day, the word "Admin" for an administrator of
+                                  WellnessLiving when the user is not one. An empty string if it is not known.
+                          required:
+                            - dtu_create
+                            - text_name
+                        a_edit:
+                          type:
+                            - object
+                            - 'null'
+                          description: |-
+                            Who saved the closed day last and when. `null` if the closed day was never saved again after it was
+                            added.
+                          properties:
+                            dtu_edit:
+                              type: string
+                              description: 'The date and the time of the last save, in UTC.'
+                            text_name:
+                              type: string
+                              description: |-
+                                The name of the staff member who saved the closed day last, the word "Admin" for an administrator of
+                                  WellnessLiving when the user is not one. An empty string if it is not known.
+                          required:
+                            - dtu_edit
+                            - text_name
+                        a_location:
+                          type: object
+                          description: |-
+                            The locations that the closed day closes, in alphabetical order. Empty for a closed day of all the
+                            locations. A location that was removed since is listed too.
+                          properties:
+                            k_location:
+                              type: string
+                              description: 'The key of the location.'
+                            text_title:
+                              type: string
+                              description: 'The name of the location.'
+                          required:
+                            - k_location
+                            - text_title
+                        can_edit:
+                          type: boolean
+                          description: |-
+                            Whether the user may edit and remove the closed day: the user has the access to every location of it,
+                            and to all the locations for a closed day of all the locations or of selected locations none of which is
+                            left.
+                        dl_end:
+                          type: string
+                          description: 'The last date of the closed day, in the time zone of its locations. For example `2026-12-31`.'
+                        dl_start:
+                          type: string
+                          description: 'The first date of the closed day, in the time zone of its locations. For example `2026-12-24`.'
+                        is_location_all:
+                          type: boolean
+                          description: 'Whether the closed day closes all the locations of the business, the ones added later included.'
+                        k_holiday:
+                          type: string
+                          description: 'The key of the closed day.'
+                        text_title:
+                          type: string
+                          description: 'The message of the closed day that the clients see on the schedule.'
+                      required:
+                        - a_create
+                        - a_edit
+                        - a_location
+                        - can_edit
+                        - dl_end
+                        - dl_start
+                        - is_location_all
+                        - k_holiday
+                        - text_title
+                  i_total:
+                    type: integer
+                    format: int32
+                    description: 'The number of the closed days of the chosen filter that match the search, on all the pages.'
+                required:
+                  - a_count
+                  - a_holiday
+                  - i_total
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Lists the closed days of the business.'
+      description: |-
+        Returns a page of the closed days of the business that were not removed: those of the chosen quick filter that
+        match the search, in the chosen order. Also returns the numbers of the closed days of each quick filter that
+        match the search, for the counters of the filters. A closed day is listed whatever the access of the user to
+        its locations, and its field `can_edit` tells whether the user may edit and remove it.
+      tags:
+        - Holidays
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: i_page
+          in: query
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 100000
+            default: 1
+          description: 'The number of the page to read, the first page is 1. A page after the last one is empty.'
+        -
+          name: i_page_size
+          in: query
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 100
+            default: 25
+          description: 'The number of the closed days on a page.'
+        -
+          name: id_filter
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/Wl.Holiday.HolidayListFilterEnum'
+          description: 'The quick filter of the list. One of the [HolidayListFilterEnum](#/components/schemas/Wl.Holiday.HolidayListFilterEnum) cases.'
+        -
+          name: id_sort
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/Wl.Holiday.HolidayListSortEnum'
+          description: |-
+            The sort of the list. One of the [HolidayListSortEnum](#/components/schemas/Wl.Holiday.HolidayListSortEnum) cases.
+
+            `null` sorts by the first date: the nearest first for the upcoming closed days, the newest first for the past
+            ones and for all of them. [HolidayListApi::$is_sort_desc](/Wl/Holiday/HolidayList.json) is not taken into account then. The closed days
+            of equal values go in the order of their keys.
+        -
+          name: is_sort_desc
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            Whether the list is sorted from the last to the first. Taken into account only when
+            [HolidayListApi::$id_sort](/Wl/Holiday/HolidayList.json) is sent.
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'The key of the business whose closed days are listed.'
+        -
+          name: text_search
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+            maxLength: 255
+          description: |-
+            The text to search in the messages of the closed days and in the names of their locations, the case of the
+            letters ignored. A closed day of all the locations matches the name of any location of the business. `null` or
+            an empty string to list every closed day.
+      x-instance-get-key: k_business
       x-rate-limit:
         -
           limit: 200000
@@ -63218,7 +63451,7 @@ paths:
                       Required if the second staff member is specified.
                   uid_staff:
                     type: string
-                    description: 'The user ID of the second staff member. `0` or an empty string if there is no second staff member.'
+                    description: 'User key of the second staff member. `0` or an empty string if there is no second staff member.'
               uid_staff:
                 type: string
                 description: 'The staff user ID.'
@@ -98512,6 +98745,31 @@ paths:
                     items:
                       type: object
                       properties:
+                        a_visit:
+                          type: object
+                          description: 'The visits of the client that the closed day would cancel, by their start. Each element is an array:'
+                          properties:
+                            dtl_end:
+                              type: string
+                              description: |-
+                                The end of the visit, the date and the time in the time zone of its location. For example
+                                `2026-12-24 10:00:00`.
+                            dtl_start:
+                              type: string
+                              description: |-
+                                The start of the visit, the date and the time in the time zone of its location. For example
+                                `2026-12-24 09:00:00`.
+                            k_visit:
+                              type: string
+                              description: 'The key of the visit.'
+                            text_title:
+                              type: string
+                              description: 'The title of the class, the event or the service of the visit.'
+                          required:
+                            - dtl_end
+                            - dtl_start
+                            - k_visit
+                            - text_title
                         i_affect:
                           type: integer
                           format: int32
@@ -98531,6 +98789,7 @@ paths:
                           type: string
                           description: 'The key of the client.'
                       required:
+                        - a_visit
                         - i_affect
                         - text_mail
                         - text_name
@@ -98553,7 +98812,7 @@ paths:
       summary: 'Returns the clients whose visits a closed day would cancel.'
       description: |-
         Lists the clients who have booked or wait-listed visits on the dates of the closed day, to the classes, the
-        events and the services that it cancels, in its location or, for the whole business, in all the locations of
+        events and the services that it cancels, in its locations or, for the whole business, in all the locations of
         the business. Nothing is saved.
       tags:
         - Holidays
@@ -98591,6 +98850,22 @@ paths:
 
             `null` means an empty list.
         -
+          name: a_location
+          in: query
+          required: false
+          schema:
+            type:
+              - array
+              - 'null'
+            items:
+              type: string
+          description: |-
+            The locations that the closed day closes, a list of keys. Each location is closed on the dates of the closed day
+            in its own time zone.
+
+            `null` or an empty list closes the whole business, unless [HolidayAffectApi::$k_location](/Wl/Holiday/Edit/HolidayAffect.json) is sent. Must not
+            be sent together with [HolidayAffectApi::$k_location](/Wl/Holiday/Edit/HolidayAffect.json).
+        -
           name: a_service
           in: query
           required: false
@@ -98615,8 +98890,8 @@ paths:
               - 'null'
             format: date
           description: |-
-            The last date of the closed day, in the time zone of its location or, for the whole business, of the business.
-            For example `2026-12-31`. Required.
+            The last date of the closed day, in the time zone of each of its locations or, for the whole business, of the
+            business. For example `2026-12-31`. Required.
         -
           name: dl_start
           in: query
@@ -98627,7 +98902,7 @@ paths:
               - 'null'
             format: date
           description: |-
-            The first date of the closed day, in the time zone of its location or, for the whole business, of the
+            The first date of the closed day, in the time zone of each of its locations or, for the whole business, of the
             business. For example `2026-12-24`. Required.
         -
           name: is_all_class
@@ -98683,9 +98958,14 @@ paths:
             type:
               - string
               - 'null'
+            deprecated: true
+            x-deprecated: 'Use [HolidayAffectApi::$a_location](/Wl/Holiday/Edit/HolidayAffect.json) instead.'
           description: |-
-            The key of the location that the closed day closes. `null` or an empty string for a closed day of the whole
-            business.
+            The key of the one location that the closed day closes: the same as [HolidayAffectApi::$a_location](/Wl/Holiday/Edit/HolidayAffect.json) of that
+            one location. `null` or an empty string for a closed day of the whole business, unless
+            [HolidayAffectApi::$a_location](/Wl/Holiday/Edit/HolidayAffect.json) is sent. Must not be sent together with
+            [HolidayAffectApi::$a_location](/Wl/Holiday/Edit/HolidayAffect.json).
+          deprecated: true
       x-instance-get-key: k_business
       x-rate-limit:
         -
@@ -98793,6 +99073,22 @@ paths:
                       `get()` always returns `null`: the list is not stored with the closed day.
                     items:
                       type: string
+                  a_location:
+                    type:
+                      - array
+                      - 'null'
+                    description: |-
+                      The locations that the closed day closes, a list of keys. Taken into account only when
+                      [HolidayEditApi::$is_business_scale](/Wl/Holiday/Edit/HolidayEdit.json) is `false`. Each location is closed on the dates of the closed day in
+                      its own time zone.
+
+                      `get()` returns the stored list, and an empty list for a closed day of the whole business
+                      and for a new closed day. For `post()` a list that is not empty replaces the stored
+                      locations and makes the closed day one of the listed locations; `null` or an empty list means that the locations
+                      are not sent, see [HolidayEditApi::$is_business_scale](/Wl/Holiday/Edit/HolidayEdit.json). Must not be sent together with
+                      [HolidayEditApi::$k_location](/Wl/Holiday/Edit/HolidayEdit.json).
+                    items:
+                      type: string
                   a_service:
                     type:
                       - array
@@ -98812,8 +99108,8 @@ paths:
                       - 'null'
                     format: date
                     description: |-
-                      The last date of the closed day, in the time zone of its location or, for the whole business, of the business.
-                      For example `2026-12-31`.
+                      The last date of the closed day, in the time zone of each of its locations or, for the whole business, of the
+                      business. For example `2026-12-31`.
 
                       `get()` returns today for a new closed day. Required to create a closed day. `null` keeps
                       the stored date of an edited closed day.
@@ -98823,7 +99119,7 @@ paths:
                       - 'null'
                     format: date
                     description: |-
-                      The first date of the closed day, in the time zone of its location or, for the whole business, of the
+                      The first date of the closed day, in the time zone of each of its locations or, for the whole business, of the
                       business. For example `2026-12-24`.
 
                       `get()` returns today for a new closed day. Required to create a closed day. `null` keeps
@@ -98885,14 +99181,16 @@ paths:
                       - boolean
                       - 'null'
                     description: |-
-                      Whether the closed day closes the whole business, all of its locations.
+                      Whether the closed day closes the whole business: all of its locations, the ones added later included.
 
-                      `true` closes the whole business: [HolidayEditApi::$k_location](/Wl/Holiday/Edit/HolidayEdit.json) must not be sent then. `false` closes one
-                      location: the sent [HolidayEditApi::$k_location](/Wl/Holiday/Edit/HolidayEdit.json), or the stored location of an edited closed day.
+                      `true` closes the whole business: [HolidayEditApi::$a_location](/Wl/Holiday/Edit/HolidayEdit.json) and [HolidayEditApi::$k_location](/Wl/Holiday/Edit/HolidayEdit.json)
+                      must not be sent then. `false` closes the selected locations: the sent ones, or the stored locations of an
+                      edited closed day.
 
                       For `post()`, `null` keeps the scale of an edited closed day, and closes the whole
-                      business by a new closed day unless [HolidayEditApi::$k_location](/Wl/Holiday/Edit/HolidayEdit.json) is sent. Only the staff that may manage
-                      all the locations may close a whole business that has several locations.
+                      business by a new closed day unless locations are sent. Only the staff that may manage all the locations may
+                      close a whole business that has several locations, and only the staff with the access to every selected
+                      location may close the selected locations.
                   is_inform_mail:
                     type:
                       - boolean
@@ -98921,12 +99219,16 @@ paths:
                     type:
                       - string
                       - 'null'
+                    deprecated: true
+                    x-deprecated: 'Use [HolidayEditApi::$a_location](/Wl/Holiday/Edit/HolidayEdit.json) instead.'
                     description: |-
-                      The key of the location that the closed day closes.
+                      The key of the one location that the closed day closes.
 
-                      `get()` returns `null` for a closed day of the whole business. For
-                      `post()`, `null` or an empty string means that the location is not sent; see
-                      [HolidayEditApi::$is_business_scale](/Wl/Holiday/Edit/HolidayEdit.json).
+                      `get()` returns the location of a closed day of exactly one location, and `null` for a
+                      closed day of the whole business or of several locations. For `post()` a sent location is
+                      the same as [HolidayEditApi::$a_location](/Wl/Holiday/Edit/HolidayEdit.json) of that one location; `null` or an empty string means that the
+                      location is not sent, see [HolidayEditApi::$is_business_scale](/Wl/Holiday/Edit/HolidayEdit.json). Must not be sent together with
+                      [HolidayEditApi::$a_location](/Wl/Holiday/Edit/HolidayEdit.json).
                   text_business_mail:
                     type:
                       - string
@@ -99020,7 +99322,7 @@ paths:
           $ref: '#/components/responses/500'
       summary: 'Returns a closed day.'
       description: |-
-        Returns the dates, the title, the scale and the classes, the events and the services of the closed day, and
+        Returns the dates, the title, the locations and the classes, the events and the services of the closed day, and
         the default texts that inform the clients about the cancellation of their visits. Without the key of a closed
         day returns the values of a new closed day: today, for the whole business, cancelling all the classes, the
         events and the services.
@@ -99162,6 +99464,22 @@ paths:
                     `get()` always returns `null`: the list is not stored with the closed day.
                   items:
                     type: string
+                a_location:
+                  type:
+                    - array
+                    - 'null'
+                  description: |-
+                    The locations that the closed day closes, a list of keys. Taken into account only when
+                    [HolidayEditApi::$is_business_scale](/Wl/Holiday/Edit/HolidayEdit.json) is `false`. Each location is closed on the dates of the closed day in
+                    its own time zone.
+
+                    `get()` returns the stored list, and an empty list for a closed day of the whole business
+                    and for a new closed day. For `post()` a list that is not empty replaces the stored
+                    locations and makes the closed day one of the listed locations; `null` or an empty list means that the locations
+                    are not sent, see [HolidayEditApi::$is_business_scale](/Wl/Holiday/Edit/HolidayEdit.json). Must not be sent together with
+                    [HolidayEditApi::$k_location](/Wl/Holiday/Edit/HolidayEdit.json).
+                  items:
+                    type: string
                 a_service:
                   type:
                     - array
@@ -99181,8 +99499,8 @@ paths:
                     - 'null'
                   format: date
                   description: |-
-                    The last date of the closed day, in the time zone of its location or, for the whole business, of the business.
-                    For example `2026-12-31`.
+                    The last date of the closed day, in the time zone of each of its locations or, for the whole business, of the
+                    business. For example `2026-12-31`.
 
                     `get()` returns today for a new closed day. Required to create a closed day. `null` keeps
                     the stored date of an edited closed day.
@@ -99192,7 +99510,7 @@ paths:
                     - 'null'
                   format: date
                   description: |-
-                    The first date of the closed day, in the time zone of its location or, for the whole business, of the
+                    The first date of the closed day, in the time zone of each of its locations or, for the whole business, of the
                     business. For example `2026-12-24`.
 
                     `get()` returns today for a new closed day. Required to create a closed day. `null` keeps
@@ -99254,14 +99572,16 @@ paths:
                     - boolean
                     - 'null'
                   description: |-
-                    Whether the closed day closes the whole business, all of its locations.
+                    Whether the closed day closes the whole business: all of its locations, the ones added later included.
 
-                    `true` closes the whole business: [HolidayEditApi::$k_location](/Wl/Holiday/Edit/HolidayEdit.json) must not be sent then. `false` closes one
-                    location: the sent [HolidayEditApi::$k_location](/Wl/Holiday/Edit/HolidayEdit.json), or the stored location of an edited closed day.
+                    `true` closes the whole business: [HolidayEditApi::$a_location](/Wl/Holiday/Edit/HolidayEdit.json) and [HolidayEditApi::$k_location](/Wl/Holiday/Edit/HolidayEdit.json)
+                    must not be sent then. `false` closes the selected locations: the sent ones, or the stored locations of an
+                    edited closed day.
 
                     For `post()`, `null` keeps the scale of an edited closed day, and closes the whole
-                    business by a new closed day unless [HolidayEditApi::$k_location](/Wl/Holiday/Edit/HolidayEdit.json) is sent. Only the staff that may manage
-                    all the locations may close a whole business that has several locations.
+                    business by a new closed day unless locations are sent. Only the staff that may manage all the locations may
+                    close a whole business that has several locations, and only the staff with the access to every selected
+                    location may close the selected locations.
                 is_inform_mail:
                   type:
                     - boolean
@@ -99290,12 +99610,16 @@ paths:
                   type:
                     - string
                     - 'null'
+                  deprecated: true
+                  x-deprecated: 'Use [HolidayEditApi::$a_location](/Wl/Holiday/Edit/HolidayEdit.json) instead.'
                   description: |-
-                    The key of the location that the closed day closes.
+                    The key of the one location that the closed day closes.
 
-                    `get()` returns `null` for a closed day of the whole business. For
-                    `post()`, `null` or an empty string means that the location is not sent; see
-                    [HolidayEditApi::$is_business_scale](/Wl/Holiday/Edit/HolidayEdit.json).
+                    `get()` returns the location of a closed day of exactly one location, and `null` for a
+                    closed day of the whole business or of several locations. For `post()` a sent location is
+                    the same as [HolidayEditApi::$a_location](/Wl/Holiday/Edit/HolidayEdit.json) of that one location; `null` or an empty string means that the
+                    location is not sent, see [HolidayEditApi::$is_business_scale](/Wl/Holiday/Edit/HolidayEdit.json). Must not be sent together with
+                    [HolidayEditApi::$a_location](/Wl/Holiday/Edit/HolidayEdit.json).
                 text_business_mail:
                   type:
                     - string
@@ -135646,7 +135970,7 @@ paths:
           description: |-
             A session of a recurring series to extend. Empty for a booking that does not extend a series.
 
-            Given, the request checks the new sessions of the series as the booking with ExtendModel::create() makes them.
+            Given, the request checks the new sessions of the series as the booking with  makes them.
         -
           name: k_location
           in: query
@@ -177258,6 +177582,75 @@ components:
         - 'Client will be asked to complete the quiz every time they book a service or purchase item.'
         - 'Client will be asked to complete the quiz the first time they book a service or purchase item.'
         - 'Client will be asked to complete the quiz only one time when they book a service or purchase item.'
+    Wl.Holiday.HolidayListFilterEnum:
+      type: integer
+      format: int32
+      description: |-
+        The quick filters of the list of the closed days of a business.
+
+        Last used ID: 3.
+
+        Values:
+        - 1 (`ALL`): Every closed day of the business.
+        - 3 (`PAST`): The closed days that ended before today in the time zone of the business.
+        - 2 (`UPCOMING`): The closed days that end today or later in the time zone of the business, those that are running now included.
+      enum:
+        - 1
+        - 3
+        - 2
+      x-enum-varnames:
+        - ALL
+        - PAST
+        - UPCOMING
+      x-enum-descriptions:
+        - 'Every closed day of the business.'
+        - 'The closed days that ended before today in the time zone of the business.'
+        - 'The closed days that end today or later in the time zone of the business, those that are running now included.'
+      default: 1
+    Wl.Holiday.HolidayListSortEnum:
+      type:
+        - integer
+        - 'null'
+      format: int32
+      description: |-
+        The sorts of the list of the closed days of a business, one a column of the list.
+
+        Last used ID: 6.
+
+        Values:
+        - 5 (`CREATE`): By the name of the staff member who added the closed day, then by the date when it was added.
+        - 6 (`EDIT`): By the name of the staff member who saved the closed day last, then by the date of that save. The closed days
+          that were never saved again go first in the ascending order.
+        - 3 (`END`): By the last date of the closed day.
+        - 4 (`LOCATION`): By the locations of the closed day: the closed days of all the locations first, then by the names of the
+          locations in alphabetical order.
+        - 2 (`START`): By the first date of the closed day.
+        - 1 (`TITLE`): By the message of the closed day, the case of the letters ignored.
+      enum:
+        - 5
+        - 6
+        - 3
+        - 4
+        - 2
+        - 1
+      x-enum-varnames:
+        - CREATE
+        - EDIT
+        - END
+        - LOCATION
+        - START
+        - TITLE
+      x-enum-descriptions:
+        - 'By the name of the staff member who added the closed day, then by the date when it was added.'
+        - |-
+          By the name of the staff member who saved the closed day last, then by the date of that save. The closed days
+          that were never saved again go first in the ascending order.
+        - 'By the last date of the closed day.'
+        - |-
+          By the locations of the closed day: the closed days of all the locations first, then by the names of the
+          locations in alphabetical order.
+        - 'By the first date of the closed day.'
+        - 'By the message of the closed day, the case of the letters ignored.'
     Wl.Ticket.TicketContractStatusEnum:
       type: integer
       format: int32
@@ -177651,12 +178044,12 @@ components:
         - 1971 (`Wl\Staff\Pay\Report\StaffPayDetailWithUpcomingReport`): Special version of the report to calculate upcoming visits revenue.
         - 2645 (`Wl\Appointment\Repeat\Report\RepeatReport`): The report "Recurring Appointments": every recurring series of the business with its next session and its end.
 
-          The rows are built by the class `SeriesList`: the series that are not cancelled and have a session in the range of the
+          The rows are built by the class : the series that are not cancelled and have a session in the range of the
           report, or that ended in the 30 days before today. Which tile a series is in, and how the filters take the series, is
-          decision 7 of `namespace.Wl/Appointment/Repeat/doc/recurring-report-design.md`; the overview of the report is
-          `namespace.Wl/Appointment/Repeat/doc/recurring-report-intro.md`.
+          decision 7 of the design document of the report; the overview of the report is its intro document (both are in the
+          `@see` below).
 
-          The page of the report is the class `RepeatReportController`, its SPA is `RepeatReportSpa.js`.
+          The page of the report is the class , and the SPA of the page is `RepeatReportSpa.js`, which a class can not link.
         - 2193 (`Wl\Sms\History\Report\SmsHistoryReport`): "SMS History" report.
         - 1628 (`Wl\Visit\Remain\Report\VisitRemainReport`): "Visits Remaining" report.
         - 1603 (`Wl\Visit\Revenue\Report\VisitRevenueServiceReport`): "Service Revenue Summary" report.
@@ -177730,7 +178123,8 @@ components:
         - 1261 (`Wl\Purchase\Item\Report\FilterLimiterClient\FilterLimiterReport`): Supporting report which used for filter limiter of client reports.
         - 1748 (`Wl\Staff\Pay\Report\StaffMemberLimiter\FilterLimiterReport`): Supporting report which used for payroll details filter limiter.
         - 1727 (`Wl\Shop\Product\Inventory\Report\InventoryReport`): "Inventory On Hand" report.
-        - 2657 (`Wl\Appointment\Repeat\Skip\Report\SkipDateReport`): Report of the page "Dates not booked": the dates that were not booked and the series that stopped booking, in one list.
+        - 2657 (`Wl\Appointment\Repeat\Skip\Report\SkipDateReport`): Report of the page "Dates not booked": the dates that were not booked.
+        - 2659 (`Wl\Appointment\Repeat\Skip\Report\SkipStopReport`): Report of the page "Dates not booked": the series that stopped booking.
         - 1456 (`Wl\Visit\Location\Cross\Detail\VisitLocationCrossDetailReport`): "Cross-Location Visit Details" report.
         - 1480 (`Wl\Visit\Location\Cross\Summary\VisitLocationCrossDetailSummaryReport`): "Cross-Location Visit Summary" report.
         - 1668 (`Wl\Contact\Member\History\Report\ContactHistoryReport`): "Contact History" report.
@@ -177832,6 +178226,7 @@ components:
         - 1748
         - 1727
         - 2657
+        - 2659
         - 1456
         - 1480
         - 1668
@@ -177926,6 +178321,7 @@ components:
         - Wl\Staff\Pay\Report\StaffMemberLimiter\FilterLimiterReport
         - Wl\Shop\Product\Inventory\Report\InventoryReport
         - Wl\Appointment\Repeat\Skip\Report\SkipDateReport
+        - Wl\Appointment\Repeat\Skip\Report\SkipStopReport
         - Wl\Visit\Location\Cross\Detail\VisitLocationCrossDetailReport
         - Wl\Visit\Location\Cross\Summary\VisitLocationCrossDetailSummaryReport
         - Wl\Contact\Member\History\Report\ContactHistoryReport
@@ -178026,12 +178422,12 @@ components:
         - |-
           The report "Recurring Appointments": every recurring series of the business with its next session and its end.
 
-          The rows are built by the class `SeriesList`: the series that are not cancelled and have a session in the range of the
+          The rows are built by the class : the series that are not cancelled and have a session in the range of the
           report, or that ended in the 30 days before today. Which tile a series is in, and how the filters take the series, is
-          decision 7 of `namespace.Wl/Appointment/Repeat/doc/recurring-report-design.md`; the overview of the report is
-          `namespace.Wl/Appointment/Repeat/doc/recurring-report-intro.md`.
+          decision 7 of the design document of the report; the overview of the report is its intro document (both are in the
+          `@see` below).
 
-          The page of the report is the class `RepeatReportController`, its SPA is `RepeatReportSpa.js`.
+          The page of the report is the class , and the SPA of the page is `RepeatReportSpa.js`, which a class can not link.
         - '"SMS History" report.'
         - '"Visits Remaining" report.'
         - '"Service Revenue Summary" report.'
@@ -178114,7 +178510,8 @@ components:
         - 'Supporting report which used for filter limiter of client reports.'
         - 'Supporting report which used for payroll details filter limiter.'
         - '"Inventory On Hand" report.'
-        - 'Report of the page "Dates not booked": the dates that were not booked and the series that stopped booking, in one list.'
+        - 'Report of the page "Dates not booked": the dates that were not booked.'
+        - 'Report of the page "Dates not booked": the series that stopped booking.'
         - '"Cross-Location Visit Details" report.'
         - '"Cross-Location Visit Summary" report.'
         - '"Contact History" report.'
@@ -185354,6 +185751,7 @@ components:
         - 1454 (`Wl\Business\Franchise\Hours\ReportGeneration\BusinessHoursReportController`): "Business Hours" report controller. Table representation.
         - 1728 (`Wl\Shop\Product\Inventory\Report\InventoryReportController`): "Inventory On Hand" report page controller. Table representation.
         - 2658 (`Wl\Appointment\Repeat\Skip\Report\SkipDateReportController`): Controller of the report "Dates not booked" of the page "Dates not booked".
+        - 2660 (`Wl\Appointment\Repeat\Skip\Report\SkipStopReportController`): Controller of the report "Series that stopped booking" of the page "Dates not booked".
         - 1457 (`Wl\Visit\Location\Cross\Detail\VisitLocationCrossDetailReportController`): "Cross-Location Visit Details" report controller. Table representation.
         - 1482 (`Wl\Visit\Location\Cross\Summary\VisitLocationCrossDetailSummaryReportController`): "Cross-Location Visit Summary" report controller. Table representation.
         - 1691 (`Wl\Contact\Member\History\Report\ContactHistoryClientReportController`): "Contact History" report controller.
@@ -185473,6 +185871,7 @@ components:
         - 1454
         - 1728
         - 2658
+        - 2660
         - 1457
         - 1482
         - 1691
@@ -185590,6 +185989,7 @@ components:
         - Wl\Business\Franchise\Hours\ReportGeneration\BusinessHoursReportController
         - Wl\Shop\Product\Inventory\Report\InventoryReportController
         - Wl\Appointment\Repeat\Skip\Report\SkipDateReportController
+        - Wl\Appointment\Repeat\Skip\Report\SkipStopReportController
         - Wl\Visit\Location\Cross\Detail\VisitLocationCrossDetailReportController
         - Wl\Visit\Location\Cross\Summary\VisitLocationCrossDetailSummaryReportController
         - Wl\Contact\Member\History\Report\ContactHistoryClientReportController
@@ -185728,6 +186128,7 @@ components:
         - '"Business Hours" report controller. Table representation.'
         - '"Inventory On Hand" report page controller. Table representation.'
         - 'Controller of the report "Dates not booked" of the page "Dates not booked".'
+        - 'Controller of the report "Series that stopped booking" of the page "Dates not booked".'
         - '"Cross-Location Visit Details" report controller. Table representation.'
         - '"Cross-Location Visit Summary" report controller. Table representation.'
         - '"Contact History" report controller.'
@@ -185772,10 +186173,9 @@ components:
         - 801 (`Thoth\Report\SalesReport\Transaction\TransactionAllReportPage`): "All transactions" report page.
         - 1566 (`Thoth\Report\SalesReport\Closeout\SalesCloseoutReportPage`): "Sales and Attendance Summary" report page.
         - 1043 (`Thoth\Report\SalesReport\Location\Summary\PurchaseLocationSummaryReportPage`): "Sales Summary By Location" franchisee report page.
-        - 2656 (`Wl\Appointment\Repeat\Skip\Report\SkipReportPage`): The page "Dates not booked": the dates of recurring series that were not booked and the series that stopped booking, in
-          one report.
+        - 2656 (`Wl\Appointment\Repeat\Skip\Report\SkipReportPage`): The page "Dates not booked": the dates of recurring series that were not booked and the series that stopped booking.
 
-          The page stands inside the report "Recurring Appointments" (`Wl\Appointment\Repeat\Report\RepeatReport`).
+          The page stands inside the report "Recurring Appointments" ([RepeatReport](#/components/schemas/Thoth.ReportCore.Generator.ReportGeneratorReportAbstract)).
         - 1562 (`Thoth\Report\SalesReport\Transaction\Batch\Summary\SummaryReportPage`): "Batch Reconciliation Summary" report page.
         - 1035 (`Thoth\Report\SalesReport\Franchise\Location\Detail\PurchaseFranchiseLocationReportPage`): "Sales Details by Location" report page.
         - 1040 (`Thoth\Report\SalesReport\Franchise\Location\Summary\PurchaseFranchiseLocationSummaryReportPage`): "Sales Summary By Location" report page.
@@ -185807,10 +186207,9 @@ components:
         - '"Sales and Attendance Summary" report page.'
         - '"Sales Summary By Location" franchisee report page.'
         - |-
-          The page "Dates not booked": the dates of recurring series that were not booked and the series that stopped booking, in
-          one report.
+          The page "Dates not booked": the dates of recurring series that were not booked and the series that stopped booking.
 
-          The page stands inside the report "Recurring Appointments" (`Wl\Appointment\Repeat\Report\RepeatReport`).
+          The page stands inside the report "Recurring Appointments" ({@link \Wl\Appointment\Repeat\Report\RepeatReport}).
         - '"Batch Reconciliation Summary" report page.'
         - '"Sales Details by Location" report page.'
         - '"Sales Summary By Location" report page.'
