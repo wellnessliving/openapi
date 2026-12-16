@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261216032255
+  version: 1.1.20261216061329
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -31279,6 +31279,14 @@ paths:
                       Surcharge amount for payment with ACH represented as a fixed amount.
 
                       This will be `null` if the fixed surcharge amount shouldn't be withdrawn.
+                  text_surcharge_disclosure:
+                    type: string
+                    description: |-
+                      The disclosure that the payer sees at the checkout next to the surcharge line .
+
+                      It is set only for a business that has the card surcharge on and is under the rule of the surcharge of Stripe (the
+                      country of the business and the switch of the feature decide). An empty string for any other business and any other
+                      processor: nothing is shown for them.  It is a plain text, the widget escapes it.
                 required:
                   - a_card_system
                   - a_method_staff
@@ -31289,6 +31297,7 @@ paths:
                   - is_surcharge_card_present_blocked
                   - is_surcharge_tender_contract
                   - is_tip
+                  - text_surcharge_disclosure
         '400':
           $ref: '#/components/responses/400'
         '401':
@@ -31850,6 +31859,14 @@ paths:
                       Surcharge amount for payment with ACH represented as a fixed amount.
 
                       This will be `null` if the fixed surcharge amount shouldn't be withdrawn.
+                  text_surcharge_disclosure:
+                    type: string
+                    description: |-
+                      The disclosure that the payer sees at the checkout next to the surcharge line .
+
+                      It is set only for a business that has the card surcharge on and is under the rule of the surcharge of Stripe (the
+                      country of the business and the switch of the feature decide). An empty string for any other business and any other
+                      processor: nothing is shown for them.  It is a plain text, the widget escapes it.
                 required:
                   - a_card_system
                   - a_method_staff
@@ -31860,6 +31877,7 @@ paths:
                   - is_surcharge_card_present_blocked
                   - is_surcharge_tender_contract
                   - is_tip
+                  - text_surcharge_disclosure
         '400':
           $ref: '#/components/responses/400'
         '401':
@@ -34045,6 +34063,16 @@ paths:
                   id_status:
                     $ref: '#/components/schemas/Thoth.PayProcessor.StripeCom.PaymentIntentStatusSid'
                     description: 'Status of this Payment Intent.'
+                  is_surcharge_raised:
+                    type: boolean
+                    description: |-
+                      `true` if the server did not confirm the payment of a saved card, because the surcharge that it decided is above the
+                      surcharge that the form posted .
+
+                      Nothing is charged then, and no payment can be continued: the payment is canceled. The amount and the surcharge of the
+                      answer (`m_amount` and `m_surcharge`) are the total and the surcharge that the server decided. The form shows them to
+                      the payer, and the payer presses the button again, which posts the surcharge that the server decided: the server
+                      confirms the payment then. The payer is never charged a surcharge above the one that the form showed.
                   k_pay_transaction:
                     type:
                       - string
@@ -34077,8 +34105,8 @@ paths:
                     description: |-
                       ID of the Checkout Session when the client card form runs on a Checkout Session.
 
-                      `null` if the form runs on a Payment Intent. In that case [StripeComPayInitApi::$s_client_secret](/Thoth/PayProcessor/StripeCom/StripeComPayInit.json) is the
-                      client secret of the session, and [StripeComPayInitApi::$s_payment_intent](/Thoth/PayProcessor/StripeCom/StripeComPayInit.json) is empty: Stripe creates the
+                      `null` if the form runs on a Payment Intent. In that case `$s_client_secret` is the
+                      client secret of the session, and `$s_payment_intent` is empty: Stripe creates the
                       Payment Intent when the client confirms the session.
                   s_client_secret:
                     type: string
@@ -34107,6 +34135,7 @@ paths:
                       `null` in case response has not received yet or request is not failed.
                 required:
                   - id_status
+                  - is_surcharge_raised
                   - s_client_secret
                   - s_payment_intent
         '400':
@@ -34124,7 +34153,7 @@ paths:
       summary: 'Initializes a `Stripe` payment.'
       description: |-
         Starts a payment transaction and creates a not-captured Payment Intent at `stripe.com`, returning
-         its status and client secret to continue the payment flow on the frontend.
+        its status and client secret to continue the payment flow on the frontend.
       tags:
         - Payments
         - StripeCom
@@ -34233,7 +34262,7 @@ paths:
                   description: |-
                     Items of the sale for the Checkout Session. Every element: 
 
-                    The total of the items must equal [StripeComPayInitApi::$m_amount](/Thoth/PayProcessor/StripeCom/StripeComPayInit.json).
+                    The total of the items must equal the payment amount, `m_amount`.
                     Empty to send one item for the whole amount. Used only if the payment runs on a Checkout Session.
                   items:
                     type: object
@@ -34293,7 +34322,7 @@ paths:
                     the client secret of a Payment Intent only. A session is created only if this flag is set, the Stripe Payment
                     Element is used ([StripeComPayInitApi::$is_stripe_elements](/Thoth/PayProcessor/StripeCom/StripeComPayInit.json)) and the environment allows it. The answer
                     tells which one was created:
-                    [StripeComPayInitApi::$s_checkout_session](/Thoth/PayProcessor/StripeCom/StripeComPayInit.json).
+                    `$s_checkout_session`.
                 is_pos:
                   type: boolean
                   description: '`true` if card swiper is used, `false` otherwise.'
@@ -34316,6 +34345,15 @@ paths:
                     Key of the business merchant that should be used to perform the request.
 
                     `null` in case when not initialized yet.
+                k_pay_bank:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Key of the saved bank account of the payer to pay with a pre-authorized debit.
+
+                    `null` if the payer enters a new bank account in the modal of Stripe. Used only if the payment method is
+                    [RsPayMethodSid::ACH](#/components/schemas/RsPayMethodSid). The payer confirms the mandate in the modal of Stripe for every payment.
                 k_pay_method:
                   type:
                     - string
@@ -34373,6 +34411,35 @@ paths:
       responses:
         '200':
           description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  m_amount:
+                    type: string
+                    description: |-
+                      Payment amount to set.
+                      Required.
+
+                      With [PaymentIntentUpdateApi::$s_payment_method](/Thoth/PayProcessor/StripeCom/PaymentIntentUpdate.json) for a business that is under the rule of the surcharge it is
+                      the amount without the surcharge, and the answer gives the total with the surcharge decided by the server. A form
+                      that posts the model with the answer again, the total in it and the surcharge, gets the same: the posted surcharge
+                      is taken off the amount first.
+                    default: '0.00'
+                  m_surcharge:
+                    type: string
+                    description: |-
+                      Surcharge amount to set.
+                      Required.
+
+                      With [PaymentIntentUpdateApi::$s_payment_method](/Thoth/PayProcessor/StripeCom/PaymentIntentUpdate.json) for a business that is under the rule of the surcharge the
+                      posted value is not charged: the surcharge is decided by the server and comes in the answer. The value only tells
+                      how much of [PaymentIntentUpdateApi::$m_amount](/Thoth/PayProcessor/StripeCom/PaymentIntentUpdate.json) is the surcharge of an earlier answer.
+                    default: '0.00'
+                required:
+                  - m_amount
+                  - m_surcharge
         '400':
           $ref: '#/components/responses/400'
         '401':
@@ -34388,7 +34455,7 @@ paths:
       summary: 'Updates a `Stripe` Payment Intent.'
       description: |-
         Adjusts the amount and surcharge of the Payment Intent created for the Stripe Payment Element
-         form when the cart contents change, keeping the underlying payment transaction in sync.
+        form when the cart contents change, keeping the underlying payment transaction in sync.
       tags:
         - Payments
         - StripeCom
@@ -34497,13 +34564,40 @@ paths:
                   description: |-
                     Payment amount to set.
                     Required.
+
+                    With [PaymentIntentUpdateApi::$s_payment_method](/Thoth/PayProcessor/StripeCom/PaymentIntentUpdate.json) for a business that is under the rule of the surcharge it is
+                    the amount without the surcharge, and the answer gives the total with the surcharge decided by the server. A form
+                    that posts the model with the answer again, the total in it and the surcharge, gets the same: the posted surcharge
+                    is taken off the amount first.
                   default: '0.00'
                 m_surcharge:
                   type: string
                   description: |-
                     Surcharge amount to set.
                     Required.
+
+                    With [PaymentIntentUpdateApi::$s_payment_method](/Thoth/PayProcessor/StripeCom/PaymentIntentUpdate.json) for a business that is under the rule of the surcharge the
+                    posted value is not charged: the surcharge is decided by the server and comes in the answer. The value only tells
+                    how much of [PaymentIntentUpdateApi::$m_amount](/Thoth/PayProcessor/StripeCom/PaymentIntentUpdate.json) is the surcharge of an earlier answer.
                   default: '0.00'
+                s_payment_method:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    The payment method of the new card to attach to the Payment Intent, `null` if there is none.
+
+                    The card form makes it after the card is entered (`stripe.createPaymentMethod()` of the Payment Element), and the
+                    payment is confirmed in the browser with the client secret alone. Stripe tells whether the card can be surcharged
+                    and the maximum only when a payment method is attached, so the server attaches it, decides the surcharge and sets
+                    the amount and the surcharge on the Payment Intent and on the transaction. A changed card is a new payment
+                    method: the step is repeated, and the amount and the surcharge are put back by the same request. Not for a
+                    Checkout Session, and not for a payment that is not under the rule of the surcharge (the business has no surcharge
+                    of the card, the country is not one of the rule, or the switch of the feature is off): the call is refused with
+                    `payment-method-rule`.
+
+                    The length is at most `PAYMENT_METHOD_LENGTH_MAX` characters, a longer value is refused with
+                    `payment-method-invalid`.
               required:
                 - a_line_item
                 - id_currency
@@ -43455,10 +43549,11 @@ paths:
                   is_forward_endless:
                     type: boolean
                     description: |-
-                      `true` if the visit is in a recurring series that has no end.
+                      `true` if the visit is in a recurring series that has no end and still adds sessions.
 
                       Then the change of the number for this and all following sessions also reaches the sessions that the series
-                      adds later. `false` for a walk-in visit, or if the current user may not change the number now.
+                      adds later. `false` for a walk-in visit, for a series that has no end but is cancelled (it adds no sessions),
+                      or if the current user may not change the number now.
                   text_phone:
                     type:
                       - string
@@ -64536,8 +64631,8 @@ paths:
       summary: 'Retrieves information about 1 purchase item.'
       description: |-
         Loads the full details of a single purchase item for display on the client profile, including
-        pricing, discounts, taxes, refunds, and current status. The item can be identified by
-        purchase item key, redemption code, or login promotion key.
+         pricing, discounts, taxes, refunds, and current status. The item can be identified by
+         purchase item key, redemption code, or login promotion key.
       tags:
         - Profile
       parameters:
@@ -92993,6 +93088,17 @@ paths:
                       `true` whenever the business's processor is not subject to the rule, or the rule does not apply to this
                       country/pay method - exactly the same meaning as "do not suppress", never a stand-in for "lookup failed".
                     default: true
+                  m_surcharge:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      The surcharge of the payment of [SurchargeTenderApi::$m_amount](/Thoth/WlPay/Form/Surcharge/SurchargeTender.json) with this card, calculated by the server with
+                      the configuration of the business: the one place that calculates it.
+
+                      `0.00` if the surcharge is not allowed for the card, or the business has no surcharge of the card. `null` if the
+                      amount was not given. The payment may cut it to the maximum that the processor allows, which the processor tells only
+                      with the payment method attached to the payment: the total that the payment returns is the amount to charge.
                 required:
                   - is_allowed
         '400':
@@ -93062,6 +93168,20 @@ paths:
             Key of a saved card to preview.
 
             Exactly one of [SurchargeTenderApi::$k_pay_bank](/Thoth/WlPay/Form/Surcharge/SurchargeTender.json) and [SurchargeTenderApi::$s_bin](/Thoth/WlPay/Form/Surcharge/SurchargeTender.json) must be set.
+        -
+          name: m_amount
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+          description: |-
+            Amount of the payment without the surcharge, to calculate [SurchargeTenderApi::$m_surcharge](/Thoth/WlPay/Form/Surcharge/SurchargeTender.json) for.
+
+            `null` if the surcharge is not asked for: the answer is then only [SurchargeTenderApi::$is_allowed](/Thoth/WlPay/Form/Surcharge/SurchargeTender.json), as it was
+            before the field appeared. The field is not a part of `KEY`, so a model of this API that
+            is shared by several widgets takes the amount that was set last.
         -
           name: s_bin
           in: query
@@ -93502,6 +93622,13 @@ paths:
               schema:
                 type: object
                 properties:
+                  is_wait_bank:
+                    type: boolean
+                    description: |-
+                      Whether the refill waits for a payment by a Stripe bank account (EFT) that the bank has not confirmed yet.
+
+                      The client is told that the refill is pending: the bank can take several business days to confirm it.
+                      Always `false` for a card, for the ACH of other processors and for a manual credit or debit.
                   k_purchase:
                     type: string
                     description: |-
@@ -93509,6 +93636,7 @@ paths:
                       This value is only returned in cases where a purchase was created.
                       A new purchase is created when [ChargeApi::$id_pay_account_charge](/Thoth/WlPay/Account/Charge/Charge.json) equals [RsPayAccountChargeSid::AUTO](#/components/schemas/RsPayAccountChargeSid).
                 required:
+                  - is_wait_bank
                   - k_purchase
         '400':
           $ref: '#/components/responses/400'
@@ -93965,6 +94093,634 @@ paths:
           schema:
             type: string
           description: 'The key of the business for which report should be generated.'
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Pay/Transaction/Detail.json:
+    get:
+      operationId: Wl.Pay.Transaction.Detail.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_dispute:
+                    type: array
+                    description: |-
+                      The disputes of the transaction at `stripe.com` (chargebacks and inquiries), the oldest first. Empty if the
+                      transaction has no dispute, or its payment processor is not `stripe.com`.
+
+                      Each element has the following structure:
+                    items:
+                      type: object
+                      properties:
+                        dtu_due:
+                          type:
+                            - string
+                            - 'null'
+                          description: 'Date and time in UTC by which the evidence must be submitted. `null` if the dispute has no deadline.'
+                        is_inquiry:
+                          type: boolean
+                          description: '`true` if the dispute is an inquiry, which moves no money, `false` if it is a chargeback.'
+                        m_amount:
+                          type: string
+                          description: 'The disputed amount.'
+                        m_fee:
+                          type: string
+                          description: 'The fee of the dispute.'
+                        text_dispute:
+                          type: string
+                          description: 'Identifier of the dispute at `stripe.com`. Example: `du_1MtJUT2eZvKYlo2CNaw2HvEv`.'
+                        text_reason:
+                          type: string
+                          description: 'Reason of the dispute as `stripe.com` gives it. Example: `fraudulent`.'
+                        text_status:
+                          type: string
+                          description: 'Status of the dispute as `stripe.com` gives it. Example: `needs_response`.'
+                        text_submission:
+                          type: string
+                          description: |-
+                            Who submits the evidence, as `stripe.com` gives it. Example: `smart_disputes`. Empty if `stripe.com` has
+                            not reported it.
+                      required:
+                        - dtu_due
+                        - is_inquiry
+                        - m_amount
+                        - m_fee
+                        - text_dispute
+                        - text_reason
+                        - text_status
+                        - text_submission
+                  a_linked:
+                    type: array
+                    description: |-
+                      The other transactions of the same purchase, the oldest first. Empty if the transaction has no purchase, or
+                      the purchase has no other transaction.
+
+                      Each element has the following structure:
+                    items:
+                      type: object
+                      properties:
+                        dtl_date:
+                          type: string
+                          description: 'Date and time of the transaction in the time zone of the business.'
+                        dtu_date:
+                          type: string
+                          description: 'Date and time of the transaction in UTC.'
+                        id_pay_transaction_status:
+                          $ref: '#/components/schemas/RsPayTransactionStatusSid'
+                          description: 'Status of the transaction. One of [RsPayTransactionStatusSid](#/components/schemas/RsPayTransactionStatusSid) constants.'
+                        k_pay_transaction:
+                          type: string
+                          description: 'Key of the transaction.'
+                        m_amount:
+                          type: string
+                          description: 'Amount of the transaction.'
+                        m_amount_refunded:
+                          type: string
+                          description: 'The refunded amount. `0.00` if nothing was refunded.'
+                        m_amount_rest:
+                          type:
+                            - string
+                            - 'null'
+                          description: |-
+                            The amount that remains after the refunds. `null` if the transaction is refunded in full or voided, and
+                            the remaining amount is not known.
+                        text_card:
+                          type: string
+                          description: 'The partial number of the card, as it is shown to the staff. Empty if the transaction has no card.'
+                        text_pay_method:
+                          type: string
+                          description: 'Name of the payment method: the custom name of the business, or the title of the method.'
+                        text_status:
+                          type: string
+                          description: 'Title of the status of the transaction.'
+                      required:
+                        - dtl_date
+                        - dtu_date
+                        - id_pay_transaction_status
+                        - k_pay_transaction
+                        - m_amount
+                        - m_amount_refunded
+                        - m_amount_rest
+                        - text_card
+                        - text_pay_method
+                        - text_status
+                  a_process:
+                    type: array
+                    description: |-
+                      The events of the transaction (the payment, the refunds, the voids), the oldest first.
+
+                      Each element has the following structure:
+                    items:
+                      type: object
+                      properties:
+                        dtl_process:
+                          type: string
+                          description: 'Date and time of the event in the time zone of the business.'
+                        dtu_process:
+                          type: string
+                          description: 'Date and time of the event in UTC.'
+                        id_pay_exception:
+                          $ref: '#/components/schemas/Thoth.WlPay.PayExceptionSid'
+                          description: |-
+                            The error of the event. One of [PayExceptionSid](#/components/schemas/Thoth.WlPay.PayExceptionSid) constants. `null` if the event
+                            succeeded.
+                        id_pay_refund_method:
+                          $ref: '#/components/schemas/RsPayRefundMethodSid'
+                          description: |-
+                            How the money was refunded. One of [RsPayRefundMethodSid](#/components/schemas/RsPayRefundMethodSid) constants. `null` if the event is not
+                            a refund.
+                        id_pay_transaction_process:
+                          $ref: '#/components/schemas/RsPayTransactionProcessSid'
+                          description: 'Type of the event. One of [RsPayTransactionProcessSid](#/components/schemas/RsPayTransactionProcessSid) constants.'
+                        k_pay_transaction_process:
+                          type: string
+                          description: 'Key of the event.'
+                        m_amount:
+                          type: string
+                          description: 'Amount of the event.'
+                        text_pay_exception:
+                          type:
+                            - string
+                            - 'null'
+                          description: |-
+                            The text of the error: the text the payment processor gave, or the general text of the error. `null` if
+                            the event succeeded.
+                        text_process:
+                          type: string
+                          description: 'Title of the type of the event.'
+                        text_refund_method:
+                          type:
+                            - string
+                            - 'null'
+                          description: 'Title of the way the money was refunded. `null` if the event is not a refund.'
+                        uid_actor:
+                          type:
+                            - string
+                            - 'null'
+                          description: 'Key of the user who made the event. `null` if it is not known.'
+                      required:
+                        - dtl_process
+                        - dtu_process
+                        - id_pay_exception
+                        - id_pay_refund_method
+                        - id_pay_transaction_process
+                        - k_pay_transaction_process
+                        - m_amount
+                        - text_pay_exception
+                        - text_process
+                        - text_refund_method
+                        - uid_actor
+                  a_reference:
+                    type: object
+                    description: |-
+                      The references of the transaction at the payment processor, to look it up in the dashboard of the processor.
+                      Empty if the processor gives no reference that can be looked up, or the reference cannot be read.
+
+                      The structure:
+                    properties:
+                      s_payment_intent:
+                        type: string
+                        description: |-
+                          Identifier of the payment intent at `stripe.com`. Not set if the processor is not `stripe.com`, or the
+                          payment was made through a Checkout Session.
+                      s_transaction:
+                        type: string
+                        description: 'Identifier of the transaction at the processor (Direct Connect or Cyber Source). Not set for other processors.'
+                      s_transaction_id:
+                        type: string
+                        description: 'Identifier of the transaction at Nuvei. Not set for other processors.'
+                  dtl_date:
+                    type: string
+                    format: date-time
+                    description: 'Date and time of the transaction in the time zone of the business.'
+                  dtu_date:
+                    type: string
+                    format: date-time
+                    description: 'Date and time of the transaction in UTC.'
+                  id_pay_method:
+                    $ref: '#/components/schemas/RsPayMethodSid'
+                    description: 'Payment method of the transaction. One of [RsPayMethodSid](#/components/schemas/RsPayMethodSid) constants.'
+                  id_pay_processor:
+                    $ref: '#/components/schemas/Thoth.PayProcessor.PayProcessorSid'
+                    description: |-
+                      Payment processor of the transaction. One of [PayProcessorSid](#/components/schemas/Thoth.PayProcessor.PayProcessorSid) constants.
+
+                      `null` if the transaction was not made through a payment processor.
+                  id_pay_transaction_status:
+                    $ref: '#/components/schemas/RsPayTransactionStatusSid'
+                    description: 'Status of the transaction. One of [RsPayTransactionStatusSid](#/components/schemas/RsPayTransactionStatusSid) constants.'
+                  k_currency:
+                    type: string
+                    description: 'Key of the currency of the transaction.'
+                  k_pay_transaction:
+                    type: string
+                    description: 'Key of the transaction.'
+                  k_purchase:
+                    type:
+                      - string
+                      - 'null'
+                    description: 'Key of the purchase of the transaction. `null` if the transaction belongs to no purchase.'
+                  m_amount:
+                    type: string
+                    description: 'Amount of the transaction, the surcharge included.'
+                    default: '0.00'
+                  m_surcharge:
+                    type: string
+                    description: 'The surcharge included in [DetailApi::$m_amount](/Thoth/WlPay/Transaction/Detail/Detail.json). `0.00` if the transaction has no surcharge.'
+                    default: '0.00'
+                  text_card:
+                    type: string
+                    description: 'The partial number of the card, as it is shown to the staff. Empty if the transaction has no card.'
+                  text_decline_reason:
+                    type: string
+                    description: 'Why the transaction was declined, or another hint about its status. Empty if there is nothing to explain.'
+                  text_info:
+                    type: string
+                    description: 'The note of the transaction. Empty if the transaction has no note.'
+                  text_owner_name:
+                    type: string
+                    description: 'Name of the owner of the money: the title of the business, or the full name of the client.'
+                  text_pay_method:
+                    type: string
+                    description: 'Title of the payment method of the transaction.'
+                  text_pay_method_custom:
+                    type: string
+                    description: 'The name of the payment method that the business gave it. Empty if the method has no such name.'
+                  text_pay_processor:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Title of the payment processor of the transaction. `null` if the transaction was not made through a payment
+                      processor.
+                  text_status:
+                    type: string
+                    description: 'Title of the status of the transaction.'
+                  text_surcharge_suppress_reason:
+                    type: string
+                    description: |-
+                      Why a surcharge was not applied to the transaction. Empty if a surcharge was applied, or the transaction is
+                      not subject to the rule.
+                  uid_money:
+                    type:
+                      - string
+                      - 'null'
+                    description: 'Key of the user who owns the money of the transaction. `null` if the money is not of a user.'
+                required:
+                  - a_dispute
+                  - a_linked
+                  - a_process
+                  - a_reference
+                  - dtl_date
+                  - dtu_date
+                  - id_pay_method
+                  - id_pay_transaction_status
+                  - k_currency
+                  - k_pay_transaction
+                  - m_amount
+                  - m_surcharge
+                  - text_card
+                  - text_decline_reason
+                  - text_info
+                  - text_owner_name
+                  - text_pay_method
+                  - text_pay_method_custom
+                  - text_status
+                  - text_surcharge_suppress_reason
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Returns the details of a payment transaction.'
+      description: |-
+        The current user must be a staff member of the business of the transaction with the privilege to view the
+        details of transactions. Gives the transaction, its references at the payment processor, its events, the other
+        transactions of the same purchase, and the disputes at `stripe.com`.
+      tags:
+        - Payments
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business of the transaction.'
+        -
+          name: k_pay_transaction
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the transaction.'
+      x-instance-get-key: 'k_business,k_pay_transaction'
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Thoth/WlPay/Method/Edit/MethodEdit.json:
+    delete:
+      operationId: Thoth.WlPay.Method.Edit.MethodEdit.delete
+      responses:
+        '200':
+          description: 'Successful response.'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Deletes a custom payment method of the business.'
+      description: |-
+        The method is deleted at once, and the deletion is written to the log of the store settings. A method that any
+        payment was ever recorded with can not be deleted: it can be turned off instead.
+      tags:
+        - Payments
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'The key of the business.'
+        -
+          name: k_pay_method
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            The key of the custom payment method to change or to delete.
+
+            `''` in a POST request to add a new method.
+      x-instance-get-key: k_business
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+    get:
+      operationId: Thoth.WlPay.Method.Edit.MethodEdit.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_account:
+                    type: object
+                    description: |-
+                      The options of the payment from the account balance.
+
+                      The structure:
+                    properties:
+                      is_account_negative:
+                        type: boolean
+                        description: |-
+                          Whether clients may go into a negative account balance when they pay online. Always `false` while
+                          `is_client` is `false`.
+                      is_client:
+                        type: boolean
+                        description: 'Whether clients may pay from their account balance in the online store.'
+                    required:
+                      - is_account_negative
+                      - is_client
+                  a_method:
+                    type: array
+                    description: |-
+                      The custom payment methods of the business, in the order of their creation.
+
+                      Each element:
+                    items:
+                      type: object
+                      properties:
+                        can_remove:
+                          type: boolean
+                          description: 'Whether the method may be deleted: `false` if any payment was ever recorded with it.'
+                        id_pay_method:
+                          $ref: '#/components/schemas/RsPayMethodSid'
+                          description: 'The standard payment method that this one works like. One of [RsPayMethodSid](#/components/schemas/RsPayMethodSid) constants.'
+                        is_account_negative:
+                          type: boolean
+                          description: |-
+                            Whether clients may go into a negative account balance with this method. Always `false` while `is_client`
+                            is `false`.
+                        is_active:
+                          type: boolean
+                          description: 'Whether the method is turned on.'
+                        is_client:
+                          type: boolean
+                          description: 'Whether clients may pay with this method in the online store.'
+                        k_pay_method:
+                          type: string
+                          description: 'The key of the method.'
+                        text_title:
+                          type: string
+                          description: 'The name of the method.'
+                      required:
+                        - can_remove
+                        - id_pay_method
+                        - is_account_negative
+                        - is_active
+                        - is_client
+                        - k_pay_method
+                        - text_title
+                required:
+                  - a_account
+                  - a_method
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Returns the custom payment methods of the business and the options of the payment from the account balance.'
+      description: |-
+        Returns each custom method with its name, the standard method that it works like, whether it is turned on,
+        whether clients may pay with it online and go into a negative balance with it, and whether it may be deleted.
+      tags:
+        - Payments
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'The key of the business.'
+      x-instance-get-key: k_business
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+    post:
+      operationId: Thoth.WlPay.Method.Edit.MethodEdit.post
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  k_pay_method_save:
+                    type: string
+                    description: 'The key of the saved custom payment method: the key of the new method when a method is added.'
+                required:
+                  - k_pay_method_save
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Adds a custom payment method, or changes one, or changes the options of the payment from the account balance.'
+      description: |-
+        A new method is added when [MethodEditApi::$k_pay_method](/Thoth/WlPay/Method/Edit/MethodEdit.json) is `''`: then its name and the standard method
+        that it works like are required, and it is turned on. For an existing method every field that is not sent keeps
+        its saved value; the standard method that it works like can not be changed. With
+        [MethodEditApi::$is_account_balance](/Thoth/WlPay/Method/Edit/MethodEdit.json) the options of the account balance are changed. With
+        [MethodEditApi::$a_pay_method_active](/Thoth/WlPay/Method/Edit/MethodEdit.json) and [MethodEditApi::$a_pay_method_inactive](/Thoth/WlPay/Method/Edit/MethodEdit.json) the methods of the
+        lists are turned on and off, which the button Save changes of the page does. The change applies at once and is
+        written to the log of the store settings. The key of the saved method is returned in
+        [MethodEditApi::$k_pay_method_save](/Thoth/WlPay/Method/Edit/MethodEdit.json); it is `''` when the lists are saved.
+      tags:
+        - Payments
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'The key of the business.'
+        -
+          name: k_pay_method
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            The key of the custom payment method to change or to delete.
+
+            `''` in a POST request to add a new method.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                a_pay_method_active:
+                  type:
+                    - array
+                    - 'null'
+                  description: |-
+                    The keys of the custom payment methods of the business to turn on.
+
+                    Sent together with [MethodEditApi::$a_pay_method_inactive](/Thoth/WlPay/Method/Edit/MethodEdit.json) by the button Save changes of the page: the
+                    methods of both lists get the state of their list, the other methods are not changed. Then no other field of the
+                    request may be sent. `null` or an empty list if no method is turned on.
+                  items:
+                    type: string
+                a_pay_method_inactive:
+                  type:
+                    - array
+                    - 'null'
+                  description: |-
+                    The keys of the custom payment methods of the business to turn off.
+
+                    Sent together with [MethodEditApi::$a_pay_method_active](/Thoth/WlPay/Method/Edit/MethodEdit.json): see there. `null` or an empty list if no method is
+                    turned off.
+                  items:
+                    type: string
+                id_pay_method:
+                  $ref: '#/components/schemas/RsPayMethodSid'
+                  description: |-
+                    The standard payment method that a new custom method works like. One of [RsPayMethodSid](#/components/schemas/RsPayMethodSid) constants.
+
+                    Required for a new method. Must not be sent for an existing method or for the account balance: it can not be
+                    changed.
+                is_account_balance:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    `true` to change the options of the payment from the account balance instead of a custom payment method.
+
+                    Then [MethodEditApi::$id_pay_method](/Thoth/WlPay/Method/Edit/MethodEdit.json), [MethodEditApi::$k_pay_method](/Thoth/WlPay/Method/Edit/MethodEdit.json) and
+                    [MethodEditApi::$text_title](/Thoth/WlPay/Method/Edit/MethodEdit.json) must not be sent.
+                is_account_negative:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether clients may go into a negative account balance with the method.
+
+                    Saved as `false` while clients may not pay with the method in the online store. `null` if it is not sent: the
+                    saved value is kept, `false` for a new method.
+                is_client:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether clients may pay with the method in the online store.
+
+                    Always saved as `false` for a method that works like a card reader or a coupon. `null` if it is not sent: the
+                    saved value is kept, `false` for a new method.
+                text_title:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    The name of the custom payment method.
+
+                    Required for a new method. Unique among the custom methods of the business, the letter case ignored. A new or a
+                    changed name is 50 characters at most; a saved longer name is accepted unchanged. `null` if it is not sent: the
+                    saved name is kept.
+      x-instance-get-key: k_business
       x-rate-limit:
         -
           limit: 200000
@@ -132547,6 +133303,23 @@ paths:
               schema:
                 type: object
                 properties:
+                  a_pay_bank_challenge:
+                    type: array
+                    description: |-
+                      Keys of the saved bank cards of [WidgetSelectApi::$a_pay_card](/Thoth/WlPay/Bank/Card/Widget/WidgetSelect.json) for which the payment form has to request a
+                      challenge of 3-D Secure.
+
+                      A card is here when the bank is known to decline its payment unless the payer confirms it: the bank has
+                      declined a payment with this card and asked for the confirmation, or the card was not saved by a payment of the
+                      payer that has passed 3-D Secure. For such a card the payment form asks the payer authentication of the
+                      processor for a challenge. 
+
+                      Each element is `k_pay_bank` of an element of [WidgetSelectApi::$a_pay_card](/Thoth/WlPay/Bank/Card/Widget/WidgetSelect.json).
+
+
+                      Empty array if no card needs a challenge.
+                    items:
+                      type: string
                   a_pay_card:
                     type: object
                     description: 'List of saved bank cards.'
@@ -132643,6 +133416,7 @@ paths:
                       - text_street_1
                       - text_street_2
                 required:
+                  - a_pay_bank_challenge
                   - a_pay_card
         '400':
           $ref: '#/components/responses/400'
@@ -137798,6 +138572,8 @@ paths:
     $ref: '#/paths/~1Wl~1Pay~1Account~1Charge~1Charge.json'
   /Thoth/WlPay/Transaction/Report/TransactionAllPayment.json:
     $ref: '#/paths/~1Wl~1Pay~1Transaction~1Report~1TransactionAllPayment.json'
+  /Thoth/WlPay/Transaction/Detail/Detail.json:
+    $ref: '#/paths/~1Wl~1Pay~1Transaction~1Detail.json'
   /Thoth/WlPay/Bank/Card/Add/Add.json:
     $ref: '#/paths/~1Wl~1Pay~1Bank~1Card~1Add~1Add.json'
   /Thoth/WlPay/Bank/Card/Widget/WidgetSelect.json:
@@ -139918,6 +140694,11 @@ components:
         - 43 (`CARD_NX`): Chosen payment card does not exist.
         - 44 (`CARD_SELECT`): User has chosen payment card but he had no such rights.
         - 190 (`CARD_UNSUPPORTED`): Card unsupported.
+        - 10 (`CHALLENGE_REQUIRED`): The bank has declined the payment and asks for a challenge of 3-D Secure.
+
+          The payment was started by the payer, and the issuer of the card wants the payer to confirm it (a soft decline of
+          Strong Customer Authentication). No money was taken. The payment may be made once again, and the payer
+          authentication of that attempt has to request a challenge.
         - 99 (`COMMENT_LONG`): Comment for payment method too long.
 
           The maximum length of comment string is `1024` characters.
@@ -140039,6 +140820,12 @@ components:
 
           Payer authentication is performed, for example, as a part of 3D Secure protocol.
           This error may mean, for example, that SMS code that user has entered is invalid.
+        - 11 (`PAYMENT_NOT_STOPPED`): The payment of a pre-authorized debit that waits for the bank was not stopped.
+
+          Staff voided or refunded a pending Stripe EFT payment and Stripe refused both the cancel of the payment and the
+          refund, so the debit may still go through. The transaction stays in its waiting status. The text of the code for
+          staff and for a client is a translatable message of this code, entered in the translation admin. Both texts were
+          approved by Product on 2026-12-08 (SAL-1434).
         - 174 (`PAYMENT_UPDATE_LOCK`): There is other process currently running to update payment. Failed to wait until it ends.
         - 107 (`PHONE_EMPTY`): Phone number is not specified on user account.
 
@@ -140280,6 +141067,7 @@ components:
         - 43
         - 44
         - 190
+        - 10
         - 99
         - 8
         - 164
@@ -140354,6 +141142,7 @@ components:
         - 4
         - 165
         - 167
+        - 11
         - 174
         - 107
         - 178
@@ -140531,6 +141320,7 @@ components:
         - CARD_NX
         - CARD_SELECT
         - CARD_UNSUPPORTED
+        - CHALLENGE_REQUIRED
         - COMMENT_LONG
         - CONNECT
         - COUNTRY_UNSUPPORTED
@@ -140605,6 +141395,7 @@ components:
         - PARAMETER
         - PASSIVE
         - PAYER_AUTHENTICATION
+        - PAYMENT_NOT_STOPPED
         - PAYMENT_UPDATE_LOCK
         - PHONE_EMPTY
         - PHONE_INVALID
@@ -140901,6 +141692,12 @@ components:
         - 'User has chosen payment card but he had no such rights.'
         - 'Card unsupported.'
         - |-
+          The bank has declined the payment and asks for a challenge of 3-D Secure.
+
+          The payment was started by the payer, and the issuer of the card wants the payer to confirm it (a soft decline of
+          Strong Customer Authentication). No money was taken. The payment may be made once again, and the payer
+          authentication of that attempt has to request a challenge.
+        - |-
           Comment for payment method too long.
 
           The maximum length of comment string is {@link \RsPayTransaction::COMMENT_LENGTH} characters.
@@ -141044,6 +141841,13 @@ components:
 
           Payer authentication is performed, for example, as a part of 3D Secure protocol.
           This error may mean, for example, that SMS code that user has entered is invalid.
+        - |-
+          The payment of a pre-authorized debit that waits for the bank was not stopped.
+
+          Staff voided or refunded a pending Stripe EFT payment and Stripe refused both the cancel of the payment and the
+          refund, so the debit may still go through. The transaction stays in its waiting status. The text of the code for
+          staff and for a client is a translatable message of this code, entered in the translation admin. Both texts were
+          approved by Product on 2026-12-08 (SAL-1434).
         - 'There is other process currently running to update payment. Failed to wait until it ends.'
         - |-
           Phone number is not specified on user account.
@@ -143228,6 +144032,11 @@ components:
         - 43 (`CARD_NX`): Chosen payment card does not exist.
         - 44 (`CARD_SELECT`): User has chosen payment card but he had no such rights.
         - 190 (`CARD_UNSUPPORTED`): Card unsupported.
+        - 10 (`CHALLENGE_REQUIRED`): The bank has declined the payment and asks for a challenge of 3-D Secure.
+
+          The payment was started by the payer, and the issuer of the card wants the payer to confirm it (a soft decline of
+          Strong Customer Authentication). No money was taken. The payment may be made once again, and the payer
+          authentication of that attempt has to request a challenge.
         - 99 (`COMMENT_LONG`): Comment for payment method too long.
 
           The maximum length of comment string is `1024` characters.
@@ -143349,6 +144158,12 @@ components:
 
           Payer authentication is performed, for example, as a part of 3D Secure protocol.
           This error may mean, for example, that SMS code that user has entered is invalid.
+        - 11 (`PAYMENT_NOT_STOPPED`): The payment of a pre-authorized debit that waits for the bank was not stopped.
+
+          Staff voided or refunded a pending Stripe EFT payment and Stripe refused both the cancel of the payment and the
+          refund, so the debit may still go through. The transaction stays in its waiting status. The text of the code for
+          staff and for a client is a translatable message of this code, entered in the translation admin. Both texts were
+          approved by Product on 2026-12-08 (SAL-1434).
         - 174 (`PAYMENT_UPDATE_LOCK`): There is other process currently running to update payment. Failed to wait until it ends.
         - 107 (`PHONE_EMPTY`): Phone number is not specified on user account.
 
@@ -143590,6 +144405,7 @@ components:
         - 43
         - 44
         - 190
+        - 10
         - 99
         - 8
         - 164
@@ -143664,6 +144480,7 @@ components:
         - 4
         - 165
         - 167
+        - 11
         - 174
         - 107
         - 178
@@ -143841,6 +144658,7 @@ components:
         - CARD_NX
         - CARD_SELECT
         - CARD_UNSUPPORTED
+        - CHALLENGE_REQUIRED
         - COMMENT_LONG
         - CONNECT
         - COUNTRY_UNSUPPORTED
@@ -143915,6 +144733,7 @@ components:
         - PARAMETER
         - PASSIVE
         - PAYER_AUTHENTICATION
+        - PAYMENT_NOT_STOPPED
         - PAYMENT_UPDATE_LOCK
         - PHONE_EMPTY
         - PHONE_INVALID
@@ -144211,6 +145030,12 @@ components:
         - 'User has chosen payment card but he had no such rights.'
         - 'Card unsupported.'
         - |-
+          The bank has declined the payment and asks for a challenge of 3-D Secure.
+
+          The payment was started by the payer, and the issuer of the card wants the payer to confirm it (a soft decline of
+          Strong Customer Authentication). No money was taken. The payment may be made once again, and the payer
+          authentication of that attempt has to request a challenge.
+        - |-
           Comment for payment method too long.
 
           The maximum length of comment string is {@link \RsPayTransaction::COMMENT_LENGTH} characters.
@@ -144354,6 +145179,13 @@ components:
 
           Payer authentication is performed, for example, as a part of 3D Secure protocol.
           This error may mean, for example, that SMS code that user has entered is invalid.
+        - |-
+          The payment of a pre-authorized debit that waits for the bank was not stopped.
+
+          Staff voided or refunded a pending Stripe EFT payment and Stripe refused both the cancel of the payment and the
+          refund, so the debit may still go through. The transaction stays in its waiting status. The text of the code for
+          staff and for a client is a translatable message of this code, entered in the translation admin. Both texts were
+          approved by Product on 2026-12-08 (SAL-1434).
         - 'There is other process currently running to update payment. Failed to wait until it ends.'
         - |-
           Phone number is not specified on user account.
@@ -146693,7 +147525,13 @@ components:
         - 799 (`Thoth\Report\SalesReport\Transaction\TransactionAllPaymentReport`): "All Transactions" report.
 
           This is a placeholder for now.
+
+          The constants of this class are left untyped on purpose: typing them is a fatal error until the constants of all
+          the descendant reports in all the projects (SAL and the monolith) are typed in the same deployment.
         - 739 (`Thoth\Report\SalesReport\Transaction\TransactionAllItemReport`): "All Transactions" report / "All Sales" report (item view).
+
+          The constants of this class are left untyped on purpose: typing them is a fatal error until the constants of all
+          the descendant reports in all the projects (SAL and the monolith) are typed in the same deployment.
         - 1350 (`Thoth\Report\SalesReport\Transaction\TransactionFailReport`): "Failed Transactions" report.
         - 1255 (`Thoth\Report\SalesReport\Client\TransactionAllPaymentClientReport`): Report about user's transactions.
         - 1321 (`Thoth\Report\SalesReport\Client\TransactionAllPaymentStaffClientReport`): Report about client's transactions.
@@ -146764,7 +147602,7 @@ components:
           populated in [BulkChargesDetailReport::generatorRun()](#/components/schemas/Thoth.ReportCore.Generator.ReportGeneratorReportAbstract) from `\Wl\Purchase\PurchaseItemInfo::$a_tax` for a
           billed client (same mechanism as
           [TransactionAllItemReport::generatorDynamic()](#/components/schemas/Thoth.ReportCore.Generator.ReportGeneratorReportAbstract)'s own per-tax
-          columns), or from `_clientExpectedGet()`'s own re-priced `a_tax_by_name` for a `PENDING`/`FAIL` client - see
+          columns), or from [BulkChargesDetailReport::_clientExpectedGet()](#/components/schemas/Thoth.ReportCore.Generator.ReportGeneratorReportAbstract)'s own re-priced `a_tax_by_name` for a `PENDING`/`FAIL` client - see
           SAL-1195.
         - 1572 (`Thoth\Report\SalesReport\Transaction\Cash\SummaryReport`): "Cash Reconciliation Summary" report.
           This report is only accessible as a part of "Sales and Attendance Summary" report.
@@ -147043,7 +147881,14 @@ components:
           "All Transactions" report.
 
           This is a placeholder for now.
-        - '"All Transactions" report / "All Sales" report (item view).'
+
+          The constants of this class are left untyped on purpose: typing them is a fatal error until the constants of all
+          the descendant reports in all the projects (SAL and the monolith) are typed in the same deployment.
+        - |-
+          "All Transactions" report / "All Sales" report (item view).
+
+          The constants of this class are left untyped on purpose: typing them is a fatal error until the constants of all
+          the descendant reports in all the projects (SAL and the monolith) are typed in the same deployment.
         - '"Failed Transactions" report.'
         - "Report about user's transactions."
         - "Report about client's transactions."
@@ -147120,7 +147965,7 @@ components:
           populated in {@link \Thoth\Report\SalesReport\Transaction\BulkChargesDetail\BulkChargesDetailReport::generatorRun()} from `\Wl\Purchase\PurchaseItemInfo::$a_tax` for a
           billed client (same mechanism as
           {@link \Thoth\Report\SalesReport\Transaction\TransactionAllItemReport::generatorDynamic()}'s own per-tax
-          columns), or from `_clientExpectedGet()`'s own re-priced `a_tax_by_name` for a `PENDING`/`FAIL` client - see
+          columns), or from {@link \Thoth\Report\SalesReport\Transaction\BulkChargesDetail\BulkChargesDetailReport::_clientExpectedGet()}'s own re-priced `a_tax_by_name` for a `PENDING`/`FAIL` client - see
           SAL-1195.
         - |-
           "Cash Reconciliation Summary" report.
@@ -153998,6 +154843,277 @@ components:
         - 'Account charging using payment form.'
         - 'Manual account charge by admin.'
         - 'Manual account withdrawal by admin.'
+    RsPayTransactionStatusSid:
+      type: integer
+      format: int32
+      description: |-
+        Transaction statuses.
+
+        Last used ID: 15.
+
+        Values:
+        - 8 (`AUTHORIZE_ACTIVE`): The authorization or store transaction is being performed now.
+        - 10 (`AUTHORIZE_ERROR`): Authorization or store transaction is completed with errors.
+        - 9 (`AUTHORIZE_OK`): Authorization or store transaction is completed successfully.
+        - 1 (`PURCHASE_ACTIVE`): The transaction is being performed now.
+        - 3 (`PURCHASE_ERROR`): Transaction is completed with errors.
+        - 15 (`PURCHASE_FAILED`): Transaction is completed successfully, but the purchase wasn't finished (failed by a temporary error).
+          The purchase was stuck in [RsPurchaseStatusSid::PAY](#/components/schemas/RsPurchaseStatusSid) state.
+
+          **Important note** Used only for indexation data for the reports.
+        - 2 (`PURCHASE_OK`): Transaction is completed successfully.
+        - 14 (`PURCHASE_OK_HIDDEN`): Transaction is completed successfully, but should be hidden from reports.
+
+          This status is set only in specific cases during import.
+        - 11 (`PURCHASE_WAIT`): We are waiting when financial institution (e.g. bank) will process our transaction. For example, cheques or bank
+          account transactions can be processed not immediately but after some time (e.g. 3-4 days).
+        - 5 (`REFUND_ACTIVE`): Transaction is being refunded now, and previous status was successful payment.
+        - 13 (`REFUND_ACTIVE_WAIT`): Transaction is being refunded now.
+
+          Exactly the same as [RsPayTransactionStatusSid::REFUND_ACTIVE](#/components/schemas/RsPayTransactionStatusSid), but set if previous status was
+          [RsPayTransactionStatusSid::PURCHASE_WAIT](#/components/schemas/RsPayTransactionStatusSid). In a case of error during refund, this status is changed to
+          [RsPayTransactionStatusSid::PURCHASE_WAIT](#/components/schemas/RsPayTransactionStatusSid).
+        - 6 (`REFUND_ERROR`): Refund operation has failed.
+
+          This status should be treated exactly like [RsPayTransactionStatusSid::PURCHASE_OK](#/components/schemas/RsPayTransactionStatusSid): we've received money
+          successfully, and did not refund or void transaction.
+
+          The difference is that we've tried to refund a successful transaction.
+
+          **Important note** If a transaction is refunded partially, it will stay in
+          [RsPayTransactionStatusSid::REFUND_PARTIAL](#/components/schemas/RsPayTransactionStatusSid) even after an unsuccessful attempt to refund more.
+        - 4 (`REFUND_FULL`): Transaction was refunded fully.
+
+          Note that in contrast to REFUND_PARTIAL, there are no items stored in `rs_pay_transaction_refund` table for
+          transactions in REFUND_FULL status.
+        - 7 (`REFUND_PARTIAL`): Transaction was refunded partially.
+
+          This status is set when there is an amount in a transaction that is not refunded.
+        - 12 (`VOID`): Transaction was refunded fully and purchase has been cancelled.
+
+          Void is a type of refund with set of limits. The main difference between refund and void is, that during refund we
+          can cancel transaction before it was settled or we can return money that we have already got. During void of the
+          transaction we cannot return money, we can only cancel transaction if it has not been settled yet.
+
+          This is important because returning of the money is connected to the bank commissions and cancelling the
+          transaction is a free option. That's why this is two different ways to cancel purchase.
+
+          The voided transaction is a transaction that never exists. This also means that purchase that is connected to the
+          voided transaction should be always erased.
+
+          Voiding transaction has sets of limits:<ul>
+            <li>transaction should not be settled;</li>
+            <li>transaction should not be from internal account balance;</li>
+            <li>transaction should be single in the purchase.</li>
+          </ul>
+      enum:
+        - 8
+        - 10
+        - 9
+        - 1
+        - 3
+        - 15
+        - 2
+        - 14
+        - 11
+        - 5
+        - 13
+        - 6
+        - 4
+        - 7
+        - 12
+      x-enum-varnames:
+        - AUTHORIZE_ACTIVE
+        - AUTHORIZE_ERROR
+        - AUTHORIZE_OK
+        - PURCHASE_ACTIVE
+        - PURCHASE_ERROR
+        - PURCHASE_FAILED
+        - PURCHASE_OK
+        - PURCHASE_OK_HIDDEN
+        - PURCHASE_WAIT
+        - REFUND_ACTIVE
+        - REFUND_ACTIVE_WAIT
+        - REFUND_ERROR
+        - REFUND_FULL
+        - REFUND_PARTIAL
+        - VOID
+      x-enum-descriptions:
+        - 'The authorization or store transaction is being performed now.'
+        - 'Authorization or store transaction is completed with errors.'
+        - 'Authorization or store transaction is completed successfully.'
+        - 'The transaction is being performed now.'
+        - 'Transaction is completed with errors.'
+        - |-
+          Transaction is completed successfully, but the purchase wasn't finished (failed by a temporary error).
+          The purchase was stuck in {@link \RsPurchaseStatusSid::PAY} state.
+
+          **Important note** Used only for indexation data for the reports.
+        - 'Transaction is completed successfully.'
+        - |-
+          Transaction is completed successfully, but should be hidden from reports.
+
+          This status is set only in specific cases during import.
+        - |-
+          We are waiting when financial institution (e.g. bank) will process our transaction. For example, cheques or bank
+          account transactions can be processed not immediately but after some time (e.g. 3-4 days).
+        - 'Transaction is being refunded now, and previous status was successful payment.'
+        - |-
+          Transaction is being refunded now.
+
+          Exactly the same as {@link \RsPayTransactionStatusSid::REFUND_ACTIVE}, but set if previous status was
+          {@link \RsPayTransactionStatusSid::PURCHASE_WAIT}. In a case of error during refund, this status is changed to
+          {@link \RsPayTransactionStatusSid::PURCHASE_WAIT}.
+        - |-
+          Refund operation has failed.
+
+          This status should be treated exactly like {@link \RsPayTransactionStatusSid::PURCHASE_OK}: we've received money
+          successfully, and did not refund or void transaction.
+
+          The difference is that we've tried to refund a successful transaction.
+
+          **Important note** If a transaction is refunded partially, it will stay in
+          {@link \RsPayTransactionStatusSid::REFUND_PARTIAL} even after an unsuccessful attempt to refund more.
+        - |-
+          Transaction was refunded fully.
+
+          Note that in contrast to REFUND_PARTIAL, there are no items stored in `rs_pay_transaction_refund` table for
+          transactions in REFUND_FULL status.
+        - |-
+          Transaction was refunded partially.
+
+          This status is set when there is an amount in a transaction that is not refunded.
+        - |-
+          Transaction was refunded fully and purchase has been cancelled.
+
+          Void is a type of refund with set of limits. The main difference between refund and void is, that during refund we
+          can cancel transaction before it was settled or we can return money that we have already got. During void of the
+          transaction we cannot return money, we can only cancel transaction if it has not been settled yet.
+
+          This is important because returning of the money is connected to the bank commissions and cancelling the
+          transaction is a free option. That's why this is two different ways to cancel purchase.
+
+          The voided transaction is a transaction that never exists. This also means that purchase that is connected to the
+          voided transaction should be always erased.
+
+          Voiding transaction has sets of limits:<ul>
+            <li>transaction should not be settled;</li>
+            <li>transaction should not be from internal account balance;</li>
+            <li>transaction should be single in the purchase.</li>
+          </ul>
+    RsPayRefundMethodSid:
+      type:
+        - integer
+        - 'null'
+      format: int32
+      description: |-
+        A list of refund destinations.
+
+        Values:
+        - 2 (`ACCOUNT`): Money should be returned to user's account.
+        - 3 (`CASH`): Money should be returned as cash.
+        - 1 (`SELF`): Payment source should be used as refund destination.
+
+          Only applicable to payment sources that are listed in [RsPayMethodSid::refund()](#/components/schemas/RsPayMethodSid).
+        - 4 (`VOID`): Same as [RsPayRefundMethodSid::SELF](#/components/schemas/RsPayRefundMethodSid), but for payment methods that does not support automatic refund.
+
+          During transaction voiding money should be returned with the same payment method that has been used to pay for.
+
+          Method [RsPayRefundMethodSid::SELF](#/components/schemas/RsPayRefundMethodSid) is available only for automatic methods with api and real money
+          movement. For all other methods like cash, pin pads, checks, this method should be used.
+      enum:
+        - 2
+        - 3
+        - 1
+        - 4
+      x-enum-varnames:
+        - ACCOUNT
+        - CASH
+        - SELF
+        - VOID
+      x-enum-descriptions:
+        - "Money should be returned to user's account."
+        - 'Money should be returned as cash.'
+        - |-
+          Payment source should be used as refund destination.
+
+          Only applicable to payment sources that are listed in {@link \RsPayMethodSid::refund()}.
+        - |-
+          Same as {@link \RsPayRefundMethodSid::SELF}, but for payment methods that does not support automatic refund.
+
+          During transaction voiding money should be returned with the same payment method that has been used to pay for.
+
+          Method {@link \RsPayRefundMethodSid::SELF} is available only for automatic methods with api and real money
+          movement. For all other methods like cash, pin pads, checks, this method should be used.
+    RsPayTransactionProcessSid:
+      type: integer
+      format: int32
+      description: |-
+        Transactions types that payment gateways can perform.
+
+        Last used ID: 13
+
+        Values:
+        - 11 (`AUTH_ENROLLMENT`): Payer authentication - checking of authentication enrollment.
+        - 10 (`AUTH_SETUP`): Payer authentication - setup of authentication process.
+        - 12 (`AUTH_VALIDATE`): Payer authentication - validate of authentication results.
+        - 6 (`AUTHORIZE`): Money authorization, see http://en.wikipedia.org/wiki/Authorization_hold.
+        - 13 (`INFO`): This transaction process is used whenever we need add any transaction information, but this should not affect transaction state/status.
+          For example for Nuvei Card Swiper: payment is done successfully, but we receive Nuvei transaction id later via webhook. We should attach
+          this information to transaction, but its status should not change.
+        - 2 (`PURCHASE`): Purchase using full Credit Card data.
+        - 5 (`PURCHASE_POS`): Purchase using magnet stripe data.
+        - 4 (`PURCHASE_REPEAT`): Purchase repeating using reference to previous transaction or card.
+        - 3 (`REFUND`): Money refund.
+        - 7 (`SETTLE`): Transaction became settled.
+        - 8 (`STORE`): Credit card or bank account data is stored to merchant vault.
+        - 1 (`VERIFY`): Card data (including address) verification.
+        - 9 (`VOID`): VOID operation was applied.
+      enum:
+        - 11
+        - 10
+        - 12
+        - 6
+        - 13
+        - 2
+        - 5
+        - 4
+        - 3
+        - 7
+        - 8
+        - 1
+        - 9
+      x-enum-varnames:
+        - AUTH_ENROLLMENT
+        - AUTH_SETUP
+        - AUTH_VALIDATE
+        - AUTHORIZE
+        - INFO
+        - PURCHASE
+        - PURCHASE_POS
+        - PURCHASE_REPEAT
+        - REFUND
+        - SETTLE
+        - STORE
+        - VERIFY
+        - VOID
+      x-enum-descriptions:
+        - 'Payer authentication - checking of authentication enrollment.'
+        - 'Payer authentication - setup of authentication process.'
+        - 'Payer authentication - validate of authentication results.'
+        - 'Money authorization, see http://en.wikipedia.org/wiki/Authorization_hold.'
+        - |-
+          This transaction process is used whenever we need add any transaction information, but this should not affect transaction state/status.
+          For example for Nuvei Card Swiper: payment is done successfully, but we receive Nuvei transaction id later via webhook. We should attach
+          this information to transaction, but its status should not change.
+        - 'Purchase using full Credit Card data.'
+        - 'Purchase using magnet stripe data.'
+        - 'Purchase repeating using reference to previous transaction or card.'
+        - 'Money refund.'
+        - 'Transaction became settled.'
+        - 'Credit card or bank account data is stored to merchant vault.'
+        - 'Card data (including address) verification.'
+        - 'VOID operation was applied.'
     Wl.Business.Custom.Terms.CustomTermSid:
       type: integer
       format: int32
