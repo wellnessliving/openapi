@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261216173806
+  version: 1.1.20261216190710
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -28553,9 +28553,9 @@ paths:
       summary: 'Returns the list of currently active virtual meetings.'
       description: |-
         Loads the Zoom users configured for the business and matches them against in-progress
-         appointment or class virtual sessions, returning staff, client, and timing details for
-         each active meeting. Also reports the business's FitLIVE subscription status, licensed
-         seat count, and whether additional licenses can be purchased.
+        appointment or class virtual sessions, returning staff, client, and timing details for
+        each active meeting. Also reports the business's FitLIVE subscription status, licensed
+        seat count, and whether additional licenses can be purchased.
       tags:
         - 'Virtual Attendance'
       parameters:
@@ -158026,8 +158026,8 @@ paths:
       summary: 'Ends a virtual meeting.'
       description: |-
         Validates the business and, for requests made over http, checks that the current user has
-         access to it. Requires a meeting id, then delegates to the provider-specific `meetingEnd()`
-         implementation for the cleanup that actually ends the meeting.
+        access to it. Requires a meeting id, then delegates to the provider-specific `meetingEnd()`
+        implementation for the cleanup that actually ends the meeting.
       tags:
         - 'Virtual Attendance'
       parameters:
@@ -178019,6 +178019,11 @@ components:
           The old report with the same title is [LeadByLocationReport](#/components/schemas/Thoth.ReportCore.Generator.ReportGeneratorReportAbstract): it is not changed and stays in the list of
           reports beside this one, and the access to each of them is set by the role separately.
         - 1697 (`Wl\Mail\History\Report\MailHistoryReport`): "Email History" report.
+        - 2667 (`Wl\Business\Account\History\BillingHistoryReport`): Report of Billing History: the bills of WellnessLiving that a business was charged (WL-97155).
+
+          It replaces the Payment History report. A row is one bill, read with InvoiceBill::load() as the invoice of the
+          bill reads it, so the list and the invoice never disagree. The report works in the backend of the business alone: the
+          bills are the business's own (decision 9 of `namespace.Wl/Business/Account/doc/billing-invoice-and-history-design.md`).
         - 1684 (`Wl\Purchase\Tip\FilterLimiter\FilterLimiterReport`): Supporting report which used for purchase tip filter limiter.
         - 1666 (`Wl\Purchase\Tip\Sum\PurchaseTipSumReport`): Report to show sum of the earned tips by staff members.
         - 2625 (`Wl\Purchase\Franchise\Membership\FranchiseDetailReport`): "Membership Details by Location" report of a franchisor on the Next-Gen Dashboard.
@@ -178176,6 +178181,7 @@ components:
         - 1451
         - 2570
         - 1697
+        - 2667
         - 1684
         - 1666
         - 2625
@@ -178271,6 +178277,7 @@ components:
         - Wl\Lead\Franchise\Report\LeadByLocationReport
         - Wl\Lead\Franchise\Report\EnterpriseLeadReport
         - Wl\Mail\History\Report\MailHistoryReport
+        - Wl\Business\Account\History\BillingHistoryReport
         - Wl\Purchase\Tip\FilterLimiter\FilterLimiterReport
         - Wl\Purchase\Tip\Sum\PurchaseTipSumReport
         - Wl\Purchase\Franchise\Membership\FranchiseDetailReport
@@ -178394,6 +178401,12 @@ components:
           The old report with the same title is {@link \Wl\Lead\Franchise\Report\LeadByLocationReport}: it is not changed and stays in the list of
           reports beside this one, and the access to each of them is set by the role separately.
         - '"Email History" report.'
+        - |-
+          Report of Billing History: the bills of WellnessLiving that a business was charged (WL-97155).
+
+          It replaces the Payment History report. A row is one bill, read with {@link \Wl\Business\Account\Invoice\InvoiceBill::load()} as the invoice of the
+          bill reads it, so the list and the invoice never disagree. The report works in the backend of the business alone: the
+          bills are the business's own (decision 9 of `namespace.Wl/Business/Account/doc/billing-invoice-and-history-design.md`).
         - 'Supporting report which used for purchase tip filter limiter.'
         - 'Report to show sum of the earned tips by staff members.'
         - |-
@@ -185706,6 +185719,7 @@ components:
         - 2571 (`Wl\Lead\Franchise\Report\EnterpriseLeadReportController`): "Leads by location" report of a franchisor on the Next-Gen Dashboard.
           Is developed as microservice. This class only provides access validation and URL generation.
         - 1698 (`Wl\Mail\History\Report\MailHistoryReportController`): "Email History" report controller.
+        - 2668 (`Wl\Business\Account\History\BillingHistoryReportController`): Controller of the page "Billing History" (WL-97155): the list of the bills of WellnessLiving of the business.
         - 1665 (`Wl\Purchase\Tip\Sum\PurchaseTipSumReportController`): Controller for "Tips Earned Summary".
         - 2626 (`Wl\Purchase\Franchise\Membership\FranchiseDetailReportController`): "Membership Details by Location" report of a franchisor on the Next-Gen Dashboard.
           Is developed as microservice. This class only provides access validation and URL generation.
@@ -185828,6 +185842,7 @@ components:
         - 1453
         - 2571
         - 1698
+        - 2668
         - 1665
         - 2626
         - 2623
@@ -185946,6 +185961,7 @@ components:
         - Wl\Lead\Franchise\Report\LeadByLocationReportController
         - Wl\Lead\Franchise\Report\EnterpriseLeadReportController
         - Wl\Mail\History\Report\MailHistoryReportController
+        - Wl\Business\Account\History\BillingHistoryReportController
         - Wl\Purchase\Tip\Sum\PurchaseTipSumReportController
         - Wl\Purchase\Franchise\Membership\FranchiseDetailReportController
         - Wl\Purchase\Franchise\Membership\FranchiseSummaryReportController
@@ -186081,6 +186097,7 @@ components:
           "Leads by location" report of a franchisor on the Next-Gen Dashboard.
           Is developed as microservice. This class only provides access validation and URL generation.
         - '"Email History" report controller.'
+        - 'Controller of the page "Billing History" (WL-97155): the list of the bills of WellnessLiving of the business.'
         - 'Controller for "Tips Earned Summary".'
         - |-
           "Membership Details by Location" report of a franchisor on the Next-Gen Dashboard.
