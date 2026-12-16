@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261216170855
+  version: 1.1.20261216173806
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -83310,9 +83310,8 @@ paths:
         message. An empty number is refused too.
         The number is also checked by Twilio Lookup, exactly as the booking checks it, and is refused with the message of
         the reason that Twilio gives; it is accepted when Twilio does not answer. Nothing is saved.
-        The number may be checked by a user with the [PrivilegeSid::PROFILE_DETAIL](#/components/schemas/Wl.Privilege.PrivilegeSid) privilege for the client, as
-        the default number of a future booking is read by `get()`: the client, a relative who manages
-        the client, and staff of the business.
+        The number is checked for the current user, who must have the [PrivilegeSid::PROFILE_DETAIL](#/components/schemas/Wl.Privilege.PrivilegeSid) privilege
+        for themselves in the business.
       tags:
         - Appointments
       parameters:
@@ -83338,14 +83337,7 @@ paths:
             international E.164 format, the same value that the booking stores for this number.
             A number that is longer than 25 characters, the brackets and the spaces around the number not counted, is not
             valid.
-        -
-          name: uid
-          in: query
-          required: true
-          schema:
-            type: string
-          description: 'Key of the client of the future booking.'
-      x-instance-get-key: 'k_business,text_phone,uid'
+      x-instance-get-key: 'k_business,text_phone'
       x-rate-limit:
         -
           limit: 200000
