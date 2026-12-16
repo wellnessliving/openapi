@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261216072506
+  version: 1.1.20261216075732
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -4542,6 +4542,20 @@ paths:
       responses:
         '200':
           description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id_visit_from:
+                    $ref: '#/components/schemas/Wl.Visit.VisitSid'
+                    description: |-
+                      The status of the visit from which the transition is made. One of the [VisitSid](#/components/schemas/Wl.Visit.VisitSid) constants.
+
+                      If the visit status is passed, it will be used to check with the actual status in the database.
+                      If `null`, the visit hasn't yet passed.
+
+                      If the status of this parameter is out of date, the API call will refresh it.
         '400':
           $ref: '#/components/responses/400'
         '401':
@@ -13739,6 +13753,9 @@ paths:
                       `false` if the ticket was reserved to be paid at the door: the session pass of the ticket is not tied to a
                       purchase item. The client offers to collect the payment in this case.
                     default: true
+                  k_class_period:
+                    type: string
+                    description: 'Key of the class period the session being checked in belongs to.'
                   k_class_period_ticket:
                     type: string
                     description: |-
@@ -94947,6 +94964,12 @@ paths:
               schema:
                 type: object
                 properties:
+                  url_captcha:
+                    type: string
+                    description: |-
+                      Optional URL to get captcha image.
+
+                      This field is filled in a case when a captcha code is required to sign in.
                   url_redirect:
                     type: string
                     description: 'An optional URL for redirection after the user has signed in to the web application.'
@@ -102216,6 +102239,17 @@ paths:
                       type: array
                       items:
                         type: string
+                  i_provider_error:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      The position of the entry of `a_provider` of `a_book_data` whose phone number `text_phone` is refused with the
+                      `phone-invalid` error, counted from `0` as `i_provider_parent` counts.
+
+                      When several numbers are not valid, only the entry refused first is named.
+                      `null` on success and for any other error.
                 required:
                   - a_appointment
                   - a_login_activity_visit
