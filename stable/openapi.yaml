@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261216104045
+  version: 1.1.20261216150513
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -43801,9 +43801,8 @@ paths:
         `a_provider` of [FinishMultipleApi::$a_book_data](/Wl/Appointment/Book/Finish/FinishMultiple.json): the code `phone-invalid`, the field `text_phone` and the
         same message. `put()` accepts a number by the same rule as well, and refuses it with another
         message. An empty number is refused too. Nothing is saved.
-        The number may be checked by a user with the [PrivilegeSid::PROFILE_DETAIL](#/components/schemas/Wl.Privilege.PrivilegeSid) privilege for the client, as
-        the default number of a future booking is read by `get()`: the client, a relative who manages
-        the client, and staff of the business.
+        The number is checked for the current user, who must have the [PrivilegeSid::PROFILE_DETAIL](#/components/schemas/Wl.Privilege.PrivilegeSid) privilege
+        for themselves in the business.
       tags:
         - Appointments
       parameters:
@@ -43829,14 +43828,7 @@ paths:
             international E.164 format, the same value that the booking stores for this number.
             A number that is longer than 25 characters, the brackets and the spaces around the number not counted, is not
             valid.
-        -
-          name: uid
-          in: query
-          required: true
-          schema:
-            type: string
-          description: 'Key of the client of the future booking.'
-      x-instance-get-key: 'k_business,text_phone,uid'
+      x-instance-get-key: 'k_business,text_phone'
       x-rate-limit:
         -
           limit: 200000
@@ -86457,6 +86449,12 @@ paths:
       description: |-
         Validates the Attendance Kiosk secret and updates the specified visit record to reflect that the client did
         not attend the session.
+
+        If `is_cancel_skip` is `true`, the checked-in visit returns to the booked status and the booking is never
+        cancelled, whether or not the session has started .
+
+        If `is_cancel_skip` is `false`, a booking that has been made less than 5 minutes ago is cancelled, and otherwise
+        the visit returns to the booked status .
       tags:
         - Reception
       parameters:
@@ -86469,6 +86467,16 @@ paths:
             schema:
               type: object
               properties:
+                is_cancel_skip:
+                  type: boolean
+                  description: |-
+                    Whether to return the checked-in visit to the booked status and never cancel the booking.
+
+                    `true` to return the visit to the booked status, whether or not the session has started. The booking is not
+                    cancelled, even if it has been made a moment ago. Only a checked-in visit can be processed this way.
+
+                    `false` (the default): a booking that has been made less than 5 minutes ago is cancelled, otherwise the visit
+                    returns to the booked status.
                 k_business:
                   type: string
                   description: 'The business key.'
@@ -86479,6 +86487,7 @@ paths:
                   type: string
                   description: 'The secret for authenticating the attendance kiosk.'
               required:
+                - is_cancel_skip
                 - k_business
                 - k_visit
                 - s_secret
@@ -100043,17 +100052,40 @@ paths:
       summary: 'Finds and returns the next available date for appointment booking starting from the given date.'
       description: |-
         Searches forward from the specified start date until it finds a day with at least one available
-         time slot for the given service, location, and optional staff member. Returns the first available
-         date so the client side can pre-select it in the booking calendar. This request may take longer
-         than usual on production and uses an extended execution time limit.
+        time slot for the given service, location, and optional staff member. Returns the first available
+        date so the client side can pre-select it in the booking calendar. This request may take longer
+        than usual on production and uses an extended execution time limit.
 
         On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
         own confirmed bookings of the same service are excluded.
+
+        With a list of assets (`a_resource`) instead of a service or an asset, `dt_next` is the first day, from
+        `dt_date`, when at least one listed asset can be booked, for `i_duration` when it is set.
       tags:
         - Appointments
       parameters:
         -
           $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: a_resource
+          in: query
+          required: true
+          schema:
+            type: array
+            items:
+              type: string
+          description: |-
+            Keys of the assets to find the next available date of. Empty for no list.
+            When it is set, the next available date is the first day when at least one listed asset is free, without naming
+            the asset. Only the listed assets that are active assets of the location and that clients can book count: the
+            other assets of the location are ignored, and so are the listed keys that are not such assets. A key that is not
+            a valid key is refused. It works whatever the business setting "Allow clients to select a date and time, then the
+            available asset" and the role of the user are.
+            With [NextAvailableDayApi::$i_duration](/Wl/Appointment/Book/Schedule/NextAvailableDay.json), only the listed assets that offer that duration count. Without
+            it, the first duration of each asset is used.
+
+            It cannot be combined with [NextAvailableDayApi::$k_service](/Wl/Appointment/Book/Schedule/NextAvailableDay.json), [NextAvailableDayApi::$k_resource](/Wl/Appointment/Book/Schedule/NextAvailableDay.json),
+            [NextAvailableDayApi::$s_appointment](/Wl/Appointment/Book/Schedule/NextAvailableDay.json) or [NextAvailableDayApi::$is_back_to_back](/Wl/Appointment/Book/Schedule/NextAvailableDay.json).
         -
           name: a_staff
           in: query
@@ -100504,6 +100536,28 @@ paths:
         -
           $ref: '#/components/parameters/X-Error-Rules'
         -
+          name: a_resource
+          in: query
+          required: true
+          schema:
+            type: array
+            items:
+              type: string
+          description: |-
+            Keys of the assets to mark the days of. Empty for no list.
+            When it is set, a day is marked as available when at least one listed asset is free on it, without naming the
+            asset. Only the listed assets that are active assets of the location and that clients can book count: the other
+            assets of the location are ignored, and so are the listed keys that are not such assets. A key that is not a
+            valid key is refused. It works whatever the business setting "Allow clients to select a date and time, then the
+            available asset" and the role of the user are.
+            With [Calendar78Api::$i_duration](/Wl/Appointment/Book/Schedule/Calendar78.json), only the listed assets that offer that duration count. Without it, the
+            first duration of each asset is used.
+
+            It cannot be combined with [Calendar78Api::$k_service](/Wl/Appointment/Book/Schedule/Calendar78.json), [Calendar78Api::$k_resource](/Wl/Appointment/Book/Schedule/Calendar78.json),
+            [Calendar78Api::$s_appointment](/Wl/Appointment/Book/Schedule/Calendar78.json) or [Calendar78Api::$is_back_to_back](/Wl/Appointment/Book/Schedule/Calendar78.json).
+            It does not need [Calendar78Api::$is_resource_any](/Wl/Appointment/Book/Schedule/Calendar78.json) or [Calendar78Api::$k_resource_category](/Wl/Appointment/Book/Schedule/Calendar78.json). When
+            they are sent too, only the list limits the assets.
+        -
           name: a_staff
           in: query
           required: true
@@ -100599,6 +100653,7 @@ paths:
             [Calendar78Api::$s_appointment](/Wl/Appointment/Book/Schedule/Calendar78.json) or [Calendar78Api::$is_back_to_back](/Wl/Appointment/Book/Schedule/Calendar78.json).
             With [Calendar78Api::$i_duration](/Wl/Appointment/Book/Schedule/Calendar78.json), only the assets that offer that duration count. Without it, the first
             duration of each asset is used.
+            [Calendar78Api::$a_resource](/Wl/Appointment/Book/Schedule/Calendar78.json) marks the days of the listed assets alone, also without this option.
         -
           name: is_staff
           in: query
@@ -100687,7 +100742,9 @@ paths:
           description: |-
             Key of the asset category that limits [Calendar78Api::$is_resource_any](/Wl/Appointment/Book/Schedule/Calendar78.json) to the assets of that category.
             `'0'` for the assets of all the categories.
-            It may be set only together with [Calendar78Api::$is_resource_any](/Wl/Appointment/Book/Schedule/Calendar78.json).
+            It may be set only together with [Calendar78Api::$is_resource_any](/Wl/Appointment/Book/Schedule/Calendar78.json) or [Calendar78Api::$a_resource](/Wl/Appointment/Book/Schedule/Calendar78.json).
+            When [Calendar78Api::$a_resource](/Wl/Appointment/Book/Schedule/Calendar78.json) is set, the category is still checked, but only the list limits the
+            assets.
         -
           name: k_service
           in: query
@@ -100886,6 +100943,28 @@ paths:
         -
           $ref: '#/components/parameters/X-Error-Rules'
         -
+          name: a_resource
+          in: query
+          required: true
+          schema:
+            type: array
+            items:
+              type: string
+          description: |-
+            Keys of the assets to return the times of. Empty for no list.
+            When it is set, the times are those when at least one listed asset is free, without naming the asset. Only the
+            listed assets that are active assets of the location and that clients can book count: the other assets of the
+            location are ignored, and so are the listed keys that are not such assets. A key that is not a valid key is
+            refused. It works whatever the business setting "Allow clients to select a date and time, then the available
+            asset" and the role of the user are.
+            With [DayTime78Api::$i_duration](/Wl/Appointment/Book/Schedule/DayTime78.json), only the listed assets that offer that duration count. Without it, the
+            first duration of each asset is used.
+
+            It cannot be combined with [DayTime78Api::$k_service](/Wl/Appointment/Book/Schedule/DayTime78.json), [DayTime78Api::$k_resource](/Wl/Appointment/Book/Schedule/DayTime78.json),
+            [DayTime78Api::$s_appointment](/Wl/Appointment/Book/Schedule/DayTime78.json) or [DayTime78Api::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime78.json).
+            It does not need [DayTime78Api::$is_resource_any](/Wl/Appointment/Book/Schedule/DayTime78.json) or [DayTime78Api::$k_resource_category](/Wl/Appointment/Book/Schedule/DayTime78.json). When
+            they are sent too, only the list limits the assets.
+        -
           name: a_staff
           in: query
           required: true
@@ -100973,6 +101052,7 @@ paths:
             [DayTime78Api::$s_appointment](/Wl/Appointment/Book/Schedule/DayTime78.json) or [DayTime78Api::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime78.json).
             With [DayTime78Api::$i_duration](/Wl/Appointment/Book/Schedule/DayTime78.json), only the assets that offer that duration count. Without it, the first
             duration of each asset is used.
+            [DayTime78Api::$a_resource](/Wl/Appointment/Book/Schedule/DayTime78.json) returns the times of the listed assets alone, also without this option.
         -
           name: is_staff
           in: query
@@ -101061,7 +101141,9 @@ paths:
           description: |-
             Key of the asset category that limits [DayTime78Api::$is_resource_any](/Wl/Appointment/Book/Schedule/DayTime78.json) to the assets of that category.
             `'0'` for the assets of all the categories.
-            It may be set only together with [DayTime78Api::$is_resource_any](/Wl/Appointment/Book/Schedule/DayTime78.json).
+            It may be set only together with [DayTime78Api::$is_resource_any](/Wl/Appointment/Book/Schedule/DayTime78.json) or [DayTime78Api::$a_resource](/Wl/Appointment/Book/Schedule/DayTime78.json).
+            When [DayTime78Api::$a_resource](/Wl/Appointment/Book/Schedule/DayTime78.json) is set, the category is still checked, but only the list limits the
+            assets.
         -
           name: k_service
           in: query
@@ -101193,17 +101275,40 @@ paths:
       summary: 'Finds and returns the next available date for appointment booking starting from the given date.'
       description: |-
         Searches forward from the specified start date until it finds a day with at least one available
-         time slot for the given service, location, and optional staff member. Returns the first available
-         date so the client side can pre-select it in the booking calendar. This request may take longer
-         than usual on production and uses an extended execution time limit.
+        time slot for the given service, location, and optional staff member. Returns the first available
+        date so the client side can pre-select it in the booking calendar. This request may take longer
+        than usual on production and uses an extended execution time limit.
 
         On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
         own confirmed bookings of the same service are excluded.
+
+        With a list of assets (`a_resource`) instead of a service or an asset, `dt_next` is the first day, from
+        `dt_date`, when at least one listed asset can be booked, for `i_duration` when it is set.
       tags:
         - Appointments
       parameters:
         -
           $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: a_resource
+          in: query
+          required: true
+          schema:
+            type: array
+            items:
+              type: string
+          description: |-
+            Keys of the assets to find the next available date of. Empty for no list.
+            When it is set, the next available date is the first day when at least one listed asset is free, without naming
+            the asset. Only the listed assets that are active assets of the location and that clients can book count: the
+            other assets of the location are ignored, and so are the listed keys that are not such assets. A key that is not
+            a valid key is refused. It works whatever the business setting "Allow clients to select a date and time, then the
+            available asset" and the role of the user are.
+            With [NextAvailableDayApi::$i_duration](/Wl/Appointment/Book/Schedule/NextAvailableDay.json), only the listed assets that offer that duration count. Without
+            it, the first duration of each asset is used.
+
+            It cannot be combined with [NextAvailableDayApi::$k_service](/Wl/Appointment/Book/Schedule/NextAvailableDay.json), [NextAvailableDayApi::$k_resource](/Wl/Appointment/Book/Schedule/NextAvailableDay.json),
+            [NextAvailableDayApi::$s_appointment](/Wl/Appointment/Book/Schedule/NextAvailableDay.json) or [NextAvailableDayApi::$is_back_to_back](/Wl/Appointment/Book/Schedule/NextAvailableDay.json).
         -
           name: a_staff
           in: query
