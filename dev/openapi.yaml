@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261217152837
+  version: 1.1.20261217193748
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -83322,8 +83322,9 @@ paths:
                       Preview of the note of the visit of this appointment, as the staff see it when they hover over the appointment
                       on the schedule.
 
-                      `null` if the visit has no note, and if the current user may not view the appointment as staff (a client who
-                      reads their own appointment). Otherwise:
+                      `null` if the visit has no note, if the current user may not view the appointment as staff (a client who
+                      reads their own appointment), if the current user is an admin of `WellnessLiving`, and if the current user is
+                      staff who have neither the privilege to view nor the privilege to edit the notes of visits. Otherwise:
                     properties:
                       id_note:
                         $ref: '#/components/schemas/Wl.Visit.Note.Sid.NoteSid'
@@ -93489,9 +93490,7 @@ paths:
                       i_padding_after_hour:
                         type: integer
                         format: int32
-                        description: |-
-                          Hours of the time the asset is blocked after each booking, while `is_padding` is set. From 0 to
-                          RsServiceEditDurationView::HOUR_MAX.
+                        description: 'Hours of the time the asset is blocked after each booking, while `is_padding` is set. From 0 to 8.'
                       i_padding_after_minute:
                         type: integer
                         format: int32
@@ -93499,9 +93498,7 @@ paths:
                       i_padding_before_hour:
                         type: integer
                         format: int32
-                        description: |-
-                          Hours of the time the asset is blocked before each booking, while `is_padding` is set. From 0 to
-                          RsServiceEditDurationView::HOUR_MAX.
+                        description: 'Hours of the time the asset is blocked before each booking, while `is_padding` is set. From 0 to 8.'
                       i_padding_before_minute:
                         type: integer
                         format: int32
@@ -94035,9 +94032,7 @@ paths:
                     i_padding_after_hour:
                       type: integer
                       format: int32
-                      description: |-
-                        Hours of the time the asset is blocked after each booking, while `is_padding` is set. From 0 to
-                        RsServiceEditDurationView::HOUR_MAX.
+                      description: 'Hours of the time the asset is blocked after each booking, while `is_padding` is set. From 0 to 8.'
                     i_padding_after_minute:
                       type: integer
                       format: int32
@@ -94045,9 +94040,7 @@ paths:
                     i_padding_before_hour:
                       type: integer
                       format: int32
-                      description: |-
-                        Hours of the time the asset is blocked before each booking, while `is_padding` is set. From 0 to
-                        RsServiceEditDurationView::HOUR_MAX.
+                      description: 'Hours of the time the asset is blocked before each booking, while `is_padding` is set. From 0 to 8.'
                     i_padding_before_minute:
                       type: integer
                       format: int32
@@ -110725,8 +110718,7 @@ paths:
 
                     One of [ModeSid::MICROSITE](#/components/schemas/Wl.Mode.ModeSid), [ModeSid::MY_PRESENCE_SITE](#/components/schemas/Wl.Mode.ModeSid), [ModeSid::SPA_FRONTEND](#/components/schemas/Wl.Mode.ModeSid),
                     [ModeSid::WEB_FRONTEND](#/components/schemas/Wl.Mode.ModeSid) and [ModeSid::WIDGET](#/components/schemas/Wl.Mode.ModeSid). `null` keeps the mode that the request has by itself.
-                    Any other value is ignored, and the sign-in goes on. The application of Explorer gets
-                    [ModeSid::EXPLORER](#/components/schemas/Wl.Mode.ModeSid) whatever it sends.
+                    Any other value is ignored, and the sign-in goes on.
                 k_business:
                   type: string
                   description: 'Business in which authorization is performed.'
@@ -110788,8 +110780,7 @@ paths:
 
                     One of [ModeSid::MICROSITE](#/components/schemas/Wl.Mode.ModeSid), [ModeSid::MY_PRESENCE_SITE](#/components/schemas/Wl.Mode.ModeSid), [ModeSid::SPA_FRONTEND](#/components/schemas/Wl.Mode.ModeSid),
                     [ModeSid::WEB_FRONTEND](#/components/schemas/Wl.Mode.ModeSid) and [ModeSid::WIDGET](#/components/schemas/Wl.Mode.ModeSid). `null` keeps the mode that the request has by itself.
-                    Any other value is ignored, and the sign-in goes on. The application of Explorer gets
-                    [ModeSid::EXPLORER](#/components/schemas/Wl.Mode.ModeSid) whatever it sends.
+                    Any other value is ignored, and the sign-in goes on.
                 k_business:
                   type: string
                   description: 'Business in which authorization is performed.'
@@ -110858,8 +110849,7 @@ paths:
 
                     One of [ModeSid::MICROSITE](#/components/schemas/Wl.Mode.ModeSid), [ModeSid::MY_PRESENCE_SITE](#/components/schemas/Wl.Mode.ModeSid), [ModeSid::SPA_FRONTEND](#/components/schemas/Wl.Mode.ModeSid),
                     [ModeSid::WEB_FRONTEND](#/components/schemas/Wl.Mode.ModeSid) and [ModeSid::WIDGET](#/components/schemas/Wl.Mode.ModeSid). `null` keeps the mode that the request has by itself.
-                    Any other value is ignored, and the sign-in goes on. The application of Explorer gets
-                    [ModeSid::EXPLORER](#/components/schemas/Wl.Mode.ModeSid) whatever it sends.
+                    Any other value is ignored, and the sign-in goes on.
                 k_business:
                   type: string
                   description: 'Business in which authorization is performed.'
@@ -117078,6 +117068,14 @@ paths:
                       Whether the Password Reset email action is available for this client.
                       `true` if the password reset template is enabled, the client login is not disabled
                       and the client is not a virtual user, `false` otherwise.
+                  is_sms:
+                    type: boolean
+                    description: |-
+                      Whether an SMS can be sent to this client.
+                      `true` if the client has a cell phone number in this business, `false` otherwise.
+                      The phone number itself is not returned. The trial of the business and the SMS A2P registration are not
+                      considered. The flag is returned to any staff member who has access to the client profile, regardless of the
+                      "View client details" privilege.
                   is_welcome:
                     type: boolean
                     description: |-
@@ -117093,6 +117091,7 @@ paths:
                 required:
                   - is_brivo
                   - is_password_reset
+                  - is_sms
                   - is_welcome
                   - is_welcome_sent
         '400':
@@ -117111,7 +117110,8 @@ paths:
       description: |-
         Checks whether the Welcome email, Password Reset email and Brivo mobile pass invitation
         actions are available for the client identified by [QuickContactOptionApi::$k_business](/Wl/Profile/Overview/QuickContact/QuickContactOption.json)
-        and [QuickContactOptionApi::$uid](/Wl/Profile/Overview/QuickContact/QuickContactOption.json).
+        and [QuickContactOptionApi::$uid](/Wl/Profile/Overview/QuickContact/QuickContactOption.json), and whether an SMS can be sent to the client: the client has a cell
+        phone number in this business.
       tags:
         - 'Profile Notifications'
       parameters:
@@ -160741,8 +160741,7 @@ paths:
 
                     One of [ModeSid::MICROSITE](#/components/schemas/Wl.Mode.ModeSid), [ModeSid::MY_PRESENCE_SITE](#/components/schemas/Wl.Mode.ModeSid), [ModeSid::SPA_FRONTEND](#/components/schemas/Wl.Mode.ModeSid),
                     [ModeSid::WEB_FRONTEND](#/components/schemas/Wl.Mode.ModeSid) and [ModeSid::WIDGET](#/components/schemas/Wl.Mode.ModeSid). `null` keeps the mode that the request has by itself.
-                    Any other value is ignored, and the sign-in goes on. The application of Explorer gets
-                    [ModeSid::EXPLORER](#/components/schemas/Wl.Mode.ModeSid) whatever it sends.
+                    Any other value is ignored, and the sign-in goes on.
                 s_otp_code:
                   type: string
                   description: 'Otp code integer that was random generated.'
@@ -176832,29 +176831,19 @@ components:
           US bank debit) fails after the purchase, so that the studio knows that the client owes the amount again.
 
           The class of the email is `Thoth\WlPay\Bank\Fail\Studio\Mail` of SAL, see [RsMailSid::SAL_CLASS](#/components/schemas/RsMailSid). It is a
-          text and not a `@see` link for the reason told at [RsMailSid::PAY_DISPUTE_FUNDS_FAIL](#/components/schemas/RsMailSid).
+          text here and not a `@see` link: SAL is released after the monolith, and a link to a class that does not exist yet
+          fails the documentation check of this class.
         - 228 (`PAY_DISPUTE_FUNDS_FAIL`): Funds of a Stripe dispute must be moved by hand.
 
           Sent to Finance when the recovery of the amount from the studio (the transfer reversal) or the repayment to the
           studio after a won dispute failed.
-
-          The class of the email is `Thoth\WlPay\Dispute\Finance\Mail` of SAL, see [RsMailSid::SAL_CLASS](#/components/schemas/RsMailSid). It is a
-          text here and not a `@see` link: SAL is released after the monolith, and a link to a class that does not exist yet
-          fails the documentation check of this class. TODO wl-86945: replace the text with the links to this class and to
-          its methods that load the data and the information of the email when SAL is on every production.
         - 229 (`PAY_DISPUTE_STUDIO`): A client disputed a payment to the studio.
 
           Sent to the owners of the studio when a client's bank takes back a payment (a chargeback).
-
-          The class of the email is `Thoth\WlPay\Dispute\Studio\Mail` of SAL, see [RsMailSid::SAL_CLASS](#/components/schemas/RsMailSid). TODO wl-86945:
-          replace the text with the links when SAL is on every production, as in [RsMailSid::PAY_DISPUTE_FUNDS_FAIL](#/components/schemas/RsMailSid).
         - 230 (`PAY_DISPUTE_SUPPORT`): A chargeback that Smart Disputes does not take must be contested by Support.
 
           Sent to the group mailbox of Support when a client's bank takes back a payment and Stripe does not submit the
           evidence itself, with the response deadline. The mail to the studio says that Support contests such a dispute.
-
-          The class of the email is `Thoth\WlPay\Dispute\Support\Mail` of SAL, see [RsMailSid::SAL_CLASS](#/components/schemas/RsMailSid). TODO wl-86945:
-          replace the text with the links when SAL is on every production, as in [RsMailSid::PAY_DISPUTE_FUNDS_FAIL](#/components/schemas/RsMailSid).
         - 181 (`PAY_TRANSACTION_FAIL`): Transaction failed.
 
           Sent to support whenever transaction fails.
@@ -177815,32 +177804,22 @@ components:
           US bank debit) fails after the purchase, so that the studio knows that the client owes the amount again.
 
           The class of the email is `Thoth\WlPay\Bank\Fail\Studio\Mail` of SAL, see {@link \RsMailSid::SAL_CLASS}. It is a
-          text and not a `@see` link for the reason told at {@link \RsMailSid::PAY_DISPUTE_FUNDS_FAIL}.
+          text here and not a `@see` link: SAL is released after the monolith, and a link to a class that does not exist yet
+          fails the documentation check of this class.
         - |-
           Funds of a Stripe dispute must be moved by hand.
 
           Sent to Finance when the recovery of the amount from the studio (the transfer reversal) or the repayment to the
           studio after a won dispute failed.
-
-          The class of the email is `Thoth\WlPay\Dispute\Finance\Mail` of SAL, see {@link \RsMailSid::SAL_CLASS}. It is a
-          text here and not a `@see` link: SAL is released after the monolith, and a link to a class that does not exist yet
-          fails the documentation check of this class. TODO wl-86945: replace the text with the links to this class and to
-          its methods that load the data and the information of the email when SAL is on every production.
         - |-
           A client disputed a payment to the studio.
 
           Sent to the owners of the studio when a client's bank takes back a payment (a chargeback).
-
-          The class of the email is `Thoth\WlPay\Dispute\Studio\Mail` of SAL, see {@link \RsMailSid::SAL_CLASS}. TODO wl-86945:
-          replace the text with the links when SAL is on every production, as in {@link \RsMailSid::PAY_DISPUTE_FUNDS_FAIL}.
         - |-
           A chargeback that Smart Disputes does not take must be contested by Support.
 
           Sent to the group mailbox of Support when a client's bank takes back a payment and Stripe does not submit the
           evidence itself, with the response deadline. The mail to the studio says that Support contests such a dispute.
-
-          The class of the email is `Thoth\WlPay\Dispute\Support\Mail` of SAL, see {@link \RsMailSid::SAL_CLASS}. TODO wl-86945:
-          replace the text with the links when SAL is on every production, as in {@link \RsMailSid::PAY_DISPUTE_FUNDS_FAIL}.
         - |-
           Transaction failed.
 
