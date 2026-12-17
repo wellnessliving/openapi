@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261217064350
+  version: 1.1.20261217102854
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -42277,8 +42277,9 @@ paths:
                       Preview of the note of the visit of this appointment, as the staff see it when they hover over the appointment
                       on the schedule.
 
-                      `null` if the visit has no note, and if the current user may not view the appointment as staff (a client who
-                      reads their own appointment). Otherwise:
+                      `null` if the visit has no note, if the current user may not view the appointment as staff (a client who
+                      reads their own appointment), if the current user is an admin of `WellnessLiving`, and if the current user is
+                      staff who have neither the privilege to view nor the privilege to edit the notes of visits. Otherwise:
                     properties:
                       id_note:
                         $ref: '#/components/schemas/Wl.Visit.Note.Sid.NoteSid'
@@ -104459,7 +104460,8 @@ paths:
             type: string
           description: |-
             The location of the new booking. It may differ from the location of the original appointment: the staff member
-            may change any part of the slot before confirming.
+            may change any part of the slot before confirming. It must be a location that the staff member has access to,
+            unless the staff member has the privilege `rs.appointment.period`.
         -
           name: k_visit
           in: query
