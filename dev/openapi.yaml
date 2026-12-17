@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261217090236
+  version: 1.1.20261217140203
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -11811,7 +11811,8 @@ paths:
                     description: |-
                       The postal code.
                       `null` if the field is not sent: an edit keeps the stored value, and a new location gets no postal code.
-                      An empty string removes the stored value.
+                      An empty string removes the stored value, unless the location needs the postal code for Stripe: then the error
+                      `postal-required` is returned, see `post()`.
 
                       In a GET result: the stored value. An empty string if the location has none.
                   text_title:
@@ -12002,6 +12003,10 @@ paths:
         Returns the key of the created or updated location.
         An empty string in [LocationApi::$text_email](/Wl/Location/Location.json), [LocationApi::$text_phone](/Wl/Location/Location.json) or
         [LocationApi::$text_postal](/Wl/Location/Location.json) removes the stored value of that field.
+        A location of a business that takes payments through Stripe, in a country where Stripe requires the postal code,
+        cannot be created or saved without the postal code: the error `postal-required` on
+        [LocationApi::$text_postal](/Wl/Location/Location.json) is returned, also when another field of the general information is edited
+        while the stored postal code is empty.
         Changing or clearing the city, address, mail address, phone, postal code or title of an existing location needs
         the privilege to manage the general information of locations.
 
@@ -12238,7 +12243,8 @@ paths:
                   description: |-
                     The postal code.
                     `null` if the field is not sent: an edit keeps the stored value, and a new location gets no postal code.
-                    An empty string removes the stored value.
+                    An empty string removes the stored value, unless the location needs the postal code for Stripe: then the error
+                    `postal-required` is returned, see `post()`.
 
                     In a GET result: the stored value. An empty string if the location has none.
                 text_title:
@@ -25518,14 +25524,15 @@ paths:
                         type: integer
                         format: int32
                         description: |-
-                          The number of the closed days that match the search and ended before today in the time zone of the
-                          business.
+                          The number of the closed days that match the search and ended before today in the time zones of all
+                          their locations.
                       i_upcoming:
                         type: integer
                         format: int32
                         description: |-
-                          The number of the closed days that match the search and end today or later in the time zone of the
-                          business, those that are running now included.
+                          The number of the closed days that match the search and end today or later in the time zone of at least
+                          one of their locations, those that are running now included. The locations of a closed day of all the
+                          locations are the locations of the business.
                     required:
                       - i_all
                       - i_past
@@ -25592,9 +25599,14 @@ paths:
                         can_edit:
                           type: boolean
                           description: |-
-                            Whether the user may edit and remove the closed day: the user has the access to every location of it,
-                            and to all the locations for a closed day of all the locations or of selected locations none of which is
-                            left.
+                            Whether the user may edit the closed day: the user has the access to every location of it, and to all the
+                            locations for a closed day of all the locations or of selected locations none of which is left.
+                        can_remove:
+                          type: boolean
+                          description: |-
+                            Whether the user may remove the closed day, by the same rule as the removal itself: the user has the
+                            access to every location of it, and for a closed day of all the locations or of selected locations none of
+                            which is left also the access to all the locations and the privilege to edit the business.
                         dl_end:
                           type: string
                           description: 'The last date of the closed day, in the time zone of its locations. For example `2026-12-31`.'
@@ -25615,6 +25627,7 @@ paths:
                         - a_edit
                         - a_location
                         - can_edit
+                        - can_remove
                         - dl_end
                         - dl_start
                         - is_location_all
@@ -25645,7 +25658,7 @@ paths:
         Returns a page of the closed days of the business that were not removed: those of the chosen quick filter that
         match the search, in the chosen order. Also returns the numbers of the closed days of each quick filter that
         match the search, for the counters of the filters. A closed day is listed whatever the access of the user to
-        its locations, and its field `can_edit` tells whether the user may edit and remove it.
+        its locations, and its fields `can_edit` and `can_remove` tell whether the user may edit and remove it.
       tags:
         - Holidays
       parameters:
@@ -43388,7 +43401,9 @@ paths:
                         i_left:
                           type: integer
                           format: int32
-                          description: "The number of visits left on this Purchase Option. This will be `NULL` if there's no limit."
+                          description: |-
+                            The number of visits left on this Purchase Option. This will be `NULL` if there's no limit. Minutes where
+                            the attendance restriction of the Purchase Option that leaves the least counts time; see `sid_limit_unit`.
                         i_order:
                           type: integer
                           format: int32
@@ -43396,7 +43411,9 @@ paths:
                         i_total:
                           type: integer
                           format: int32
-                          description: 'The total visits available from this Purchase Option.'
+                          description: |-
+                            The total visits available from this Purchase Option. The limit in minutes where the attendance restriction
+                            of the Purchase Option that leaves the least counts time; see `sid_limit_unit`.
                         i_visit_return:
                           type: integer
                           format: int32
@@ -43503,6 +43520,13 @@ paths:
                         k_visit:
                           type: string
                           description: 'The key of the visit.'
+                        sid_limit_unit:
+                          type: string
+                          description: |-
+                            The unit of `i_left` and `i_total` (WL-97026): `sessions` where they count visits; `minutes` or `hours`
+                            where the attendance restriction of the Purchase Option counts time, the unit in which its limit is set,
+                            and `minutes` for a time pass (`is_duration_pass`); in both cases `i_left` and `i_total` are minutes.
+                            `sessions` for a visit not paid with a Purchase Option.
                         o_purchase_item:
                           type:
                             - string
@@ -43557,8 +43581,9 @@ paths:
                         text_left:
                           type: string
                           description: |-
-                            The time left on the Purchase Option, in hours and minutes, for example `2 h 25 min`.
-                            An empty string if the Purchase Option is not of type [RsProgramTypeSid::DURATION](#/components/schemas/RsProgramTypeSid), or if it has no
+                            The time left on the Purchase Option, or of its attendance restriction counting time, in hours and minutes,
+                            for example `2 h 25 min`. An empty string if the Purchase Option is not of type
+                            [RsProgramTypeSid::DURATION](#/components/schemas/RsProgramTypeSid) and its attendance restrictions do not count time, or if it has no
                             time limit.
                         text_makeup_pass:
                           type: string
@@ -43695,6 +43720,7 @@ paths:
                         - k_login_promotion
                         - k_login_promotion_spend
                         - k_visit
+                        - sid_limit_unit
                         - o_purchase_item
                         - s_expire
                         - s_firstname
@@ -44119,7 +44145,9 @@ paths:
                         i_left:
                           type: integer
                           format: int32
-                          description: "The number of visits left on this Purchase Option. This will be `NULL` if there's no limit."
+                          description: |-
+                            The number of visits left on this Purchase Option. This will be `NULL` if there's no limit. Minutes where
+                            the attendance restriction of the Purchase Option that leaves the least counts time; see `sid_limit_unit`.
                         i_order:
                           type: integer
                           format: int32
@@ -44127,7 +44155,9 @@ paths:
                         i_total:
                           type: integer
                           format: int32
-                          description: 'The total visits available from this Purchase Option.'
+                          description: |-
+                            The total visits available from this Purchase Option. The limit in minutes where the attendance restriction
+                            of the Purchase Option that leaves the least counts time; see `sid_limit_unit`.
                         i_visit_return:
                           type: integer
                           format: int32
@@ -44234,6 +44264,13 @@ paths:
                         k_visit:
                           type: string
                           description: 'The key of the visit.'
+                        sid_limit_unit:
+                          type: string
+                          description: |-
+                            The unit of `i_left` and `i_total` (WL-97026): `sessions` where they count visits; `minutes` or `hours`
+                            where the attendance restriction of the Purchase Option counts time, the unit in which its limit is set,
+                            and `minutes` for a time pass (`is_duration_pass`); in both cases `i_left` and `i_total` are minutes.
+                            `sessions` for a visit not paid with a Purchase Option.
                         o_purchase_item:
                           type:
                             - string
@@ -44288,8 +44325,9 @@ paths:
                         text_left:
                           type: string
                           description: |-
-                            The time left on the Purchase Option, in hours and minutes, for example `2 h 25 min`.
-                            An empty string if the Purchase Option is not of type [RsProgramTypeSid::DURATION](#/components/schemas/RsProgramTypeSid), or if it has no
+                            The time left on the Purchase Option, or of its attendance restriction counting time, in hours and minutes,
+                            for example `2 h 25 min`. An empty string if the Purchase Option is not of type
+                            [RsProgramTypeSid::DURATION](#/components/schemas/RsProgramTypeSid) and its attendance restrictions do not count time, or if it has no
                             time limit.
                         text_makeup_pass:
                           type: string
@@ -44426,6 +44464,7 @@ paths:
                         - k_login_promotion
                         - k_login_promotion_spend
                         - k_visit
+                        - sid_limit_unit
                         - o_purchase_item
                         - s_expire
                         - s_firstname
@@ -44850,7 +44889,9 @@ paths:
                         i_left:
                           type: integer
                           format: int32
-                          description: "The number of visits left on this Purchase Option. This will be `NULL` if there's no limit."
+                          description: |-
+                            The number of visits left on this Purchase Option. This will be `NULL` if there's no limit. Minutes where
+                            the attendance restriction of the Purchase Option that leaves the least counts time; see `sid_limit_unit`.
                         i_order:
                           type: integer
                           format: int32
@@ -44858,7 +44899,9 @@ paths:
                         i_total:
                           type: integer
                           format: int32
-                          description: 'The total visits available from this Purchase Option.'
+                          description: |-
+                            The total visits available from this Purchase Option. The limit in minutes where the attendance restriction
+                            of the Purchase Option that leaves the least counts time; see `sid_limit_unit`.
                         i_visit_return:
                           type: integer
                           format: int32
@@ -44965,6 +45008,13 @@ paths:
                         k_visit:
                           type: string
                           description: 'The key of the visit.'
+                        sid_limit_unit:
+                          type: string
+                          description: |-
+                            The unit of `i_left` and `i_total` (WL-97026): `sessions` where they count visits; `minutes` or `hours`
+                            where the attendance restriction of the Purchase Option counts time, the unit in which its limit is set,
+                            and `minutes` for a time pass (`is_duration_pass`); in both cases `i_left` and `i_total` are minutes.
+                            `sessions` for a visit not paid with a Purchase Option.
                         o_purchase_item:
                           type:
                             - string
@@ -45019,8 +45069,9 @@ paths:
                         text_left:
                           type: string
                           description: |-
-                            The time left on the Purchase Option, in hours and minutes, for example `2 h 25 min`.
-                            An empty string if the Purchase Option is not of type [RsProgramTypeSid::DURATION](#/components/schemas/RsProgramTypeSid), or if it has no
+                            The time left on the Purchase Option, or of its attendance restriction counting time, in hours and minutes,
+                            for example `2 h 25 min`. An empty string if the Purchase Option is not of type
+                            [RsProgramTypeSid::DURATION](#/components/schemas/RsProgramTypeSid) and its attendance restrictions do not count time, or if it has no
                             time limit.
                         text_makeup_pass:
                           type: string
@@ -45157,6 +45208,7 @@ paths:
                         - k_login_promotion
                         - k_login_promotion_spend
                         - k_visit
+                        - sid_limit_unit
                         - o_purchase_item
                         - s_expire
                         - s_firstname
@@ -45690,7 +45742,9 @@ paths:
                         i_left:
                           type: integer
                           format: int32
-                          description: "The number of visits left on this Purchase Option. This will be `NULL` if there's no limit."
+                          description: |-
+                            The number of visits left on this Purchase Option. This will be `NULL` if there's no limit. Minutes where
+                            the attendance restriction of the Purchase Option that leaves the least counts time; see `sid_limit_unit`.
                         i_order:
                           type: integer
                           format: int32
@@ -45698,7 +45752,9 @@ paths:
                         i_total:
                           type: integer
                           format: int32
-                          description: 'The total visits available from this Purchase Option.'
+                          description: |-
+                            The total visits available from this Purchase Option. The limit in minutes where the attendance restriction
+                            of the Purchase Option that leaves the least counts time; see `sid_limit_unit`.
                         i_visit_return:
                           type: integer
                           format: int32
@@ -45805,6 +45861,13 @@ paths:
                         k_visit:
                           type: string
                           description: 'The key of the visit.'
+                        sid_limit_unit:
+                          type: string
+                          description: |-
+                            The unit of `i_left` and `i_total` (WL-97026): `sessions` where they count visits; `minutes` or `hours`
+                            where the attendance restriction of the Purchase Option counts time, the unit in which its limit is set,
+                            and `minutes` for a time pass (`is_duration_pass`); in both cases `i_left` and `i_total` are minutes.
+                            `sessions` for a visit not paid with a Purchase Option.
                         o_purchase_item:
                           type:
                             - string
@@ -45859,8 +45922,9 @@ paths:
                         text_left:
                           type: string
                           description: |-
-                            The time left on the Purchase Option, in hours and minutes, for example `2 h 25 min`.
-                            An empty string if the Purchase Option is not of type [RsProgramTypeSid::DURATION](#/components/schemas/RsProgramTypeSid), or if it has no
+                            The time left on the Purchase Option, or of its attendance restriction counting time, in hours and minutes,
+                            for example `2 h 25 min`. An empty string if the Purchase Option is not of type
+                            [RsProgramTypeSid::DURATION](#/components/schemas/RsProgramTypeSid) and its attendance restrictions do not count time, or if it has no
                             time limit.
                         text_makeup_pass:
                           type: string
@@ -45997,6 +46061,7 @@ paths:
                         - k_login_promotion
                         - k_login_promotion_spend
                         - k_visit
+                        - sid_limit_unit
                         - o_purchase_item
                         - s_expire
                         - s_firstname
@@ -46421,7 +46486,9 @@ paths:
                         i_left:
                           type: integer
                           format: int32
-                          description: "The number of visits left on this Purchase Option. This will be `NULL` if there's no limit."
+                          description: |-
+                            The number of visits left on this Purchase Option. This will be `NULL` if there's no limit. Minutes where
+                            the attendance restriction of the Purchase Option that leaves the least counts time; see `sid_limit_unit`.
                         i_order:
                           type: integer
                           format: int32
@@ -46429,7 +46496,9 @@ paths:
                         i_total:
                           type: integer
                           format: int32
-                          description: 'The total visits available from this Purchase Option.'
+                          description: |-
+                            The total visits available from this Purchase Option. The limit in minutes where the attendance restriction
+                            of the Purchase Option that leaves the least counts time; see `sid_limit_unit`.
                         i_visit_return:
                           type: integer
                           format: int32
@@ -46536,6 +46605,13 @@ paths:
                         k_visit:
                           type: string
                           description: 'The key of the visit.'
+                        sid_limit_unit:
+                          type: string
+                          description: |-
+                            The unit of `i_left` and `i_total` (WL-97026): `sessions` where they count visits; `minutes` or `hours`
+                            where the attendance restriction of the Purchase Option counts time, the unit in which its limit is set,
+                            and `minutes` for a time pass (`is_duration_pass`); in both cases `i_left` and `i_total` are minutes.
+                            `sessions` for a visit not paid with a Purchase Option.
                         o_purchase_item:
                           type:
                             - string
@@ -46590,8 +46666,9 @@ paths:
                         text_left:
                           type: string
                           description: |-
-                            The time left on the Purchase Option, in hours and minutes, for example `2 h 25 min`.
-                            An empty string if the Purchase Option is not of type [RsProgramTypeSid::DURATION](#/components/schemas/RsProgramTypeSid), or if it has no
+                            The time left on the Purchase Option, or of its attendance restriction counting time, in hours and minutes,
+                            for example `2 h 25 min`. An empty string if the Purchase Option is not of type
+                            [RsProgramTypeSid::DURATION](#/components/schemas/RsProgramTypeSid) and its attendance restrictions do not count time, or if it has no
                             time limit.
                         text_makeup_pass:
                           type: string
@@ -46728,6 +46805,7 @@ paths:
                         - k_login_promotion
                         - k_login_promotion_spend
                         - k_visit
+                        - sid_limit_unit
                         - o_purchase_item
                         - s_expire
                         - s_firstname
@@ -47152,7 +47230,9 @@ paths:
                         i_left:
                           type: integer
                           format: int32
-                          description: "The number of visits left on this Purchase Option. This will be `NULL` if there's no limit."
+                          description: |-
+                            The number of visits left on this Purchase Option. This will be `NULL` if there's no limit. Minutes where
+                            the attendance restriction of the Purchase Option that leaves the least counts time; see `sid_limit_unit`.
                         i_order:
                           type: integer
                           format: int32
@@ -47160,7 +47240,9 @@ paths:
                         i_total:
                           type: integer
                           format: int32
-                          description: 'The total visits available from this Purchase Option.'
+                          description: |-
+                            The total visits available from this Purchase Option. The limit in minutes where the attendance restriction
+                            of the Purchase Option that leaves the least counts time; see `sid_limit_unit`.
                         i_visit_return:
                           type: integer
                           format: int32
@@ -47267,6 +47349,13 @@ paths:
                         k_visit:
                           type: string
                           description: 'The key of the visit.'
+                        sid_limit_unit:
+                          type: string
+                          description: |-
+                            The unit of `i_left` and `i_total` (WL-97026): `sessions` where they count visits; `minutes` or `hours`
+                            where the attendance restriction of the Purchase Option counts time, the unit in which its limit is set,
+                            and `minutes` for a time pass (`is_duration_pass`); in both cases `i_left` and `i_total` are minutes.
+                            `sessions` for a visit not paid with a Purchase Option.
                         o_purchase_item:
                           type:
                             - string
@@ -47321,8 +47410,9 @@ paths:
                         text_left:
                           type: string
                           description: |-
-                            The time left on the Purchase Option, in hours and minutes, for example `2 h 25 min`.
-                            An empty string if the Purchase Option is not of type [RsProgramTypeSid::DURATION](#/components/schemas/RsProgramTypeSid), or if it has no
+                            The time left on the Purchase Option, or of its attendance restriction counting time, in hours and minutes,
+                            for example `2 h 25 min`. An empty string if the Purchase Option is not of type
+                            [RsProgramTypeSid::DURATION](#/components/schemas/RsProgramTypeSid) and its attendance restrictions do not count time, or if it has no
                             time limit.
                         text_makeup_pass:
                           type: string
@@ -47459,6 +47549,7 @@ paths:
                         - k_login_promotion
                         - k_login_promotion_spend
                         - k_visit
+                        - sid_limit_unit
                         - o_purchase_item
                         - s_expire
                         - s_firstname
@@ -50405,17 +50496,34 @@ paths:
                         i_limit:
                           type: integer
                           format: int32
-                          description: 'The number of sessions that may be booked during this period.'
+                          description: 'The number of sessions that may be booked during this period. Minutes when `sid_limit_unit` counts time.'
                         i_remain:
                           type: integer
                           format: int32
-                          description: 'The number of sessions that remain available.'
+                          description: |-
+                            The number of sessions that remain available, never more than the sessions left on the purchase. Minutes
+                            when `sid_limit_unit` counts time, not compared with the sessions left.
+                        sid_limit_unit:
+                          type: string
+                          description: |-
+                            The unit of `i_limit` and `i_remain`: `sessions` where the restriction counts visits, `minutes` or `hours`
+                            where it counts time (the unit in which its limit is set; `i_limit` and `i_remain` are minutes in both).
+                        i_remain_minute:
+                          type:
+                            - integer
+                            - 'null'
+                          format: int32
+                          description: |-
+                            The whole minutes left of a restriction counting time, `0` where more time was used than allowed. `null`
+                            where the restriction counts visits.
                         s_date:
                           type: string
                           description: 'The name of the period type.'
                       required:
                         - i_limit
                         - i_remain
+                        - sid_limit_unit
+                        - i_remain_minute
                         - s_date
                   a_tax:
                     type: array
@@ -50487,7 +50595,8 @@ paths:
                     description: |-
                       Displays the number of minutes of sessions that were booked by this promotion.
                       `0` if the purchase is not a time-based promotion, that is, a promotion whose program is of the
-                      [RsProgramTypeSid::DURATION](#/components/schemas/RsProgramTypeSid) type.
+                      [RsProgramTypeSid::DURATION](#/components/schemas/RsProgramTypeSid) type, or a membership with a restriction that counts time (`sid_limit_unit`
+                      of [PurchaseElementApi::$a_restrict](/Wl/Profile/Purchase/PurchaseElement.json)).
                   i_buy:
                     type: integer
                     format: int32
@@ -50537,7 +50646,8 @@ paths:
                     description: |-
                       The number of minutes the user has already used with this purchase of this promotion.
                       `0` if the purchase is not a time-based promotion, that is, a promotion whose program is of the
-                      [RsProgramTypeSid::DURATION](#/components/schemas/RsProgramTypeSid) type.
+                      [RsProgramTypeSid::DURATION](#/components/schemas/RsProgramTypeSid) type, or a membership with a restriction that counts time (`sid_limit_unit`
+                      of [PurchaseElementApi::$a_restrict](/Wl/Profile/Purchase/PurchaseElement.json)).
                   id_activation:
                     $ref: '#/components/schemas/RsActivationSid'
                     description: 'Activation mode. One on [RsActivationSid](#/components/schemas/RsActivationSid) constants. This field is only added for promotions.'
@@ -50811,8 +50921,8 @@ paths:
       summary: 'Retrieves information about 1 purchase item.'
       description: |-
         Loads the full details of a single purchase item for display on the client profile, including
-         pricing, discounts, taxes, refunds, and current status. The item can be identified by
-         purchase item key, redemption code, or login promotion key.
+        pricing, discounts, taxes, refunds, and current status. The item can be identified by
+        purchase item key, redemption code, or login promotion key.
       tags:
         - Profile
       parameters:
@@ -51996,17 +52106,34 @@ paths:
                         i_limit:
                           type: integer
                           format: int32
-                          description: 'The number of sessions that may be booked during this period.'
+                          description: 'The number of sessions that may be booked during this period. Minutes when `sid_limit_unit` counts time.'
                         i_remain:
                           type: integer
                           format: int32
-                          description: 'The number of sessions that remain available.'
+                          description: |-
+                            The number of sessions that remain available, never more than the sessions left on the purchase. Minutes
+                            when `sid_limit_unit` counts time, not compared with the sessions left.
+                        sid_limit_unit:
+                          type: string
+                          description: |-
+                            The unit of `i_limit` and `i_remain`: `sessions` where the restriction counts visits, `minutes` or `hours`
+                            where it counts time (the unit in which its limit is set; `i_limit` and `i_remain` are minutes in both).
+                        i_remain_minute:
+                          type:
+                            - integer
+                            - 'null'
+                          format: int32
+                          description: |-
+                            The whole minutes left of a restriction counting time, `0` where more time was used than allowed. `null`
+                            where the restriction counts visits.
                         text_date:
                           type: string
                           description: 'The name of the period type.'
                       required:
                         - i_limit
                         - i_remain
+                        - sid_limit_unit
+                        - i_remain_minute
                         - text_date
                   a_restrict_log:
                     type: array
@@ -52037,7 +52164,9 @@ paths:
                             i_add:
                               type: integer
                               format: int32
-                              description: 'The number of visits added for the period according to the number of its active days.'
+                              description: |-
+                                The number of visits added for the period according to the number of its active days. Minutes where
+                                `sid_limit_unit` counts time, as are `i_rollup`, `i_rollup_total` and `i_use`.
                             i_day_active:
                               type: integer
                               format: int32
@@ -52078,7 +52207,7 @@ paths:
                         i_limit:
                           type: integer
                           format: int32
-                          description: 'The number of visits that the client can use in a period.'
+                          description: 'The number of visits that the client can use in a period. Minutes where `sid_limit_unit` counts time.'
                         i_period:
                           type: integer
                           format: int32
@@ -52103,6 +52232,12 @@ paths:
                         is_visit_conversion:
                           type: boolean
                           description: '`true` if the visits can be used after the purchase option expires. `false` otherwise.'
+                        sid_limit_unit:
+                          type: string
+                          description: |-
+                            The unit of the visit limit (WL-97026): `sessions` where it counts visits, `minutes` or `hours` where it
+                            counts time (the unit in which the limit is set); the numbers of the limit and of its periods are minutes
+                            in both.
                         text_calculate:
                           type: string
                           description: 'The title of `id_calculate`.'
@@ -52119,6 +52254,7 @@ paths:
                         - is_roll_over_expire
                         - is_roll_over_hold
                         - is_visit_conversion
+                        - sid_limit_unit
                         - text_calculate
                         - text_duration
                   a_tax:
@@ -52675,8 +52811,8 @@ paths:
       summary: 'Retrieves information about 1 purchase item.'
       description: |-
         Loads the full details of a single purchase item for display on the client profile, including
-         pricing, discounts, taxes, refunds, and current status. The item can be identified by
-         purchase item key, redemption code, or login promotion key.
+        pricing, discounts, taxes, refunds, and current status. The item can be identified by
+        purchase item key, redemption code, or login promotion key.
       tags:
         - Profile
       parameters:
@@ -64220,6 +64356,75 @@ paths:
                         description: |-
                           This applies to enrollment/event items.
                           `true` if the item is a ticketed event, `false` otherwise.
+                      a_visit_limit:
+                        type: object
+                        description: |-
+                          This applies to purchase options. The attendance restrictions of the purchase option, an empty array if it
+                          has none. Each element contains the following keys:
+                        properties:
+                          dt_from:
+                            type: string
+                            description: 'The local date from which the restriction is counted, in MySQL format. Empty if it is not set.'
+                          i_limit:
+                            type: integer
+                            format: int32
+                            description: 'The number of visits every `i_period`. Minutes where `sid_limit_unit` counts time.'
+                          i_period:
+                            type: integer
+                            format: int32
+                            description: 'The number of periods of `id_period` in one period of the restriction.'
+                          i_roll_over_cap:
+                            type: integer
+                            format: int32
+                            description: 'The limit of the rolled-over visits. Minutes where `sid_limit_unit` counts time.'
+                          i_roll_over_expire:
+                            type: integer
+                            format: int32
+                            description: 'The number of periods of `id_roll_over_expire` after which the rolled-over visits expire.'
+                          id_limit_cycle:
+                            $ref: '#/components/schemas/Wl.Promotion.Edit.Limit.Cycle.Sid'
+                            description: 'The type of the cycle of the restriction. One of [Sid](#/components/schemas/Wl.Promotion.Edit.Limit.Cycle.Sid) constants.'
+                          id_period:
+                            $ref: '#/components/schemas/ADurationSid'
+                            description: 'The period of the restriction. One of [ADurationSid](#/components/schemas/ADurationSid) constants.'
+                          id_roll_over_expire:
+                            $ref: '#/components/schemas/ADurationSid'
+                            description: 'The period of `i_roll_over_expire`. One of [ADurationSid](#/components/schemas/ADurationSid) constants, `0` if it is not set.'
+                          is_reconcile_visit:
+                            type: boolean
+                            description: '`true` if the unpaid visits are paid off when the restriction resets, `false` otherwise.'
+                          is_roll_over_expire:
+                            type: boolean
+                            description: '`true` if the rolled-over visits expire, `false` otherwise.'
+                          is_roll_over_renew:
+                            type: boolean
+                            description: '`true` if the visits are rolled over upon auto-renew, `false` otherwise.'
+                          is_rollup:
+                            type: boolean
+                            description: '`true` if the visits left are rolled over to the next period, `false` otherwise.'
+                          is_visit_conversion:
+                            type: boolean
+                            description: '`true` if the visits left can be used after the purchase option expires, `false` otherwise.'
+                          sid_limit_unit:
+                            type: string
+                            description: |-
+                              The unit of the restriction (WL-97026): `sessions` where it counts visits, `minutes` or `hours` where it
+                              counts time (the unit in which its limit is set; `i_limit` and `i_roll_over_cap` are minutes in both).
+                        required:
+                          - dt_from
+                          - i_limit
+                          - i_period
+                          - i_roll_over_cap
+                          - i_roll_over_expire
+                          - id_limit_cycle
+                          - id_period
+                          - id_roll_over_expire
+                          - is_reconcile_visit
+                          - is_roll_over_expire
+                          - is_roll_over_renew
+                          - is_rollup
+                          - is_visit_conversion
+                          - sid_limit_unit
                       a_tickets:
                         type: object
                         description: |-
@@ -64254,6 +64459,7 @@ paths:
                       - id_duration_type
                       - is_price_breakdown
                       - is_ticket
+                      - a_visit_limit
                       - a_tickets
                   a_guest_pass:
                     type: object
@@ -64516,6 +64722,75 @@ paths:
                               description: |-
                                 This applies to enrollment/event items.
                                 `true` if the item is a ticketed event, `false` otherwise.
+                            a_visit_limit:
+                              type: object
+                              description: |-
+                                This applies to purchase options. The attendance restrictions of the purchase option, an empty array if it
+                                has none. Each element contains the following keys:
+                              properties:
+                                dt_from:
+                                  type: string
+                                  description: 'The local date from which the restriction is counted, in MySQL format. Empty if it is not set.'
+                                i_limit:
+                                  type: integer
+                                  format: int32
+                                  description: 'The number of visits every `i_period`. Minutes where `sid_limit_unit` counts time.'
+                                i_period:
+                                  type: integer
+                                  format: int32
+                                  description: 'The number of periods of `id_period` in one period of the restriction.'
+                                i_roll_over_cap:
+                                  type: integer
+                                  format: int32
+                                  description: 'The limit of the rolled-over visits. Minutes where `sid_limit_unit` counts time.'
+                                i_roll_over_expire:
+                                  type: integer
+                                  format: int32
+                                  description: 'The number of periods of `id_roll_over_expire` after which the rolled-over visits expire.'
+                                id_limit_cycle:
+                                  $ref: '#/components/schemas/Wl.Promotion.Edit.Limit.Cycle.Sid'
+                                  description: 'The type of the cycle of the restriction. One of [Sid](#/components/schemas/Wl.Promotion.Edit.Limit.Cycle.Sid) constants.'
+                                id_period:
+                                  $ref: '#/components/schemas/ADurationSid'
+                                  description: 'The period of the restriction. One of [ADurationSid](#/components/schemas/ADurationSid) constants.'
+                                id_roll_over_expire:
+                                  $ref: '#/components/schemas/ADurationSid'
+                                  description: 'The period of `i_roll_over_expire`. One of [ADurationSid](#/components/schemas/ADurationSid) constants, `0` if it is not set.'
+                                is_reconcile_visit:
+                                  type: boolean
+                                  description: '`true` if the unpaid visits are paid off when the restriction resets, `false` otherwise.'
+                                is_roll_over_expire:
+                                  type: boolean
+                                  description: '`true` if the rolled-over visits expire, `false` otherwise.'
+                                is_roll_over_renew:
+                                  type: boolean
+                                  description: '`true` if the visits are rolled over upon auto-renew, `false` otherwise.'
+                                is_rollup:
+                                  type: boolean
+                                  description: '`true` if the visits left are rolled over to the next period, `false` otherwise.'
+                                is_visit_conversion:
+                                  type: boolean
+                                  description: '`true` if the visits left can be used after the purchase option expires, `false` otherwise.'
+                                sid_limit_unit:
+                                  type: string
+                                  description: |-
+                                    The unit of the restriction (WL-97026): `sessions` where it counts visits, `minutes` or `hours` where it
+                                    counts time (the unit in which its limit is set; `i_limit` and `i_roll_over_cap` are minutes in both).
+                              required:
+                                - dt_from
+                                - i_limit
+                                - i_period
+                                - i_roll_over_cap
+                                - i_roll_over_expire
+                                - id_limit_cycle
+                                - id_period
+                                - id_roll_over_expire
+                                - is_reconcile_visit
+                                - is_roll_over_expire
+                                - is_roll_over_renew
+                                - is_rollup
+                                - is_visit_conversion
+                                - sid_limit_unit
                             a_tickets:
                               type: object
                               description: |-
@@ -64550,6 +64825,7 @@ paths:
                             - id_duration_type
                             - is_price_breakdown
                             - is_ticket
+                            - a_visit_limit
                             - a_tickets
                         a_guest_pass:
                           type: object
@@ -65291,6 +65567,75 @@ paths:
                         description: |-
                           This applies to enrollment/event items.
                           `true` if the item is a ticketed event, `false` otherwise.
+                      a_visit_limit:
+                        type: object
+                        description: |-
+                          This applies to purchase options. The attendance restrictions of the purchase option, an empty array if it
+                          has none. Each element contains the following keys:
+                        properties:
+                          dt_from:
+                            type: string
+                            description: 'The local date from which the restriction is counted, in MySQL format. Empty if it is not set.'
+                          i_limit:
+                            type: integer
+                            format: int32
+                            description: 'The number of visits every `i_period`. Minutes where `sid_limit_unit` counts time.'
+                          i_period:
+                            type: integer
+                            format: int32
+                            description: 'The number of periods of `id_period` in one period of the restriction.'
+                          i_roll_over_cap:
+                            type: integer
+                            format: int32
+                            description: 'The limit of the rolled-over visits. Minutes where `sid_limit_unit` counts time.'
+                          i_roll_over_expire:
+                            type: integer
+                            format: int32
+                            description: 'The number of periods of `id_roll_over_expire` after which the rolled-over visits expire.'
+                          id_limit_cycle:
+                            $ref: '#/components/schemas/Wl.Promotion.Edit.Limit.Cycle.Sid'
+                            description: 'The type of the cycle of the restriction. One of [Sid](#/components/schemas/Wl.Promotion.Edit.Limit.Cycle.Sid) constants.'
+                          id_period:
+                            $ref: '#/components/schemas/ADurationSid'
+                            description: 'The period of the restriction. One of [ADurationSid](#/components/schemas/ADurationSid) constants.'
+                          id_roll_over_expire:
+                            $ref: '#/components/schemas/ADurationSid'
+                            description: 'The period of `i_roll_over_expire`. One of [ADurationSid](#/components/schemas/ADurationSid) constants, `0` if it is not set.'
+                          is_reconcile_visit:
+                            type: boolean
+                            description: '`true` if the unpaid visits are paid off when the restriction resets, `false` otherwise.'
+                          is_roll_over_expire:
+                            type: boolean
+                            description: '`true` if the rolled-over visits expire, `false` otherwise.'
+                          is_roll_over_renew:
+                            type: boolean
+                            description: '`true` if the visits are rolled over upon auto-renew, `false` otherwise.'
+                          is_rollup:
+                            type: boolean
+                            description: '`true` if the visits left are rolled over to the next period, `false` otherwise.'
+                          is_visit_conversion:
+                            type: boolean
+                            description: '`true` if the visits left can be used after the purchase option expires, `false` otherwise.'
+                          sid_limit_unit:
+                            type: string
+                            description: |-
+                              The unit of the restriction (WL-97026): `sessions` where it counts visits, `minutes` or `hours` where it
+                              counts time (the unit in which its limit is set; `i_limit` and `i_roll_over_cap` are minutes in both).
+                        required:
+                          - dt_from
+                          - i_limit
+                          - i_period
+                          - i_roll_over_cap
+                          - i_roll_over_expire
+                          - id_limit_cycle
+                          - id_period
+                          - id_roll_over_expire
+                          - is_reconcile_visit
+                          - is_roll_over_expire
+                          - is_roll_over_renew
+                          - is_rollup
+                          - is_visit_conversion
+                          - sid_limit_unit
                       a_tickets:
                         type: object
                         description: |-
@@ -65325,6 +65670,7 @@ paths:
                       - id_duration_type
                       - is_price_breakdown
                       - is_ticket
+                      - a_visit_limit
                       - a_tickets
                   a_guest_pass:
                     type: object
@@ -65587,6 +65933,75 @@ paths:
                               description: |-
                                 This applies to enrollment/event items.
                                 `true` if the item is a ticketed event, `false` otherwise.
+                            a_visit_limit:
+                              type: object
+                              description: |-
+                                This applies to purchase options. The attendance restrictions of the purchase option, an empty array if it
+                                has none. Each element contains the following keys:
+                              properties:
+                                dt_from:
+                                  type: string
+                                  description: 'The local date from which the restriction is counted, in MySQL format. Empty if it is not set.'
+                                i_limit:
+                                  type: integer
+                                  format: int32
+                                  description: 'The number of visits every `i_period`. Minutes where `sid_limit_unit` counts time.'
+                                i_period:
+                                  type: integer
+                                  format: int32
+                                  description: 'The number of periods of `id_period` in one period of the restriction.'
+                                i_roll_over_cap:
+                                  type: integer
+                                  format: int32
+                                  description: 'The limit of the rolled-over visits. Minutes where `sid_limit_unit` counts time.'
+                                i_roll_over_expire:
+                                  type: integer
+                                  format: int32
+                                  description: 'The number of periods of `id_roll_over_expire` after which the rolled-over visits expire.'
+                                id_limit_cycle:
+                                  $ref: '#/components/schemas/Wl.Promotion.Edit.Limit.Cycle.Sid'
+                                  description: 'The type of the cycle of the restriction. One of [Sid](#/components/schemas/Wl.Promotion.Edit.Limit.Cycle.Sid) constants.'
+                                id_period:
+                                  $ref: '#/components/schemas/ADurationSid'
+                                  description: 'The period of the restriction. One of [ADurationSid](#/components/schemas/ADurationSid) constants.'
+                                id_roll_over_expire:
+                                  $ref: '#/components/schemas/ADurationSid'
+                                  description: 'The period of `i_roll_over_expire`. One of [ADurationSid](#/components/schemas/ADurationSid) constants, `0` if it is not set.'
+                                is_reconcile_visit:
+                                  type: boolean
+                                  description: '`true` if the unpaid visits are paid off when the restriction resets, `false` otherwise.'
+                                is_roll_over_expire:
+                                  type: boolean
+                                  description: '`true` if the rolled-over visits expire, `false` otherwise.'
+                                is_roll_over_renew:
+                                  type: boolean
+                                  description: '`true` if the visits are rolled over upon auto-renew, `false` otherwise.'
+                                is_rollup:
+                                  type: boolean
+                                  description: '`true` if the visits left are rolled over to the next period, `false` otherwise.'
+                                is_visit_conversion:
+                                  type: boolean
+                                  description: '`true` if the visits left can be used after the purchase option expires, `false` otherwise.'
+                                sid_limit_unit:
+                                  type: string
+                                  description: |-
+                                    The unit of the restriction (WL-97026): `sessions` where it counts visits, `minutes` or `hours` where it
+                                    counts time (the unit in which its limit is set; `i_limit` and `i_roll_over_cap` are minutes in both).
+                              required:
+                                - dt_from
+                                - i_limit
+                                - i_period
+                                - i_roll_over_cap
+                                - i_roll_over_expire
+                                - id_limit_cycle
+                                - id_period
+                                - id_roll_over_expire
+                                - is_reconcile_visit
+                                - is_roll_over_expire
+                                - is_roll_over_renew
+                                - is_rollup
+                                - is_visit_conversion
+                                - sid_limit_unit
                             a_tickets:
                               type: object
                               description: |-
@@ -65621,6 +66036,7 @@ paths:
                             - id_duration_type
                             - is_price_breakdown
                             - is_ticket
+                            - a_visit_limit
                             - a_tickets
                         a_guest_pass:
                           type: object
@@ -74565,7 +74981,7 @@ paths:
                             i_limit:
                               type: integer
                               format: int32
-                              description: 'The quantity of sessions every `i_period`.'
+                              description: 'The quantity of sessions every `i_period`. Minutes where `sid_limit_unit` counts time.'
                             i_period:
                               type: integer
                               format: int32
@@ -74573,7 +74989,7 @@ paths:
                             i_roll_over_cap:
                               type: integer
                               format: int32
-                              description: 'The limit number of rollover sessions.'
+                              description: 'The limit number of rollover sessions. Minutes where `sid_limit_unit` counts time.'
                             i_roll_over_expire:
                               type: integer
                               format: int32
@@ -74607,6 +75023,11 @@ paths:
                             is_visit_conversion:
                               type: boolean
                               description: 'Determines whether to convert remaining visits.'
+                            sid_limit_unit:
+                              type: string
+                              description: |-
+                                The unit of the restriction (WL-97026): `sessions` where it counts visits, `minutes` or `hours` where it
+                                counts time (the unit in which its limit is set; `i_limit` and `i_roll_over_cap` are minutes in both).
                           required:
                             - i_limit
                             - i_period
@@ -74619,6 +75040,7 @@ paths:
                             - is_roll_over_renew
                             - is_rollup
                             - is_visit_conversion
+                            - sid_limit_unit
                         dl_expire:
                           type: string
                           description: |-
@@ -99180,7 +99602,10 @@ paths:
         '500':
           $ref: '#/components/responses/500'
       summary: 'Removes a closed day.'
-      description: 'Removes the closed day of the business. The visits that the closed day canceled stay canceled.'
+      description: |-
+        Removes the closed day of the business. The visits that the closed day canceled stay canceled. The user must have
+        the access to every location of the closed day, and for a closed day of all the locations also the access to
+        all the locations and the privilege to edit the business.
       tags:
         - Holidays
       parameters:
@@ -99292,6 +99717,16 @@ paths:
                       keeps the stored list of an edited closed day, and gives a new closed day an empty one.
                     items:
                       type: string
+                  can_business_scale:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the current user may close the whole business, all of its locations.
+
+                      `false` if the business has several locations and the user may not manage all of them: such a user closes the
+                      selected locations only, and `post()` refuses a closed day of the whole business. `null`
+                      only in a request that is not a `get`: `get()` always sets it.
                   dl_end:
                     type:
                       - string
@@ -99513,9 +99948,9 @@ paths:
       summary: 'Returns a closed day.'
       description: |-
         Returns the dates, the title, the locations and the classes, the events and the services of the closed day, and
-        the default texts that inform the clients about the cancellation of their visits. Without the key of a closed
-        day returns the values of a new closed day: today, for the whole business, cancelling all the classes, the
-        events and the services.
+        the default texts that inform the clients about the cancellation of their visits, and whether the user may close
+        the whole business. Without the key of a closed day returns the values of a new closed day: today, for the whole
+        business, cancelling all the classes, the events and the services.
       tags:
         - Holidays
       parameters:
@@ -104861,17 +105296,33 @@ paths:
                               i_limit:
                                 type: integer
                                 format: int32
-                                description: 'The count of possible visits.'
+                                description: 'The count of possible visits. Minutes where `sid_limit_unit` counts time.'
                               i_remain:
                                 type: integer
                                 format: int32
-                                description: 'The count of remaining visits.'
+                                description: 'The count of remaining visits. Minutes where `sid_limit_unit` counts time.'
+                              sid_limit_unit:
+                                type: string
+                                description: |-
+                                  The unit of `i_limit` and `i_remain`: `sessions` where the restriction counts visits, `minutes` or
+                                  `hours` where it counts time (the unit in which its limit is set; `i_limit` and `i_remain` are minutes
+                                  in both).
+                              i_remain_minute:
+                                type:
+                                  - integer
+                                  - 'null'
+                                format: int32
+                                description: |-
+                                  The whole minutes left of a restriction counting time, `0` where more time was used than allowed.
+                                  `null` where the restriction counts visits.
                               s_date:
                                 type: string
                                 description: 'The calendar period name.'
                             required:
                               - i_limit
                               - i_remain
+                              - sid_limit_unit
+                              - i_remain_minute
                               - s_date
                           has_visit_past:
                             type: boolean
@@ -104925,12 +105376,26 @@ paths:
                           is_last_use:
                             type: boolean
                             description: 'If `true`, the promotion has a usage limit and no remaining visits. Otherwise, this will be `false`.'
+                          is_limit_time:
+                            type: boolean
+                            description: 'If `true`, a calendar restriction of the promotion counts time (WL-97026). Otherwise, this will be `false`.'
                           is_package:
                             type: boolean
                             description: 'If `true`, the promotion is a package. Otherwise, this will be `false`.'
+                          is_remain_pass:
+                            type: boolean
+                            description: |-
+                              If `true`, the promotion is a session pass with a limit of visits whose calendar restrictions count time
+                                (WL-97026): its visits left are shown above its restrictions. Otherwise, this will be `false`.
                           is_restrict_multiply:
                             type: boolean
                             description: "If `true`, there's more than one calendar restriction on the pass. Otherwise, this will be `false`."
+                          is_usage_time:
+                            type: boolean
+                            description: |-
+                              If `true`, the promotion is a membership whose calendar restrictions count time (WL-97026): its booked and
+                                used time (`text_book_duration`, `text_use_duration`) are shown instead of the counts. Otherwise, this will
+                                be `false`.
                           k_login_promotion:
                             type: string
                             description: 'The login promotion key.'
@@ -104999,8 +105464,11 @@ paths:
                           - i_visit_past
                           - id_program_type
                           - is_last_use
+                          - is_limit_time
                           - is_package
+                          - is_remain_pass
                           - is_restrict_multiply
+                          - is_usage_time
                           - k_login_promotion
                           - s_remain_measure
                           - show_remain
@@ -118194,8 +118662,8 @@ paths:
 
                       The rules are ready to use: they are built for the terms the business has chosen, with the singular, the plural
                       and the article of every word, so the client does not need [CustomTermsApi::$a_term_option](/Wl/Business/Custom/Terms/CustomTerms.json) to apply them.
-                      The list is empty if every term of the business is the system default (or the business does not exist): then
-                      there is nothing to replace and the texts are shown as they are.
+                      The list is empty if every term of the business is the system default (or the business does not exist), or if the
+                      business does not use its own words now: then there is nothing to replace and the texts are shown as they are.
 
                       How to apply the rules to a text:
                       - The terms are English words, so apply the rules only to texts in English. Never apply them to a translation
@@ -118281,8 +118749,11 @@ paths:
                   a_term_option:
                     type: array
                     description: |-
-                      Current value of every term slot. Returned by `get()`, posted to
-                      `post()` to save.
+                      Current value of every term slot whose word is a word of the list of the term. Returned by
+                      `get()`, posted to `post()` to save.
+
+                      A term whose word is typed by a person has no entry here: its word is in [CustomTermsApi::$a_term_word](/Wl/Business/Custom/Terms/CustomTerms.json).
+                      While the business does not use its own words, every term has the word of WellnessLiving.
                     items:
                       type: object
                       properties:
@@ -118292,16 +118763,65 @@ paths:
                         id_term_option:
                           $ref: '#/components/schemas/Wl.Business.Custom.Terms.ClientTermOptionSid'
                           description: |-
-                            Selected custom term option. Sid class depends on `id_term`
+                            Selected option of the list. Sid class depends on `id_term`
                             (e.g. for [CustomTermSid::CLIENT](#/components/schemas/Wl.Business.Custom.Terms.CustomTermSid), this is one of [ClientTermOptionSid](#/components/schemas/Wl.Business.Custom.Terms.ClientTermOptionSid) constants).
-
-                            `null` if the slot has no customization - the business-type default, or the system default
-                            if the business type has none either, applies.
                       required:
                         - id_term
+                  a_term_word:
+                    type: array
+                    description: |-
+                      The words of the terms with their forms: one entry per term and language whose word differs from the word of
+                      WellnessLiving, a word of the list or a word typed by a person. Returned by `get()`, posted
+                      to `post()` to save.
+
+                      Empty while the business does not use its own words.
+                    items:
+                      type: object
+                      properties:
+                        id_term:
+                          $ref: '#/components/schemas/Wl.Business.Custom.Terms.CustomTermSid'
+                          description: 'Term. One of [CustomTermSid](#/components/schemas/Wl.Business.Custom.Terms.CustomTermSid) constants.'
+                        s_article:
+                          type:
+                            - string
+                            - 'null'
+                          description: |-
+                            The indefinite article of the word: `a` or `an`.
+
+                            In a save it is optional: if it is not given, the article of the same word saved before is kept, and for a new
+                            word it is suggested by the first letter of the word (`an` before a vowel letter).
+                        s_language:
+                          type: string
+                          description: 'The language of the word: `en`. Only English words are accepted now.'
+                        s_many:
+                          type:
+                            - string
+                            - 'null'
+                          description: |-
+                            The plural of the word ("Athletes").
+
+                            In a save it is optional for the word saved before, which keeps its plural, and required for a new word typed by
+                            a person. 1 to 50 characters: letters, spaces, hyphens and apostrophes.
+                        s_one:
+                          type: string
+                          description: |-
+                            The singular of the word ("Athlete"). 1 to 50 characters: letters, spaces, hyphens and apostrophes; the spaces at
+                            both ends are removed. A word of the list of the term, in any case, is saved as that word of the list, with its
+                            own plural and article.
+                      required:
+                        - id_term
+                        - s_language
+                        - s_one
+                  s_version:
+                    type: string
+                    description: |-
+                      The version of the words in use. It changes whenever a word in use changes, so a client can tell whether the
+                      words it keeps are still current.
                 required:
                   - a_rule
                   - a_term_option
+                  - a_term_word
+                  - s_version
         '400':
           $ref: '#/components/responses/400'
         '401':
@@ -118314,18 +118834,18 @@ paths:
           $ref: '#/components/responses/422'
         '500':
           $ref: '#/components/responses/500'
-      summary: 'Returns the current value of every term slot of [CustomTermsApi::$k_business](/Wl/Business/Custom/Terms/CustomTerms.json).'
+      summary: 'Returns the current words of every term slot of [CustomTermsApi::$k_business](/Wl/Business/Custom/Terms/CustomTerms.json).'
       description: |-
         No access check - the terms a business picked (e.g. "Session" instead of "Class") are not sensitive, and
         public-facing pages (the booking widget, for example) need them to render their own wording for a client
         who is not signed in.
 
         Also returns [CustomTermsApi::$a_rule](/Wl/Business/Custom/Terms/CustomTerms.json), the ready rules that apply the terms to the English texts of a
-        client of the API. The rules are as public as the terms they are built from.
+        client of the API, and [CustomTermsApi::$s_version](/Wl/Business/Custom/Terms/CustomTerms.json), the version of the words. The rules are as public as
+        the terms they are built from.
 
-        While the feature is disabled for the business, the saved terms (the preset of its business type is saved at
-        the creation of the business whether the feature is on or not) are not shown: every term has the platform
-        option, and there are no rules.
+        While the business does not use its own words (it has not set them up or has turned them off), every term has
+        the word of WellnessLiving, [CustomTermsApi::$a_term_word](/Wl/Business/Custom/Terms/CustomTerms.json) is empty, and there are no rules.
       tags:
         - 'Custom Terms'
       parameters:
@@ -118359,13 +118879,19 @@ paths:
           $ref: '#/components/responses/422'
         '500':
           $ref: '#/components/responses/500'
-      summary: 'Saves [CustomTermsApi::$a_term_option](/Wl/Business/Custom/Terms/CustomTerms.json) as the custom terms of [CustomTermsApi::$k_business](/Wl/Business/Custom/Terms/CustomTerms.json).'
+      summary: |-
+        Saves [CustomTermsApi::$a_term_option](/Wl/Business/Custom/Terms/CustomTerms.json) and [CustomTermsApi::$a_term_word](/Wl/Business/Custom/Terms/CustomTerms.json) as the custom terms of
+        [CustomTermsApi::$k_business](/Wl/Business/Custom/Terms/CustomTerms.json), and puts the words in use.
       description: |-
-        Validates every posted term slot and its selected option, then writes. A save may post only some of the slots:
-        the slots that are not posted keep their current words. Each posted slot is checked against the other posted
-        slots and against the current terms of the business (the saved words, and the platform words of the slots
-        that were never saved): two terms may not share a word, except [CustomTermSid::APPOINTMENT](#/components/schemas/Wl.Business.Custom.Terms.CustomTermSid) and
-        [CustomTermSid::CLASS_TERM](#/components/schemas/Wl.Business.Custom.Terms.CustomTermSid).
+        A save may post only some of the slots: the slots that are not posted keep their current words. A slot is posted
+        once, in one of the two fields; a slot posted in both is accepted only with the same word. A new word typed by a
+        person needs its plural; its article, if not given, is suggested by the first letter. A posted word that is
+        the word saved before keeps the plural and the article that are not posted. A word of the list of a term, posted
+        in [CustomTermsApi::$a_term_word](/Wl/Business/Custom/Terms/CustomTerms.json), is that word of the list, with its own plural and article.
+
+        Each posted slot is checked against the other posted slots and against the current terms of the business (the
+        saved words, and the platform words of the slots that were never saved): two terms may not share a word,
+        compared without the case, except [CustomTermSid::APPOINTMENT](#/components/schemas/Wl.Business.Custom.Terms.CustomTermSid) and [CustomTermSid::CLASS_TERM](#/components/schemas/Wl.Business.Custom.Terms.CustomTermSid).
       tags:
         - 'Custom Terms'
       parameters:
@@ -118388,8 +118914,11 @@ paths:
                 a_term_option:
                   type: array
                   description: |-
-                    Current value of every term slot. Returned by `get()`, posted to
-                    `post()` to save.
+                    Current value of every term slot whose word is a word of the list of the term. Returned by
+                    `get()`, posted to `post()` to save.
+
+                    A term whose word is typed by a person has no entry here: its word is in [CustomTermsApi::$a_term_word](/Wl/Business/Custom/Terms/CustomTerms.json).
+                    While the business does not use its own words, every term has the word of WellnessLiving.
                   items:
                     type: object
                     properties:
@@ -118399,15 +118928,58 @@ paths:
                       id_term_option:
                         $ref: '#/components/schemas/Wl.Business.Custom.Terms.ClientTermOptionSid'
                         description: |-
-                          Selected custom term option. Sid class depends on `id_term`
+                          Selected option of the list. Sid class depends on `id_term`
                           (e.g. for [CustomTermSid::CLIENT](#/components/schemas/Wl.Business.Custom.Terms.CustomTermSid), this is one of [ClientTermOptionSid](#/components/schemas/Wl.Business.Custom.Terms.ClientTermOptionSid) constants).
-
-                          `null` if the slot has no customization - the business-type default, or the system default
-                          if the business type has none either, applies.
                     required:
                       - id_term
+                a_term_word:
+                  type: array
+                  description: |-
+                    The words of the terms with their forms: one entry per term and language whose word differs from the word of
+                    WellnessLiving, a word of the list or a word typed by a person. Returned by `get()`, posted
+                    to `post()` to save.
+
+                    Empty while the business does not use its own words.
+                  items:
+                    type: object
+                    properties:
+                      id_term:
+                        $ref: '#/components/schemas/Wl.Business.Custom.Terms.CustomTermSid'
+                        description: 'Term. One of [CustomTermSid](#/components/schemas/Wl.Business.Custom.Terms.CustomTermSid) constants.'
+                      s_article:
+                        type:
+                          - string
+                          - 'null'
+                        description: |-
+                          The indefinite article of the word: `a` or `an`.
+
+                          In a save it is optional: if it is not given, the article of the same word saved before is kept, and for a new
+                          word it is suggested by the first letter of the word (`an` before a vowel letter).
+                      s_language:
+                        type: string
+                        description: 'The language of the word: `en`. Only English words are accepted now.'
+                      s_many:
+                        type:
+                          - string
+                          - 'null'
+                        description: |-
+                          The plural of the word ("Athletes").
+
+                          In a save it is optional for the word saved before, which keeps its plural, and required for a new word typed by
+                          a person. 1 to 50 characters: letters, spaces, hyphens and apostrophes.
+                      s_one:
+                        type: string
+                        description: |-
+                          The singular of the word ("Athlete"). 1 to 50 characters: letters, spaces, hyphens and apostrophes; the spaces at
+                          both ends are removed. A word of the list of the term, in any case, is saved as that word of the list, with its
+                          own plural and article.
+                    required:
+                      - id_term
+                      - s_language
+                      - s_one
               required:
                 - a_term_option
+                - a_term_word
       x-rate-limit:
         -
           limit: 200000
@@ -123698,12 +124270,46 @@ paths:
                               type: integer
                               format: int32
                               description: 'The number of remaining visits for the shortest restriction period.'
+                            is_limit_time:
+                              type: boolean
+                              description: '`true` if the restriction counts time.'
+                            sid_limit_unit:
+                              type: string
+                              description: |-
+                                The unit of `i_limit` and `i_remain`: `sessions` where the restriction counts visits, `minutes` or
+                                `hours` where it counts time (the unit in which its limit is set; `i_limit` and `i_remain` are minutes
+                                in both).
+                            i_remain_minute:
+                              type:
+                                - integer
+                                - 'null'
+                              format: int32
+                              description: |-
+                                The whole minutes left of a restriction counting time, `0` where more time was used than allowed.
+                                `null` where the restriction counts visits.
+                            text_limit:
+                              type: string
+                              description: 'The limit in hours and minutes, for example `6 h`. Empty if the restriction counts visits.'
+                            text_remain:
+                              type: string
+                              description: 'The remaining in hours and minutes, for example `2 h 25 min`. Empty if the restriction counts visits.'
+                            text_remain_aria:
+                              type: string
+                              description: |-
+                                The same as `text_remain`, in words for screen readers, for example `2 hours 25 minutes`. Empty if the
+                                restriction counts visits.
                             text_restriction:
                               type: string
                               description: 'The description of the shortest restriction period (for example "this week" or "for a 4 day period").'
                           required:
                             - i_limit
                             - i_remain
+                            - is_limit_time
+                            - sid_limit_unit
+                            - i_remain_minute
+                            - text_limit
+                            - text_remain
+                            - text_remain_aria
                             - text_restriction
                         a_restrict_data:
                           type: object
@@ -123731,6 +124337,34 @@ paths:
                               description: |-
                                 The number of attended sessions before the last renewal.
                                 This will be `0` if there aren't any sessions before the last renewal or the Purchase Option doesn't auto-renew.
+                            is_limit_time:
+                              type: boolean
+                              description: '`true` if the restriction counts time.'
+                            sid_limit_unit:
+                              type: string
+                              description: |-
+                                The unit of `i_limit` and `i_remain`: `sessions` where the restriction counts visits, `minutes` or
+                                `hours` where it counts time (the unit in which its limit is set; `i_limit` and `i_remain` are minutes
+                                in both).
+                            i_remain_minute:
+                              type:
+                                - integer
+                                - 'null'
+                              format: int32
+                              description: |-
+                                The whole minutes left of a restriction counting time, `0` where more time was used than allowed.
+                                `null` where the restriction counts visits.
+                            text_limit:
+                              type: string
+                              description: 'The limit in hours and minutes, for example `6 h`. Empty if the restriction counts visits.'
+                            text_remain:
+                              type: string
+                              description: 'The remaining in hours and minutes, for example `2 h 25 min`. Empty if the restriction counts visits.'
+                            text_remain_aria:
+                              type: string
+                              description: |-
+                                The same as `text_remain`, in words for screen readers, for example `2 hours 25 minutes`. Empty if the
+                                restriction counts visits.
                             text_restriction:
                               type: string
                               description: 'The description of restriction period (for example "this week" or "for a 4 day period").'
@@ -123740,6 +124374,12 @@ paths:
                             - i_remain
                             - i_use
                             - i_visit_past
+                            - is_limit_time
+                            - sid_limit_unit
+                            - i_remain_minute
+                            - text_limit
+                            - text_remain
+                            - text_remain_aria
                             - text_restriction
                         i_limit:
                           type: integer
@@ -124095,15 +124735,15 @@ paths:
 
             Note:
             * It makes sense if for all clients the list is loaded within
-                 the same pair [PurchaseApi::$dt_date_gmt](/Wl/Book/Process/Purchase/Purchase.json) and [PurchaseApi::$k_class_period](/Wl/Book/Process/Purchase/Purchase.json).
+            the same pair [PurchaseApi::$dt_date_gmt](/Wl/Book/Process/Purchase/Purchase.json) and [PurchaseApi::$k_class_period](/Wl/Book/Process/Purchase/Purchase.json).
             * If promotions are shared, the system will try to determine if there are enough sessions left for the next
-                 client who has the same promotion.
+            client who has the same promotion.
             * A very simple check is carried out based on a comparison of the remaining sessions for the promotion
-                 with the number of times it was selected.
+            with the number of times it was selected.
             * Can affect the list of available login promotions [PurchaseApi::$a_login_promotion](/Wl/Book/Process/Purchase/Purchase.json).
-                 If a given client is eligible for such a promotion, but the remaining sessions (minus those previously
-                 selected) in it do not allow it to be applied to the selected session, then such promotion will simply
-                 not be returned for the client.
+            If a given client is eligible for such a promotion, but the remaining sessions (minus those previously
+            selected) in it do not allow it to be applied to the selected session, then such promotion will simply
+            not be returned for the client.
             * The order of clients across all APIs must be the same to guarantee their results.
 
             Each element has the following structure:
@@ -124349,12 +124989,46 @@ paths:
                               type: integer
                               format: int32
                               description: 'The number of remaining visits for the shortest restriction period.'
+                            is_limit_time:
+                              type: boolean
+                              description: '`true` if the restriction counts time.'
+                            sid_limit_unit:
+                              type: string
+                              description: |-
+                                The unit of `i_limit` and `i_remain`: `sessions` where the restriction counts visits, `minutes` or
+                                `hours` where it counts time (the unit in which its limit is set; `i_limit` and `i_remain` are minutes
+                                in both).
+                            i_remain_minute:
+                              type:
+                                - integer
+                                - 'null'
+                              format: int32
+                              description: |-
+                                The whole minutes left of a restriction counting time, `0` where more time was used than allowed.
+                                `null` where the restriction counts visits.
+                            text_limit:
+                              type: string
+                              description: 'The limit in hours and minutes, for example `6 h`. Empty if the restriction counts visits.'
+                            text_remain:
+                              type: string
+                              description: 'The remaining in hours and minutes, for example `2 h 25 min`. Empty if the restriction counts visits.'
+                            text_remain_aria:
+                              type: string
+                              description: |-
+                                The same as `text_remain`, in words for screen readers, for example `2 hours 25 minutes`. Empty if the
+                                restriction counts visits.
                             text_restriction:
                               type: string
                               description: 'The description of the shortest restriction period (for example "this week" or "for a 4 day period").'
                           required:
                             - i_limit
                             - i_remain
+                            - is_limit_time
+                            - sid_limit_unit
+                            - i_remain_minute
+                            - text_limit
+                            - text_remain
+                            - text_remain_aria
                             - text_restriction
                         a_restrict_data:
                           type: object
@@ -124382,6 +125056,34 @@ paths:
                               description: |-
                                 The number of attended sessions before the last renewal.
                                 This will be `0` if there aren't any sessions before the last renewal or the Purchase Option doesn't auto-renew.
+                            is_limit_time:
+                              type: boolean
+                              description: '`true` if the restriction counts time.'
+                            sid_limit_unit:
+                              type: string
+                              description: |-
+                                The unit of `i_limit` and `i_remain`: `sessions` where the restriction counts visits, `minutes` or
+                                `hours` where it counts time (the unit in which its limit is set; `i_limit` and `i_remain` are minutes
+                                in both).
+                            i_remain_minute:
+                              type:
+                                - integer
+                                - 'null'
+                              format: int32
+                              description: |-
+                                The whole minutes left of a restriction counting time, `0` where more time was used than allowed.
+                                `null` where the restriction counts visits.
+                            text_limit:
+                              type: string
+                              description: 'The limit in hours and minutes, for example `6 h`. Empty if the restriction counts visits.'
+                            text_remain:
+                              type: string
+                              description: 'The remaining in hours and minutes, for example `2 h 25 min`. Empty if the restriction counts visits.'
+                            text_remain_aria:
+                              type: string
+                              description: |-
+                                The same as `text_remain`, in words for screen readers, for example `2 hours 25 minutes`. Empty if the
+                                restriction counts visits.
                             text_restriction:
                               type: string
                               description: 'The description of restriction period (for example "this week" or "for a 4 day period").'
@@ -124391,6 +125093,12 @@ paths:
                             - i_remain
                             - i_use
                             - i_visit_past
+                            - is_limit_time
+                            - sid_limit_unit
+                            - i_remain_minute
+                            - text_limit
+                            - text_remain
+                            - text_remain_aria
                             - text_restriction
                         i_limit:
                           type: integer
@@ -124745,15 +125453,15 @@ paths:
 
             Note:
             * It makes sense if for all clients the list is loaded within
-                 the same pair [PurchaseApi::$dt_date_gmt](/Wl/Book/Process/Purchase/Purchase.json) and [PurchaseApi::$k_class_period](/Wl/Book/Process/Purchase/Purchase.json).
+            the same pair [PurchaseApi::$dt_date_gmt](/Wl/Book/Process/Purchase/Purchase.json) and [PurchaseApi::$k_class_period](/Wl/Book/Process/Purchase/Purchase.json).
             * If promotions are shared, the system will try to determine if there are enough sessions left for the next
-                 client who has the same promotion.
+            client who has the same promotion.
             * A very simple check is carried out based on a comparison of the remaining sessions for the promotion
-                 with the number of times it was selected.
+            with the number of times it was selected.
             * Can affect the list of available login promotions [PurchaseApi::$a_login_promotion](/Wl/Book/Process/Purchase/Purchase.json).
-                 If a given client is eligible for such a promotion, but the remaining sessions (minus those previously
-                 selected) in it do not allow it to be applied to the selected session, then such promotion will simply
-                 not be returned for the client.
+            If a given client is eligible for such a promotion, but the remaining sessions (minus those previously
+            selected) in it do not allow it to be applied to the selected session, then such promotion will simply
+            not be returned for the client.
             * The order of clients across all APIs must be the same to guarantee their results.
 
             Each element has the following structure:
@@ -131641,6 +132349,12 @@ paths:
                     is_cancel_resource:
                       type: boolean
                       description: 'Cancel resources for modified classes. Used in [RsClassModifyStepSid::CLIENT](#/components/schemas/RsClassModifyStepSid).'
+                    is_remove:
+                      type: boolean
+                      description: |-
+                        Remove the clients from the changed sessions: their reservations and the wait list are cancelled. Used in
+                        [RsClassModifyStepSid::CLIENT](#/components/schemas/RsClassModifyStepSid). Missing means `false`: when one session of a session-by-session event
+                        moves to another date, its clients are kept on the new date.
                     show_canceled_class:
                       type: boolean
                       description: 'Show canceled classes in the result list. Used in [RsClassModifyStepSid::CONFIRM](#/components/schemas/RsClassModifyStepSid).'
@@ -131654,6 +132368,7 @@ paths:
                     - is_inform_mail_staff
                     - is_inform_sms_staff
                     - is_cancel_resource
+                    - is_remove
                     - show_canceled_class
               required:
                 - a_set
@@ -138580,17 +139295,40 @@ paths:
       summary: 'Finds and returns the next available date for appointment booking starting from the given date.'
       description: |-
         Searches forward from the specified start date until it finds a day with at least one available
-         time slot for the given service, location, and optional staff member. Returns the first available
-         date so the client side can pre-select it in the booking calendar. This request may take longer
-         than usual on production and uses an extended execution time limit.
+        time slot for the given service, location, and optional staff member. Returns the first available
+        date so the client side can pre-select it in the booking calendar. This request may take longer
+        than usual on production and uses an extended execution time limit.
 
         On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
         own confirmed bookings of the same service are excluded.
+
+        With a list of assets (`a_resource`) instead of a service or an asset, `dt_next` is the first day, from
+        `dt_date`, when at least one listed asset can be booked, for `i_duration` when it is set.
       tags:
         - Appointments
       parameters:
         -
           $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: a_resource
+          in: query
+          required: true
+          schema:
+            type: array
+            items:
+              type: string
+          description: |-
+            Keys of the assets to find the next available date of. Empty for no list.
+            When it is set, the next available date is the first day when at least one listed asset is free, without naming
+            the asset. Only the listed assets that are active assets of the location and that clients can book count: the
+            other assets of the location are ignored, and so are the listed keys that are not such assets. A key that is not
+            a valid key is refused. It works whatever the business setting "Allow clients to select a date and time, then the
+            available asset" and the role of the user are.
+            With [NextAvailableDayApi::$i_duration](/Wl/Appointment/Book/Schedule/NextAvailableDay.json), only the listed assets that offer that duration count. Without
+            it, the first duration of each asset is used.
+
+            It cannot be combined with [NextAvailableDayApi::$k_service](/Wl/Appointment/Book/Schedule/NextAvailableDay.json), [NextAvailableDayApi::$k_resource](/Wl/Appointment/Book/Schedule/NextAvailableDay.json),
+            [NextAvailableDayApi::$s_appointment](/Wl/Appointment/Book/Schedule/NextAvailableDay.json) or [NextAvailableDayApi::$is_back_to_back](/Wl/Appointment/Book/Schedule/NextAvailableDay.json).
         -
           name: a_staff
           in: query
@@ -139088,6 +139826,28 @@ paths:
         -
           $ref: '#/components/parameters/X-Error-Rules'
         -
+          name: a_resource
+          in: query
+          required: true
+          schema:
+            type: array
+            items:
+              type: string
+          description: |-
+            Keys of the assets to mark the days of. Empty for no list.
+            When it is set, a day is marked as available when at least one listed asset is free on it, without naming the
+            asset. Only the listed assets that are active assets of the location and that clients can book count: the other
+            assets of the location are ignored, and so are the listed keys that are not such assets. A key that is not a
+            valid key is refused. It works whatever the business setting "Allow clients to select a date and time, then the
+            available asset" and the role of the user are.
+            With [Calendar78Api::$i_duration](/Wl/Appointment/Book/Schedule/Calendar78.json), only the listed assets that offer that duration count. Without it, the
+            first duration of each asset is used.
+
+            It cannot be combined with [Calendar78Api::$k_service](/Wl/Appointment/Book/Schedule/Calendar78.json), [Calendar78Api::$k_resource](/Wl/Appointment/Book/Schedule/Calendar78.json),
+            [Calendar78Api::$s_appointment](/Wl/Appointment/Book/Schedule/Calendar78.json) or [Calendar78Api::$is_back_to_back](/Wl/Appointment/Book/Schedule/Calendar78.json).
+            It does not need [Calendar78Api::$is_resource_any](/Wl/Appointment/Book/Schedule/Calendar78.json) or [Calendar78Api::$k_resource_category](/Wl/Appointment/Book/Schedule/Calendar78.json). When
+            they are sent too, only the list limits the assets.
+        -
           name: a_staff
           in: query
           required: true
@@ -139183,6 +139943,7 @@ paths:
             [Calendar78Api::$s_appointment](/Wl/Appointment/Book/Schedule/Calendar78.json) or [Calendar78Api::$is_back_to_back](/Wl/Appointment/Book/Schedule/Calendar78.json).
             With [Calendar78Api::$i_duration](/Wl/Appointment/Book/Schedule/Calendar78.json), only the assets that offer that duration count. Without it, the first
             duration of each asset is used.
+            [Calendar78Api::$a_resource](/Wl/Appointment/Book/Schedule/Calendar78.json) marks the days of the listed assets alone, also without this option.
         -
           name: is_same_time
           in: query
@@ -139301,7 +140062,9 @@ paths:
           description: |-
             Key of the asset category that limits [Calendar78Api::$is_resource_any](/Wl/Appointment/Book/Schedule/Calendar78.json) to the assets of that category.
             `'0'` for the assets of all the categories.
-            It may be set only together with [Calendar78Api::$is_resource_any](/Wl/Appointment/Book/Schedule/Calendar78.json).
+            It may be set only together with [Calendar78Api::$is_resource_any](/Wl/Appointment/Book/Schedule/Calendar78.json) or [Calendar78Api::$a_resource](/Wl/Appointment/Book/Schedule/Calendar78.json).
+            When [Calendar78Api::$a_resource](/Wl/Appointment/Book/Schedule/Calendar78.json) is set, the category is still checked, but only the list limits the
+            assets.
         -
           name: k_service
           in: query
@@ -139517,6 +140280,28 @@ paths:
         -
           $ref: '#/components/parameters/X-Error-Rules'
         -
+          name: a_resource
+          in: query
+          required: true
+          schema:
+            type: array
+            items:
+              type: string
+          description: |-
+            Keys of the assets to return the times of. Empty for no list.
+            When it is set, the times are those when at least one listed asset is free, without naming the asset. Only the
+            listed assets that are active assets of the location and that clients can book count: the other assets of the
+            location are ignored, and so are the listed keys that are not such assets. A key that is not a valid key is
+            refused. It works whatever the business setting "Allow clients to select a date and time, then the available
+            asset" and the role of the user are.
+            With [DayTime78Api::$i_duration](/Wl/Appointment/Book/Schedule/DayTime78.json), only the listed assets that offer that duration count. Without it, the
+            first duration of each asset is used.
+
+            It cannot be combined with [DayTime78Api::$k_service](/Wl/Appointment/Book/Schedule/DayTime78.json), [DayTime78Api::$k_resource](/Wl/Appointment/Book/Schedule/DayTime78.json),
+            [DayTime78Api::$s_appointment](/Wl/Appointment/Book/Schedule/DayTime78.json) or [DayTime78Api::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime78.json).
+            It does not need [DayTime78Api::$is_resource_any](/Wl/Appointment/Book/Schedule/DayTime78.json) or [DayTime78Api::$k_resource_category](/Wl/Appointment/Book/Schedule/DayTime78.json). When
+            they are sent too, only the list limits the assets.
+        -
           name: a_staff
           in: query
           required: true
@@ -139604,6 +140389,7 @@ paths:
             [DayTime78Api::$s_appointment](/Wl/Appointment/Book/Schedule/DayTime78.json) or [DayTime78Api::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime78.json).
             With [DayTime78Api::$i_duration](/Wl/Appointment/Book/Schedule/DayTime78.json), only the assets that offer that duration count. Without it, the first
             duration of each asset is used.
+            [DayTime78Api::$a_resource](/Wl/Appointment/Book/Schedule/DayTime78.json) returns the times of the listed assets alone, also without this option.
         -
           name: is_same_time
           in: query
@@ -139722,7 +140508,9 @@ paths:
           description: |-
             Key of the asset category that limits [DayTime78Api::$is_resource_any](/Wl/Appointment/Book/Schedule/DayTime78.json) to the assets of that category.
             `'0'` for the assets of all the categories.
-            It may be set only together with [DayTime78Api::$is_resource_any](/Wl/Appointment/Book/Schedule/DayTime78.json).
+            It may be set only together with [DayTime78Api::$is_resource_any](/Wl/Appointment/Book/Schedule/DayTime78.json) or [DayTime78Api::$a_resource](/Wl/Appointment/Book/Schedule/DayTime78.json).
+            When [DayTime78Api::$a_resource](/Wl/Appointment/Book/Schedule/DayTime78.json) is set, the category is still checked, but only the list limits the
+            assets.
         -
           name: k_service
           in: query
@@ -139870,17 +140658,40 @@ paths:
       summary: 'Finds and returns the next available date for appointment booking starting from the given date.'
       description: |-
         Searches forward from the specified start date until it finds a day with at least one available
-         time slot for the given service, location, and optional staff member. Returns the first available
-         date so the client side can pre-select it in the booking calendar. This request may take longer
-         than usual on production and uses an extended execution time limit.
+        time slot for the given service, location, and optional staff member. Returns the first available
+        date so the client side can pre-select it in the booking calendar. This request may take longer
+        than usual on production and uses an extended execution time limit.
 
         On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
         own confirmed bookings of the same service are excluded.
+
+        With a list of assets (`a_resource`) instead of a service or an asset, `dt_next` is the first day, from
+        `dt_date`, when at least one listed asset can be booked, for `i_duration` when it is set.
       tags:
         - Appointments
       parameters:
         -
           $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: a_resource
+          in: query
+          required: true
+          schema:
+            type: array
+            items:
+              type: string
+          description: |-
+            Keys of the assets to find the next available date of. Empty for no list.
+            When it is set, the next available date is the first day when at least one listed asset is free, without naming
+            the asset. Only the listed assets that are active assets of the location and that clients can book count: the
+            other assets of the location are ignored, and so are the listed keys that are not such assets. A key that is not
+            a valid key is refused. It works whatever the business setting "Allow clients to select a date and time, then the
+            available asset" and the role of the user are.
+            With [NextAvailableDayApi::$i_duration](/Wl/Appointment/Book/Schedule/NextAvailableDay.json), only the listed assets that offer that duration count. Without
+            it, the first duration of each asset is used.
+
+            It cannot be combined with [NextAvailableDayApi::$k_service](/Wl/Appointment/Book/Schedule/NextAvailableDay.json), [NextAvailableDayApi::$k_resource](/Wl/Appointment/Book/Schedule/NextAvailableDay.json),
+            [NextAvailableDayApi::$s_appointment](/Wl/Appointment/Book/Schedule/NextAvailableDay.json) or [NextAvailableDayApi::$is_back_to_back](/Wl/Appointment/Book/Schedule/NextAvailableDay.json).
         -
           name: a_staff
           in: query
@@ -140392,6 +141203,28 @@ paths:
         -
           $ref: '#/components/parameters/X-Error-Rules'
         -
+          name: a_resource
+          in: query
+          required: true
+          schema:
+            type: array
+            items:
+              type: string
+          description: |-
+            Keys of the assets to mark the days of. Empty for no list.
+            When it is set, a day is marked as available when at least one listed asset is free on it, without naming the
+            asset. Only the listed assets that are active assets of the location and that clients can book count: the other
+            assets of the location are ignored, and so are the listed keys that are not such assets. A key that is not a
+            valid key is refused. It works whatever the business setting "Allow clients to select a date and time, then the
+            available asset" and the role of the user are.
+            With [Calendar78Api::$i_duration](/Wl/Appointment/Book/Schedule/Calendar78.json), only the listed assets that offer that duration count. Without it, the
+            first duration of each asset is used.
+
+            It cannot be combined with [Calendar78Api::$k_service](/Wl/Appointment/Book/Schedule/Calendar78.json), [Calendar78Api::$k_resource](/Wl/Appointment/Book/Schedule/Calendar78.json),
+            [Calendar78Api::$s_appointment](/Wl/Appointment/Book/Schedule/Calendar78.json) or [Calendar78Api::$is_back_to_back](/Wl/Appointment/Book/Schedule/Calendar78.json).
+            It does not need [Calendar78Api::$is_resource_any](/Wl/Appointment/Book/Schedule/Calendar78.json) or [Calendar78Api::$k_resource_category](/Wl/Appointment/Book/Schedule/Calendar78.json). When
+            they are sent too, only the list limits the assets.
+        -
           name: a_staff
           in: query
           required: true
@@ -140513,6 +141346,7 @@ paths:
             [Calendar78Api::$s_appointment](/Wl/Appointment/Book/Schedule/Calendar78.json) or [Calendar78Api::$is_back_to_back](/Wl/Appointment/Book/Schedule/Calendar78.json).
             With [Calendar78Api::$i_duration](/Wl/Appointment/Book/Schedule/Calendar78.json), only the assets that offer that duration count. Without it, the first
             duration of each asset is used.
+            [Calendar78Api::$a_resource](/Wl/Appointment/Book/Schedule/Calendar78.json) marks the days of the listed assets alone, also without this option.
         -
           name: is_same_time
           in: query
@@ -140631,7 +141465,9 @@ paths:
           description: |-
             Key of the asset category that limits [Calendar78Api::$is_resource_any](/Wl/Appointment/Book/Schedule/Calendar78.json) to the assets of that category.
             `'0'` for the assets of all the categories.
-            It may be set only together with [Calendar78Api::$is_resource_any](/Wl/Appointment/Book/Schedule/Calendar78.json).
+            It may be set only together with [Calendar78Api::$is_resource_any](/Wl/Appointment/Book/Schedule/Calendar78.json) or [Calendar78Api::$a_resource](/Wl/Appointment/Book/Schedule/Calendar78.json).
+            When [Calendar78Api::$a_resource](/Wl/Appointment/Book/Schedule/Calendar78.json) is set, the category is still checked, but only the list limits the
+            assets.
         -
           name: k_service
           in: query
@@ -140847,6 +141683,28 @@ paths:
         -
           $ref: '#/components/parameters/X-Error-Rules'
         -
+          name: a_resource
+          in: query
+          required: true
+          schema:
+            type: array
+            items:
+              type: string
+          description: |-
+            Keys of the assets to return the times of. Empty for no list.
+            When it is set, the times are those when at least one listed asset is free, without naming the asset. Only the
+            listed assets that are active assets of the location and that clients can book count: the other assets of the
+            location are ignored, and so are the listed keys that are not such assets. A key that is not a valid key is
+            refused. It works whatever the business setting "Allow clients to select a date and time, then the available
+            asset" and the role of the user are.
+            With [DayTime78Api::$i_duration](/Wl/Appointment/Book/Schedule/DayTime78.json), only the listed assets that offer that duration count. Without it, the
+            first duration of each asset is used.
+
+            It cannot be combined with [DayTime78Api::$k_service](/Wl/Appointment/Book/Schedule/DayTime78.json), [DayTime78Api::$k_resource](/Wl/Appointment/Book/Schedule/DayTime78.json),
+            [DayTime78Api::$s_appointment](/Wl/Appointment/Book/Schedule/DayTime78.json) or [DayTime78Api::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime78.json).
+            It does not need [DayTime78Api::$is_resource_any](/Wl/Appointment/Book/Schedule/DayTime78.json) or [DayTime78Api::$k_resource_category](/Wl/Appointment/Book/Schedule/DayTime78.json). When
+            they are sent too, only the list limits the assets.
+        -
           name: a_staff
           in: query
           required: true
@@ -140960,6 +141818,7 @@ paths:
             [DayTime78Api::$s_appointment](/Wl/Appointment/Book/Schedule/DayTime78.json) or [DayTime78Api::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime78.json).
             With [DayTime78Api::$i_duration](/Wl/Appointment/Book/Schedule/DayTime78.json), only the assets that offer that duration count. Without it, the first
             duration of each asset is used.
+            [DayTime78Api::$a_resource](/Wl/Appointment/Book/Schedule/DayTime78.json) returns the times of the listed assets alone, also without this option.
         -
           name: is_same_time
           in: query
@@ -141078,7 +141937,9 @@ paths:
           description: |-
             Key of the asset category that limits [DayTime78Api::$is_resource_any](/Wl/Appointment/Book/Schedule/DayTime78.json) to the assets of that category.
             `'0'` for the assets of all the categories.
-            It may be set only together with [DayTime78Api::$is_resource_any](/Wl/Appointment/Book/Schedule/DayTime78.json).
+            It may be set only together with [DayTime78Api::$is_resource_any](/Wl/Appointment/Book/Schedule/DayTime78.json) or [DayTime78Api::$a_resource](/Wl/Appointment/Book/Schedule/DayTime78.json).
+            When [DayTime78Api::$a_resource](/Wl/Appointment/Book/Schedule/DayTime78.json) is set, the category is still checked, but only the list limits the
+            assets.
         -
           name: k_service
           in: query
@@ -141226,17 +142087,40 @@ paths:
       summary: 'Finds and returns the next available date for appointment booking starting from the given date.'
       description: |-
         Searches forward from the specified start date until it finds a day with at least one available
-         time slot for the given service, location, and optional staff member. Returns the first available
-         date so the client side can pre-select it in the booking calendar. This request may take longer
-         than usual on production and uses an extended execution time limit.
+        time slot for the given service, location, and optional staff member. Returns the first available
+        date so the client side can pre-select it in the booking calendar. This request may take longer
+        than usual on production and uses an extended execution time limit.
 
         On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
         own confirmed bookings of the same service are excluded.
+
+        With a list of assets (`a_resource`) instead of a service or an asset, `dt_next` is the first day, from
+        `dt_date`, when at least one listed asset can be booked, for `i_duration` when it is set.
       tags:
         - Appointments
       parameters:
         -
           $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: a_resource
+          in: query
+          required: true
+          schema:
+            type: array
+            items:
+              type: string
+          description: |-
+            Keys of the assets to find the next available date of. Empty for no list.
+            When it is set, the next available date is the first day when at least one listed asset is free, without naming
+            the asset. Only the listed assets that are active assets of the location and that clients can book count: the
+            other assets of the location are ignored, and so are the listed keys that are not such assets. A key that is not
+            a valid key is refused. It works whatever the business setting "Allow clients to select a date and time, then the
+            available asset" and the role of the user are.
+            With [NextAvailableDayApi::$i_duration](/Wl/Appointment/Book/Schedule/NextAvailableDay.json), only the listed assets that offer that duration count. Without
+            it, the first duration of each asset is used.
+
+            It cannot be combined with [NextAvailableDayApi::$k_service](/Wl/Appointment/Book/Schedule/NextAvailableDay.json), [NextAvailableDayApi::$k_resource](/Wl/Appointment/Book/Schedule/NextAvailableDay.json),
+            [NextAvailableDayApi::$s_appointment](/Wl/Appointment/Book/Schedule/NextAvailableDay.json) or [NextAvailableDayApi::$is_back_to_back](/Wl/Appointment/Book/Schedule/NextAvailableDay.json).
         -
           name: a_staff
           in: query
@@ -141780,13 +142664,47 @@ paths:
                               type: integer
                               format: int32
                               description: 'The number of remaining visits for the shortest restriction period.'
+                            is_limit_time:
+                              type: boolean
+                              description: '`true` if the restriction counts time.'
+                            sid_limit_unit:
+                              type: string
+                              description: |-
+                                The unit of `i_limit` and `i_remain`: `sessions` where the restriction counts visits, `minutes` or
+                                `hours` where it counts time (the unit in which its limit is set; `i_limit` and `i_remain` are minutes
+                                in both).
+                            i_remain_minute:
+                              type:
+                                - integer
+                                - 'null'
+                              format: int32
+                              description: |-
+                                The whole minutes left of a restriction counting time, `0` where more time was used than allowed.
+                                `null` where the restriction counts visits.
                             text_restriction:
                               type: string
                               description: 'The description of the shortest restriction period. For example "this week" or "for a four-day period".'
+                            text_limit:
+                              type: string
+                              description: 'The limit in hours and minutes, for example `6 h`. Empty if the restriction counts visits.'
+                            text_remain:
+                              type: string
+                              description: 'The remaining in hours and minutes, for example `2 h 25 min`. Empty if the restriction counts visits.'
+                            text_remain_aria:
+                              type: string
+                              description: |-
+                                The same as `text_remain`, in words for screen readers, for example `2 hours 25 minutes`. Empty if the
+                                restriction counts visits.
                           required:
                             - i_limit
                             - i_remain
+                            - is_limit_time
+                            - sid_limit_unit
+                            - i_remain_minute
                             - text_restriction
+                            - text_limit
+                            - text_remain
+                            - text_remain_aria
                         a_restrict_data:
                           type: object
                           description: 'Data about all restriction periods. Given as an array, where each record has the following structure:'
@@ -141813,16 +142731,50 @@ paths:
                               description: |-
                                 The count of attended sessions before the last renewal.
                                 This will be '0' if no sessions before the last renewal or if the Purchase Option doesn't auto-renew.
+                            is_limit_time:
+                              type: boolean
+                              description: '`true` if the restriction counts time.'
+                            sid_limit_unit:
+                              type: string
+                              description: |-
+                                The unit of `i_limit` and `i_remain`: `sessions` where the restriction counts visits, `minutes` or
+                                `hours` where it counts time (the unit in which its limit is set; `i_limit` and `i_remain` are minutes
+                                in both).
+                            i_remain_minute:
+                              type:
+                                - integer
+                                - 'null'
+                              format: int32
+                              description: |-
+                                The whole minutes left of a restriction counting time, `0` where more time was used than allowed.
+                                `null` where the restriction counts visits.
                             text_restriction:
                               type: string
                               description: 'The description of restriction period. For example, "this week" or "for a four-day period".'
+                            text_limit:
+                              type: string
+                              description: 'The limit in hours and minutes, for example `6 h`. Empty if the restriction counts visits.'
+                            text_remain:
+                              type: string
+                              description: 'The remaining in hours and minutes, for example `2 h 25 min`. Empty if the restriction counts visits.'
+                            text_remain_aria:
+                              type: string
+                              description: |-
+                                The same as `text_remain`, in words for screen readers, for example `2 hours 25 minutes`. Empty if the
+                                restriction counts visits.
                           required:
                             - i_book
                             - i_limit
                             - i_remain
                             - i_use
                             - i_visit_past
+                            - is_limit_time
+                            - sid_limit_unit
+                            - i_remain_minute
                             - text_restriction
+                            - text_limit
+                            - text_remain
+                            - text_remain_aria
                         i_limit:
                           type: integer
                           format: int32
@@ -142177,8 +143129,8 @@ paths:
       summary: 'Retrieves a list of information about available purchase options.'
       description: |-
         Returns all Purchase Options (memberships, packages, passes) the given client can use to pay for
-         the specified appointment at the given location, including pricing details and eligibility status.
-         Also returns options that can be purchased on the spot during booking.
+        the specified appointment at the given location, including pricing details and eligibility status.
+        Also returns options that can be purchased on the spot during booking.
       tags:
         - Appointments
       parameters:
@@ -142486,13 +143438,47 @@ paths:
                               type: integer
                               format: int32
                               description: 'The number of remaining visits for the shortest restriction period.'
+                            is_limit_time:
+                              type: boolean
+                              description: '`true` if the restriction counts time.'
+                            sid_limit_unit:
+                              type: string
+                              description: |-
+                                The unit of `i_limit` and `i_remain`: `sessions` where the restriction counts visits, `minutes` or
+                                `hours` where it counts time (the unit in which its limit is set; `i_limit` and `i_remain` are minutes
+                                in both).
+                            i_remain_minute:
+                              type:
+                                - integer
+                                - 'null'
+                              format: int32
+                              description: |-
+                                The whole minutes left of a restriction counting time, `0` where more time was used than allowed.
+                                `null` where the restriction counts visits.
                             text_restriction:
                               type: string
                               description: 'The description of the shortest restriction period. For example "this week" or "for a four-day period".'
+                            text_limit:
+                              type: string
+                              description: 'The limit in hours and minutes, for example `6 h`. Empty if the restriction counts visits.'
+                            text_remain:
+                              type: string
+                              description: 'The remaining in hours and minutes, for example `2 h 25 min`. Empty if the restriction counts visits.'
+                            text_remain_aria:
+                              type: string
+                              description: |-
+                                The same as `text_remain`, in words for screen readers, for example `2 hours 25 minutes`. Empty if the
+                                restriction counts visits.
                           required:
                             - i_limit
                             - i_remain
+                            - is_limit_time
+                            - sid_limit_unit
+                            - i_remain_minute
                             - text_restriction
+                            - text_limit
+                            - text_remain
+                            - text_remain_aria
                         a_restrict_data:
                           type: object
                           description: 'Data about all restriction periods. Given as an array, where each record has the following structure:'
@@ -142519,16 +143505,50 @@ paths:
                               description: |-
                                 The count of attended sessions before the last renewal.
                                 This will be '0' if no sessions before the last renewal or if the Purchase Option doesn't auto-renew.
+                            is_limit_time:
+                              type: boolean
+                              description: '`true` if the restriction counts time.'
+                            sid_limit_unit:
+                              type: string
+                              description: |-
+                                The unit of `i_limit` and `i_remain`: `sessions` where the restriction counts visits, `minutes` or
+                                `hours` where it counts time (the unit in which its limit is set; `i_limit` and `i_remain` are minutes
+                                in both).
+                            i_remain_minute:
+                              type:
+                                - integer
+                                - 'null'
+                              format: int32
+                              description: |-
+                                The whole minutes left of a restriction counting time, `0` where more time was used than allowed.
+                                `null` where the restriction counts visits.
                             text_restriction:
                               type: string
                               description: 'The description of restriction period. For example, "this week" or "for a four-day period".'
+                            text_limit:
+                              type: string
+                              description: 'The limit in hours and minutes, for example `6 h`. Empty if the restriction counts visits.'
+                            text_remain:
+                              type: string
+                              description: 'The remaining in hours and minutes, for example `2 h 25 min`. Empty if the restriction counts visits.'
+                            text_remain_aria:
+                              type: string
+                              description: |-
+                                The same as `text_remain`, in words for screen readers, for example `2 hours 25 minutes`. Empty if the
+                                restriction counts visits.
                           required:
                             - i_book
                             - i_limit
                             - i_remain
                             - i_use
                             - i_visit_past
+                            - is_limit_time
+                            - sid_limit_unit
+                            - i_remain_minute
                             - text_restriction
+                            - text_limit
+                            - text_remain
+                            - text_remain_aria
                         i_limit:
                           type: integer
                           format: int32
@@ -143202,13 +144222,47 @@ paths:
                               type: integer
                               format: int32
                               description: 'The number of remaining visits for the shortest restriction period.'
+                            is_limit_time:
+                              type: boolean
+                              description: '`true` if the restriction counts time.'
+                            sid_limit_unit:
+                              type: string
+                              description: |-
+                                The unit of `i_limit` and `i_remain`: `sessions` where the restriction counts visits, `minutes` or
+                                `hours` where it counts time (the unit in which its limit is set; `i_limit` and `i_remain` are minutes
+                                in both).
+                            i_remain_minute:
+                              type:
+                                - integer
+                                - 'null'
+                              format: int32
+                              description: |-
+                                The whole minutes left of a restriction counting time, `0` where more time was used than allowed.
+                                `null` where the restriction counts visits.
                             text_restriction:
                               type: string
                               description: 'The description of the shortest restriction period. For example "this week" or "for a four-day period".'
+                            text_limit:
+                              type: string
+                              description: 'The limit in hours and minutes, for example `6 h`. Empty if the restriction counts visits.'
+                            text_remain:
+                              type: string
+                              description: 'The remaining in hours and minutes, for example `2 h 25 min`. Empty if the restriction counts visits.'
+                            text_remain_aria:
+                              type: string
+                              description: |-
+                                The same as `text_remain`, in words for screen readers, for example `2 hours 25 minutes`. Empty if the
+                                restriction counts visits.
                           required:
                             - i_limit
                             - i_remain
+                            - is_limit_time
+                            - sid_limit_unit
+                            - i_remain_minute
                             - text_restriction
+                            - text_limit
+                            - text_remain
+                            - text_remain_aria
                         a_restrict_data:
                           type: object
                           description: 'Data about all restriction periods. Given as an array, where each record has the following structure:'
@@ -143235,16 +144289,50 @@ paths:
                               description: |-
                                 The count of attended sessions before the last renewal.
                                 This will be '0' if no sessions before the last renewal or if the Purchase Option doesn't auto-renew.
+                            is_limit_time:
+                              type: boolean
+                              description: '`true` if the restriction counts time.'
+                            sid_limit_unit:
+                              type: string
+                              description: |-
+                                The unit of `i_limit` and `i_remain`: `sessions` where the restriction counts visits, `minutes` or
+                                `hours` where it counts time (the unit in which its limit is set; `i_limit` and `i_remain` are minutes
+                                in both).
+                            i_remain_minute:
+                              type:
+                                - integer
+                                - 'null'
+                              format: int32
+                              description: |-
+                                The whole minutes left of a restriction counting time, `0` where more time was used than allowed.
+                                `null` where the restriction counts visits.
                             text_restriction:
                               type: string
                               description: 'The description of restriction period. For example, "this week" or "for a four-day period".'
+                            text_limit:
+                              type: string
+                              description: 'The limit in hours and minutes, for example `6 h`. Empty if the restriction counts visits.'
+                            text_remain:
+                              type: string
+                              description: 'The remaining in hours and minutes, for example `2 h 25 min`. Empty if the restriction counts visits.'
+                            text_remain_aria:
+                              type: string
+                              description: |-
+                                The same as `text_remain`, in words for screen readers, for example `2 hours 25 minutes`. Empty if the
+                                restriction counts visits.
                           required:
                             - i_book
                             - i_limit
                             - i_remain
                             - i_use
                             - i_visit_past
+                            - is_limit_time
+                            - sid_limit_unit
+                            - i_remain_minute
                             - text_restriction
+                            - text_limit
+                            - text_remain
+                            - text_remain_aria
                         i_limit:
                           type: integer
                           format: int32
@@ -147501,7 +148589,8 @@ paths:
             type: string
           description: |-
             The location of the new booking. It may differ from the location of the original appointment: the staff member
-            may change any part of the slot before confirming.
+            may change any part of the slot before confirming. It must be a location that the staff member has access to,
+            unless the staff member has the privilege `rs.appointment.period`.
         -
           name: k_visit
           in: query
@@ -149127,7 +150216,6 @@ paths:
                 description: 'Client signature for a contract. Required when the purchase option has a contract.'
             required:
               - a_product
-              - dt_date
               - dl_client_prorate
               - id_class_tab
               - is_pay_later
@@ -149385,7 +150473,6 @@ paths:
                 description: 'Client signature for a contract. Required when the purchase option has a contract.'
             required:
               - a_product
-              - dt_date
               - dl_client_prorate
               - id_class_tab
               - is_pay_later
@@ -150936,7 +152023,6 @@ paths:
                       description: 'Client signature for a contract. Required when the purchase option has a contract.'
                   required:
                     - a_product
-                    - dt_date
                     - dl_client_prorate
                     - id_class_tab
                     - is_pay_later
@@ -178006,8 +179092,9 @@ components:
 
         Values:
         - 1 (`ALL`): Every closed day of the business.
-        - 3 (`PAST`): The closed days that ended before today in the time zone of the business.
-        - 2 (`UPCOMING`): The closed days that end today or later in the time zone of the business, those that are running now included.
+        - 3 (`PAST`): The closed days that ended before today in the time zones of all their locations.
+        - 2 (`UPCOMING`): The closed days that end today or later in the time zone of at least one of their locations, those that are
+          running now included. The locations of a closed day of all the locations are the locations of the business.
       enum:
         - 1
         - 3
@@ -178018,8 +179105,10 @@ components:
         - UPCOMING
       x-enum-descriptions:
         - 'Every closed day of the business.'
-        - 'The closed days that ended before today in the time zone of the business.'
-        - 'The closed days that end today or later in the time zone of the business, those that are running now included.'
+        - 'The closed days that ended before today in the time zones of all their locations.'
+        - |-
+          The closed days that end today or later in the time zone of at least one of their locations, those that are
+          running now included. The locations of a closed day of all the locations are the locations of the business.
       default: 1
     Wl.Holiday.HolidayListSortEnum:
       type:
@@ -179603,25 +180692,51 @@ components:
         - 1 (`BBPOS_WISEPAD3`): The BBPOS Wise Pad 3 is a handheld reader for use with mobile applications.
         - 4 (`BBPOS_WISEPOS_E`): The BBPOS Wise POS E is a countertop reader for Stripe Terminal apps.
           It connects to the Stripe Terminal SDK over the internet.
+        - 9 (`SIMULATED_STRIPE_S700`): Simulated Stripe Reader S700, for tests without a device.
+        - 10 (`SIMULATED_STRIPE_S710`): Simulated Stripe Reader S710, for tests without a device.
         - 6 (`SIMULATED_WISEPOS_E`): SIMULATED Wise POS E.
         - 2 (`STRIPE_M2`): Stripe Reader M2 is a small, robust reader for use with mobile applications.
+        - 7 (`STRIPE_S700`): Stripe Reader S700 is a countertop smart reader for Stripe Terminal apps.
+          It connects to the Stripe Terminal SDK over the internet (Wi-Fi or Ethernet).
+        - 8 (`STRIPE_S710`): Stripe Reader S710 is the Stripe Reader S700 with a cellular connection as well.
+          It connects to the Stripe Terminal SDK over the internet.
+
+          Stripe documents both models on one page.
       enum:
         - 1
         - 4
+        - 9
+        - 10
         - 6
         - 2
+        - 7
+        - 8
       x-enum-varnames:
         - BBPOS_WISEPAD3
         - BBPOS_WISEPOS_E
+        - SIMULATED_STRIPE_S700
+        - SIMULATED_STRIPE_S710
         - SIMULATED_WISEPOS_E
         - STRIPE_M2
+        - STRIPE_S700
+        - STRIPE_S710
       x-enum-descriptions:
         - 'The BBPOS Wise Pad 3 is a handheld reader for use with mobile applications.'
         - |-
           The BBPOS Wise POS E is a countertop reader for Stripe Terminal apps.
           It connects to the Stripe Terminal SDK over the internet.
+        - 'Simulated Stripe Reader S700, for tests without a device.'
+        - 'Simulated Stripe Reader S710, for tests without a device.'
         - 'SIMULATED Wise POS E.'
         - 'Stripe Reader M2 is a small, robust reader for use with mobile applications.'
+        - |-
+          Stripe Reader S700 is a countertop smart reader for Stripe Terminal apps.
+          It connects to the Stripe Terminal SDK over the internet (Wi-Fi or Ethernet).
+        - |-
+          Stripe Reader S710 is the Stripe Reader S700 with a cellular connection as well.
+          It connects to the Stripe Terminal SDK over the internet.
+
+          Stripe documents both models on one page.
     Thoth.PayProcessor.Terminal.TerminalStatusSid:
       type: integer
       format: int32
@@ -183143,6 +184258,24 @@ components:
         - 'Specific date. Example, 2013-12-24.'
         - 'No ending date.'
         - 'Examples: 12 days, 2 months, 2 hours etc.'
+    Wl.Promotion.Edit.Limit.Cycle.Sid:
+      type: integer
+      format: int32
+      description: |-
+        Attendance Restriction cycle type.
+
+        Values:
+        - 1 (`CALENDAR`): Attendance Restriction is applied at the start of the calendar cycle.
+        - 2 (`PAYMENT`): Attendance Restriction is applied at the start of the payment cycle.
+      enum:
+        - 1
+        - 2
+      x-enum-varnames:
+        - CALENDAR
+        - PAYMENT
+      x-enum-descriptions:
+        - 'Attendance Restriction is applied at the start of the calendar cycle.'
+        - 'Attendance Restriction is applied at the start of the payment cycle.'
     Wl.Promotion.Guest.Pass.GuestPassResetTypeSid:
       type:
         - integer
@@ -184611,24 +185744,6 @@ components:
         - 'Purchase option available for all clients.'
         - 'Purchase option introductory offer, available for new clients only.'
         - 'Purchase option available for clients with special login type or member group.'
-    Wl.Promotion.Edit.Limit.Cycle.Sid:
-      type: integer
-      format: int32
-      description: |-
-        Attendance Restriction cycle type.
-
-        Values:
-        - 1 (`CALENDAR`): Attendance Restriction is applied at the start of the calendar cycle.
-        - 2 (`PAYMENT`): Attendance Restriction is applied at the start of the payment cycle.
-      enum:
-        - 1
-        - 2
-      x-enum-varnames:
-        - CALENDAR
-        - PAYMENT
-      x-enum-descriptions:
-        - 'Attendance Restriction is applied at the start of the calendar cycle.'
-        - 'Attendance Restriction is applied at the start of the payment cycle.'
     RsProgramCategorySid:
       type: integer
       format: int32
