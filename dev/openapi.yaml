@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261217015856
+  version: 1.1.20261217090236
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -75355,6 +75355,204 @@ paths:
         -
           limit: 200000
           period: 3600
+  /Wl/Shop/Supplier/SupplierList.json:
+    get:
+      operationId: Wl.Shop.Supplier.SupplierList.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_supplier:
+                    type: array
+                    description: |-
+                      The suppliers of the business that the status and the search let through. Each element is an array with the
+                      following fields: 
+
+                      The suppliers go in the stored order of the suppliers, the ones with no stored order after them, and then by the
+                      name, capitals ignored.
+                    items:
+                      type: object
+                      properties:
+                        a_contact:
+                          type: object
+                          description: 'All the contact people of the supplier, a list. Each element is an array with the following fields:'
+                          properties:
+                            s_fax:
+                              type: string
+                              description: 'The fax number. An empty string when there is none.'
+                            s_mail:
+                              type: string
+                              description: 'The email address. An empty string when there is none.'
+                            s_name:
+                              type: string
+                              description: 'The name of the contact person. An empty string when there is none.'
+                            s_phone:
+                              type: string
+                              description: 'The phone number. An empty string when there is none.'
+                          required:
+                            - s_fax
+                            - s_mail
+                            - s_name
+                            - s_phone
+                        is_active:
+                          type: boolean
+                          description: 'Whether the supplier is active.'
+                        k_shop_supplier:
+                          type: string
+                          description: 'The key of the supplier.'
+                        text_address:
+                          type: string
+                          description: 'The address of the supplier. An empty string when there is none.'
+                        text_city:
+                          type: string
+                          description: 'The title of the city of the supplier, in the language of the request. An empty string for no city.'
+                        text_note:
+                          type: string
+                          description: 'The note about the supplier, in the language of the request. An empty string when there is none.'
+                        text_postal:
+                          type: string
+                          description: 'The postal code of the supplier. An empty string when there is none.'
+                        text_title:
+                          type: string
+                          description: 'The name of the supplier, in the language of the request or in the nearest language that has it.'
+                        url_site:
+                          type: string
+                          description: 'The URL of the website of the supplier. An empty string when there is none.'
+                      required:
+                        - a_contact
+                        - is_active
+                        - k_shop_supplier
+                        - text_address
+                        - text_city
+                        - text_note
+                        - text_postal
+                        - text_title
+                        - url_site
+                required:
+                  - a_supplier
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Returns the suppliers of the business.'
+      description: |-
+        Returns the suppliers of the business, each with all its contact people, narrowed by the status and by the text
+        to search for.
+
+        The suppliers go in the stored order of the suppliers and then by the name. Nothing is changed by the call.
+      tags:
+        - Shop
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: id_status
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/Wl.Shop.Supplier.SupplierStatusEnum'
+          description: |-
+            The status the suppliers must have. One of [SupplierStatusEnum](#/components/schemas/Wl.Shop.Supplier.SupplierStatusEnum).
+
+            The default is every supplier: a request that sends no status gets all of them.
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'The key of the business whose suppliers are returned.'
+        -
+          name: text_search
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            The text to search for. An empty string for no search.
+
+            A supplier passes when the text is contained, capitals ignored, in its name, or in the name or the email of a
+            contact person, or when it is contained in the phone number of a contact person: for a phone number the dashes
+            and the spaces of the text and of the saved number are ignored. The spaces at the start and at the end of the text
+            are ignored. The search narrows the suppliers that the status lets through.
+      x-instance-get-key: k_business
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Shop/Supplier/SupplierOrder.json:
+    post:
+      operationId: Wl.Shop.Supplier.SupplierOrder.post
+      responses:
+        '200':
+          description: 'Successful response.'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Saves the order of the suppliers that the person sees.'
+      description: |-
+        Moves the suppliers that are named in [SupplierOrderApi::$a_shop_supplier](/Wl/Shop/Supplier/SupplierOrder.json) among the places that they hold,
+        as the field describes, and keeps every other supplier of the business where it stands. Nothing is saved when any
+        key is refused.
+      tags:
+        - Shop
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'The key of the business that the suppliers belong to.'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                a_shop_supplier:
+                  type: array
+                  description: |-
+                    The keys of the suppliers that the person sees, in the order they made. 
+
+                    The suppliers named here take the places that they hold in the order of the business among themselves: the
+                    first of the list takes the first of these places, the second takes the second, and so on. The suppliers that are
+                    not named, such as the ones that a filter hides, keep their places. When the filter is off, the list shows the
+                    named suppliers in the order they were sent, among the others, who stand where they stood. A supplier that has
+                    no place yet gets one. A key can be named once. A list of at most one supplier changes nothing.
+                  items:
+                    type: string
+              required:
+                - a_shop_supplier
+      x-instance-get-key: k_business
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
   /Wl/Schedule/WorkingTime/StaffWorking.json:
     get:
       operationId: Wl.Schedule.WorkingTime.StaffWorking.get
@@ -81938,8 +82136,8 @@ paths:
       summary: 'Confirms or denies the appointment.'
       description: |-
         When `is_repeat` is `true`, applies the same confirmation or denial to every not yet
-         answered instance of the recurring appointment, otherwise only the given appointment is
-         affected. When `id_place` is the backend, the current user must have access to the business.
+        answered instance of the recurring appointment, otherwise only the given appointment is
+        affected. When `id_place` is the backend, the current user must have access to the business.
       tags:
         - Appointments
       parameters:
@@ -133508,10 +133706,213 @@ paths:
               - string
               - 'null'
           description: |-
-            The key of the supplier to edit or to remove.
+            The key of the supplier to read, to edit or to remove.
 
-            `null` for `post()` creates a new supplier. `delete()` requires
-            the key.
+            `null` for `post()` creates a new supplier. `delete()` and
+            `get()` require the key.
+
+            `post()` returns the key of the saved supplier in this field: the key of the new supplier
+            when a supplier is created.
+      x-instance-get-key: k_business
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+    get:
+      operationId: Wl.Shop.Supplier.Edit.SupplierEdit.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_contact:
+                    type:
+                      - array
+                      - 'null'
+                    description: |-
+                      The contact people of the supplier, a list. Each element is an array with the following fields: 
+
+                      A sent list replaces all the contact people of the supplier: an empty list removes them all, and an element whose
+                      fields are all empty is skipped. `null` keeps the stored contact people of an edited supplier, and gives a new
+                      supplier none.
+
+                      `get()` returns all the contact people of the supplier in this field, each element with
+                      the four fields above, a field that is not filled being an empty string.
+                    items:
+                      type: object
+                      properties:
+                        s_fax:
+                          type: string
+                          description: 'The fax number, a valid phone number of at most 1024 bytes. An empty string when it is not sent.'
+                        s_mail:
+                          type: string
+                          description: 'The email address, a valid one. An empty string when it is not sent.'
+                        s_name:
+                          type: string
+                          description: 'The name of the contact person, at most 1024 bytes. An empty string when it is not sent.'
+                        s_phone:
+                          type: string
+                          description: 'The phone number, a valid one. An empty string when it is not sent.'
+                  a_product:
+                    type: array
+                    description: |-
+                      The products of the store that use the supplier and that the user may open, in alphabetical order of the title.
+                      Filled by `get()`. Each element is an array with the following fields: 
+
+                      The products that use the supplier and that the user may not open are only counted in
+                      [SupplierEditApi::$i_product_other](/Wl/Shop/Supplier/Edit/SupplierEdit.json).
+                    items:
+                      type: object
+                      properties:
+                        k_shop_product:
+                          type: string
+                          description: 'The key of the product.'
+                        text_title:
+                          type: string
+                          description: 'The title of the product, in the language of the request.'
+                        url_view:
+                          type: string
+                          description: 'The URL of the page of the product.'
+                      required:
+                        - k_shop_product
+                        - text_title
+                        - url_view
+                  i_product_other:
+                    type: integer
+                    format: int32
+                    description: |-
+                      The number of the products of the store that use the supplier and that the user may not open. They are not in
+                      [SupplierEditApi::$a_product](/Wl/Shop/Supplier/Edit/SupplierEdit.json). Filled by `get()`.
+                  is_active:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the supplier is active.
+
+                      `null` keeps the stored value of an edited supplier, and makes a new supplier active.
+                      `get()` returns the stored value.
+                  k_city:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      The key of the city of the supplier. The country and the region of the supplier are the ones of this city.
+
+
+                      An empty string removes the city of an edited supplier. `null` keeps the stored city of an edited supplier, and
+                      gives a new supplier no city. `get()` returns the stored key, an empty string for no city.
+                  text_address:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      The address of the supplier, at most 512 characters.
+
+                      `null` keeps the stored address of an edited supplier, and gives a new supplier an empty one.
+                  text_city:
+                    type: string
+                    description: |-
+                      The title of the city of the supplier, in the language of the request. An empty string when the supplier has no
+                      city. Filled by `get()`.
+                  text_country:
+                    type: string
+                    description: |-
+                      The title of the country of the city of the supplier, in the language of the request. An empty string when the
+                      supplier has no city. Filled by `get()`.
+                  text_note:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      The note about the supplier, in the language of the request, at most 10240 characters.
+
+                      `null` keeps the stored note of an edited supplier, and gives a new supplier an empty one.
+                  text_postal:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      The postal code of the supplier, at most 128 characters.
+
+                      `null` keeps the stored postal code of an edited supplier, and gives a new supplier an empty one.
+                  text_region:
+                    type: string
+                    description: |-
+                      The title of the region of the city of the supplier, in the language of the request. An empty string when the
+                      supplier has no city or the city has no region. Filled by `get()`.
+                  text_title:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      The name of the supplier, in the language of the request. The spaces at its start and at its end are removed,
+                      and the rest is at most 1024 characters.
+
+                      Required for a new supplier. `null` keeps the stored name of an edited supplier.
+                  url_site:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      The URL of the website of the supplier, at most 1024 characters, for example `https://example.com/`.
+
+                      `null` keeps the stored URL of an edited supplier, and gives a new supplier an empty one.
+                required:
+                  - a_product
+                  - i_product_other
+                  - text_city
+                  - text_country
+                  - text_region
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Returns a supplier.'
+      description: |-
+        Returns the stored fields of the supplier of the business, the title of its city, region and country, and all its
+        contact people. The name and the note are returned in the language of the request, or in the nearest language
+        that has them.
+
+        Also returns the products of the store that use the supplier: the ones the user may open in
+        [SupplierEditApi::$a_product](/Wl/Shop/Supplier/Edit/SupplierEdit.json), and the number of the others in [SupplierEditApi::$i_product_other](/Wl/Shop/Supplier/Edit/SupplierEdit.json).
+        A supplier that a product uses cannot be removed, so the products tell the user why.
+      tags:
+        - Shop
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'The key of the business that the supplier belongs to.'
+        -
+          name: k_shop_supplier
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+          description: |-
+            The key of the supplier to read, to edit or to remove.
+
+            `null` for `post()` creates a new supplier. `delete()` and
+            `get()` require the key.
 
             `post()` returns the key of the saved supplier in this field: the key of the new supplier
             when a supplier is created.
@@ -133535,10 +133936,10 @@ paths:
                       - string
                       - 'null'
                     description: |-
-                      The key of the supplier to edit or to remove.
+                      The key of the supplier to read, to edit or to remove.
 
-                      `null` for `post()` creates a new supplier. `delete()` requires
-                      the key.
+                      `null` for `post()` creates a new supplier. `delete()` and
+                      `get()` require the key.
 
                       `post()` returns the key of the saved supplier in this field: the key of the new supplier
                       when a supplier is created.
@@ -133580,10 +133981,10 @@ paths:
               - string
               - 'null'
           description: |-
-            The key of the supplier to edit or to remove.
+            The key of the supplier to read, to edit or to remove.
 
-            `null` for `post()` creates a new supplier. `delete()` requires
-            the key.
+            `null` for `post()` creates a new supplier. `delete()` and
+            `get()` require the key.
 
             `post()` returns the key of the saved supplier in this field: the key of the new supplier
             when a supplier is created.
@@ -133604,6 +134005,9 @@ paths:
                     A sent list replaces all the contact people of the supplier: an empty list removes them all, and an element whose
                     fields are all empty is skipped. `null` keeps the stored contact people of an edited supplier, and gives a new
                     supplier none.
+
+                    `get()` returns all the contact people of the supplier in this field, each element with
+                    the four fields above, a field that is not filled being an empty string.
                   items:
                     type: object
                     properties:
@@ -133627,6 +134031,7 @@ paths:
                     Whether the supplier is active.
 
                     `null` keeps the stored value of an edited supplier, and makes a new supplier active.
+                    `get()` returns the stored value.
                 k_city:
                   type:
                     - string
@@ -133636,7 +134041,7 @@ paths:
 
 
                     An empty string removes the city of an edited supplier. `null` keeps the stored city of an edited supplier, and
-                    gives a new supplier no city.
+                    gives a new supplier no city. `get()` returns the stored key, an empty string for no city.
                 text_address:
                   type:
                     - string
@@ -184334,6 +184739,32 @@ components:
             <li>{@link \RsProgramSid::VISIT_MEMBERSHIP}</li>
             <li>{@link \RsProgramSid::VISIT_PASS}</li>
           </ul>
+    Wl.Shop.Supplier.SupplierStatusEnum:
+      type: integer
+      format: int32
+      description: |-
+        The filter of the suppliers of a business by their status, as the list of suppliers takes it
+        ([SupplierListApi::$id_status](/Wl/Shop/Supplier/SupplierList.json)).
+
+        Last used ID: 3.
+
+        Values:
+        - 2 (`ACTIVE`): Only the active suppliers.
+        - 1 (`ALL`): Every supplier, the active and the inactive ones. It is the value that a request which sends no status means.
+        - 3 (`INACTIVE`): Only the inactive suppliers.
+      enum:
+        - 2
+        - 1
+        - 3
+      x-enum-varnames:
+        - ACTIVE
+        - ALL
+        - INACTIVE
+      x-enum-descriptions:
+        - 'Only the active suppliers.'
+        - 'Every supplier, the active and the inactive ones. It is the value that a request which sends no status means.'
+        - 'Only the inactive suppliers.'
+      default: 1
     Wl.Schedule.Design.IntervalSid:
       type: integer
       format: int32
