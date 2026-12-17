@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261216064704
+  version: 1.1.20261217063943
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -3609,7 +3609,7 @@ paths:
                     description: |-
                       Information about whether the given user can cancel an online booking and what
                       consequences the cancellation would have:
-                       
+
                       A client that has come only by [VisitStatusApi::$s_status_secret](/Wl/Visit/VisitStatus.json), with no login or with no access of its
                       own to the visit, cannot cancel the visit: it gets `can_cancel` as `false` and the other values as empty.
                     properties:
@@ -3789,6 +3789,18 @@ paths:
                   text_location:
                     type: string
                     description: 'The full address of the location for the visit (not the name of the location).'
+                  text_phone:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      The main phone number of a Phone Call appointment, in the international E.164 format. It is the same value that
+                      [PhoneApi::$text_phone](/Wl/Appointment/Phone/Phone.json) returns for the visit.
+
+                      Example: `+12025550123`.
+
+                      `null` if the visit has no number: a visit of a class, of an event or of a gym, an appointment that is not a
+                      Phone Call, or a Phone Call with no saved number.
                   text_staff:
                     type: string
                     description: |-
@@ -3870,7 +3882,8 @@ paths:
         the visit can still be cancelled. Handles class, appointment, and gym visit types. Used
         to render the visit detail view and action buttons in the client portal. A visit of a class can also be read
         without a login and without the access of the user by its temporary secret,
-        [VisitStatusApi::$s_status_secret](/Wl/Visit/VisitStatus.json). Such a visit has no link to join a virtual service.
+        [VisitStatusApi::$s_status_secret](/Wl/Visit/VisitStatus.json). Such a visit has no link to join a virtual service. The phone number of
+        a Phone Call appointment is returned in [VisitStatusApi::$text_phone](/Wl/Visit/VisitStatus.json).
       tags:
         - Visits
       parameters:
@@ -3932,6 +3945,20 @@ paths:
       responses:
         '200':
           description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id_visit_from:
+                    $ref: '#/components/schemas/Wl.Visit.VisitSid'
+                    description: |-
+                      The status of the visit from which the transition is made. One of the [VisitSid](#/components/schemas/Wl.Visit.VisitSid) constants.
+
+                      If the visit status is passed, it will be used to check with the actual status in the database.
+                      If `null`, the visit hasn't yet passed.
+
+                      If the status of this parameter is out of date, the API call will refresh it.
         '400':
           $ref: '#/components/responses/400'
         '401':
@@ -4032,6 +4059,24 @@ paths:
 
                     `true` - email notification will be sent.
                     `false` - email notification will not be sent.
+                is_makeup_issue:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    The choice about the make-up pass of an early or a late cancel under the Make-up Passes policy of the business.
+
+                    `true` to issue the make-up pass, `false` not to issue it. Accepted only for an early or a late cancel
+                    (`id_visit`). 
+
+                    `null` to change the status without make-up passes, as for a visit that does not qualify for a pass.
+
+                    Without the privilege "Override make-up passes", which an administrator always has, only the default of the
+                    policy is accepted: to issue the pass for an early cancel of a client below the maximum of active passes and the
+                    purchase limit of the pass, not to issue it otherwise; a choice to issue the pass for a client at the maximum is
+                    accepted too and issues no pass.
+                    The choice to issue the pass is refused when the visit no longer qualifies or the client has reached the
+                    purchase limit of the pass.
                 is_push:
                   type: boolean
                   description: |-
@@ -22015,12 +22060,13 @@ paths:
       description: |-
         Returns the status of the contract, the time of the decision, the staff member who skipped the contract, and
         the text of the contract: the copy saved at the sale, not the current terms of the event. The access is the same
-        as for the check-in list: a staff member with access to the business and the attendance privilege for the
-        session; the access to the sales report is not needed. Errors (`UserException`): `access-backend` if the user
-        has no staff session or no access to the business; `class-period-nx` if the session does not exist in the
-        business; `access` if the staff member has no attendance privilege for the session; `ticket-nx` if the session
-        is not a session of a ticketed event; `ticket-hide` if ticketed events are turned off for the business;
-        `order-nx` if the order has no ticket of the session that is not removed.
+        as for the check-in list: a staff member with access to the business, access to the location of the session and
+        the attendance privilege for the session; the access to the sales report is not needed. Errors
+        (`UserException`): `access-backend` if the user has no staff session or no access to the business;
+        `class-period-nx` if the session does not exist in the business; `access-location` if the staff member has no
+        access to the location of the session; `access` if the staff member has no attendance privilege for the
+        session; `ticket-nx` if the session is not a session of a ticketed event; `ticket-hide` if ticketed events are
+        turned off for the business; `order-nx` if the order has no ticket of the session that is not removed.
       tags:
         - Events
         - Tickets
@@ -22145,6 +22191,14 @@ paths:
                           description: |-
                             `true` if the order was bought by a guest, who has no profile. In this case `text_name` is the name the
                             guest gave with the order.
+                        is_refundable:
+                          type: boolean
+                          description: |-
+                            `true` while the refund panel of the purchase lists a line with an amount left to refund: the items with
+                            their taxes, the tip, the penalty fee for a late payment, the card and the ACH surcharge. `false` when
+                            everything is refunded, for a free order, and for an order with no purchase. Returned to every staff member
+                            whatever [TicketListApi::$is_sales_report](/Wl/Ticket/TicketList.json) is; whether the current user may refund is
+                            [TicketListApi::$can_refund](/Wl/Ticket/TicketList.json).
                         k_purchase:
                           type: string
                           description: 'Number of the order: key of the purchase the tickets were bought with. Key of the purchase.'
@@ -22157,7 +22211,8 @@ paths:
                           type: string
                           description: |-
                             Amount refunded for the tickets of the order, with the currency [TicketListApi::$k_currency](/Wl/Ticket/TicketList.json).
-                            Decimal string.
+                            The refunds include their taxes, see `m_tax_refund`. A refunded surcharge and a refunded tip are not
+                            included. Decimal string.
                         m_subtotal:
                           type: string
                           description: |-
@@ -22169,15 +22224,25 @@ paths:
                             to the prices, and `m_subtotal - m_discount = m_total + m_refund` where taxes are included in the prices.
                         m_surcharge:
                           type: string
-                          description: 'Surcharge taken for the purchase of the order. `0` if there is none. Decimal string.'
+                          description: |-
+                            Surcharge taken for the purchase of the order. `0` if there is none. Decimal string. It is the surcharge
+                            taken at the sale, and a refund of the surcharge does not change it: whether it is left to refund is told by
+                            `is_refundable`.
                         m_tax:
                           type: string
                           description: 'Taxes of the tickets of the order, with the currency [TicketListApi::$k_currency](/Wl/Ticket/TicketList.json). Decimal string.'
+                        m_tax_refund:
+                          type: string
+                          description: |-
+                            Tax part of the refunds of the tickets of the order: the refund tax of every refund, with the currency
+                            [TicketListApi::$k_currency](/Wl/Ticket/TicketList.json). It covers the same refunds as `m_refund`, so `m_refund - m_tax_refund` is
+                            the amount refunded before tax. `0` if nothing was refunded or no tax was refunded. Decimal string.
                         m_total:
                           type: string
                           description: |-
                             Total paid for the tickets of the order after discounts and with taxes, net of refunds, with the currency
-                            [TicketListApi::$k_currency](/Wl/Ticket/TicketList.json). Decimal string.
+                            [TicketListApi::$k_currency](/Wl/Ticket/TicketList.json). The surcharge of the purchase is not included, see `m_surcharge`.
+                            Decimal string.
                         text_contract_skip_staff:
                           type:
                             - string
@@ -22186,6 +22251,16 @@ paths:
                             Full name of the staff member who skipped the contract, see `uid_contract_skip`. The name is read from the
                             account of the staff member when the list is loaded, so it follows a later change of the name. `null` if the
                             contract is not skipped, or if the account of the staff member is deleted.
+                        text_mail:
+                          type:
+                            - string
+                            - 'null'
+                          description: |-
+                            Email that the confirmation of the order goes to when it is sent again without an address, the one
+                            [TicketPurchaseMailApi](/Wl/Ticket/Purchase/TicketPurchaseMail.json) sends to when it gets no `text_mail`. That is the email of
+                            the account of the client who placed the order, or for a guest the email given with the order. `null` when
+                            there is nowhere to send to (a walk-in, a guest who gave no email, a client whose account has no email), and
+                            for every order when [TicketListApi::$is_sales_report](/Wl/Ticket/TicketList.json) is `false`.
                         text_name:
                           type: string
                           description: |-
@@ -22208,6 +22283,13 @@ paths:
                           description: |-
                             Link to the PDF file with the tickets of the order for the event of the list, not for its other instances.
                             The browser opens the file, it does not save it. .
+                        url_transaction:
+                          type: string
+                          description: |-
+                            Full link to the page for staff with the details of the transaction of the sale of the order: the first
+                            payment of the purchase of the order, where failed attempts of the sale and top-ups of an account are not
+                            counted. The page lists the other transactions of the purchase too. Empty when the order has no payment
+                            transaction, or when the current user may not open the page.
                         url_viewer:
                           type: string
                           description: |-
@@ -22223,19 +22305,43 @@ paths:
                         - id_contract_status
                         - is_email
                         - is_guest
+                        - is_refundable
                         - k_purchase
                         - m_discount
                         - m_refund
                         - m_subtotal
                         - m_surcharge
                         - m_tax
+                        - m_tax_refund
                         - m_total
                         - text_contract_skip_staff
+                        - text_mail
                         - text_name
                         - uid
                         - uid_contract_skip
                         - url_pdf
+                        - url_transaction
                         - url_viewer
+                  a_resource_location:
+                    type:
+                      - object
+                      - 'null'
+                    description: |-
+                      Off-site location of the session: an asset of the Off-site Location category assigned to the class period of
+                      the session, which the schedule shows instead of the location. `null` if the session has no off-site location.
+                      Has the next structure:
+                    properties:
+                      k_resource_location:
+                        type: string
+                        description: |-
+                          Key of the asset. The same value as `k_resource_location` of
+                          [ClassList68Api::$a_session](/Wl/Schedule/ClassList/ClassList68.json).
+                      text_title:
+                        type: string
+                        description: 'Name of the asset in the current language.'
+                    required:
+                      - k_resource_location
+                      - text_title
                   a_staff:
                     type: array
                     description: 'Staff members of the session, who lead it. Every item has the next structure:'
@@ -22298,6 +22404,15 @@ paths:
                         k_purchase:
                           type: string
                           description: 'Order of the ticket, see [TicketListApi::$a_order](/Wl/Ticket/TicketList.json).'
+                        k_purchase_item:
+                          type:
+                            - string
+                            - 'null'
+                          description: |-
+                            Purchase item the ticket was sold as: the line of the purchase that a refund shows for the ticket.
+                            Tickets bought in one line of the cart with a quantity above 1 share one purchase item: they return the same
+                            key, a refund of that line covers all of them, and "Cancel Event Purchase" on that item cancels all of them.
+                            `null` if the ticket was reserved to be paid at the door, see `is_paid`.
                         k_ticket_item:
                           type: string
                           description: 'Key of the ticket, the one [TicketScanApi](/Wl/Ticket/TicketScan.json) takes.'
@@ -22345,6 +22460,7 @@ paths:
                         - is_paid
                         - is_refund
                         - k_purchase
+                        - k_purchase_item
                         - k_ticket_item
                         - k_ticket_option
                         - m_refund
@@ -22375,6 +22491,17 @@ paths:
                         - k_ticket_option
                         - m_price
                         - text_title
+                  can_cancel:
+                    type: boolean
+                    description: |-
+                      Whether the current user may cancel this session, by the same check as the form that modifies the schedule: the
+                      form lets the user in, and accepts a change of this single session on save. A WL admin needs the
+                      `rs.class.period.edit` privilege. A staff member needs a privilege to edit the schedule of events (of classes for
+                      a class), access to the class, and the privilege to edit the events (classes) of others or to own the class. A
+                      session that starts in the past also needs the privilege to edit the past schedule, and a session that starts in
+                      the future the privilege to edit the future schedule.
+
+                      Always the same as [TicketListApi::$can_substitute](/Wl/Ticket/TicketList.json).
                   can_refund:
                     type: boolean
                     description: |-
@@ -22388,6 +22515,17 @@ paths:
                       sold. A staff member needs the privilege to sell in the store. A WL admin always may.
 
                       Unlike [TicketListApi::$is_sell](/Wl/Ticket/TicketList.json), it does not depend on free seats or on the time of the session.
+                  can_substitute:
+                    type: boolean
+                    description: |-
+                      Whether the current user may substitute the instructor of this session, by the same check as the form that
+                      modifies the schedule: the form lets the user in, and accepts a change of this single session on save. A WL
+                      admin needs the `rs.class.period.edit` privilege. A staff member needs a privilege to edit the schedule of events
+                      (of classes for a class), access to the class, and the privilege to edit the events (classes) of others or to own
+                      the class. A session that starts in the past also needs the privilege to edit the past schedule, and a session
+                      that starts in the future the privilege to edit the future schedule.
+
+                      Always the same as [TicketListApi::$can_cancel](/Wl/Ticket/TicketList.json).
                   dtl_end:
                     type: string
                     format: date-time
@@ -22446,8 +22584,10 @@ paths:
                   - a_staff
                   - a_ticket
                   - a_ticket_option
+                  - can_cancel
                   - can_refund
                   - can_sell
+                  - can_substitute
                   - dtl_end
                   - dtl_start
                   - i_attend
@@ -22476,7 +22616,7 @@ paths:
       summary: 'Returns tickets and orders of the session.'
       description: |-
         Returns every ticket of the session, cancelled ones included, the orders they belong to, the counters of the
-        session, and the data needed to show the session: its name, location, start and end.
+        session, and the data needed to show the session: its name, location, off-site location, start and end.
         Requires access of the current staff member to the business.
       tags:
         - Events
@@ -22649,6 +22789,9 @@ paths:
                       `false` if the ticket was reserved to be paid at the door: the session pass of the ticket is not tied to a
                       purchase item. The client offers to collect the payment in this case.
                     default: true
+                  k_class_period:
+                    type: string
+                    description: 'Key of the class period the session being checked in belongs to.'
                   k_class_period_ticket:
                     type: string
                     description: |-
@@ -37383,6 +37526,18 @@ paths:
                             - s_sensor
                             - text_name
                             - uid
+                        can_makeup_cancel:
+                          type: boolean
+                          description: |-
+                            `true` if the visit can be cancelled early with a make-up pass: it is booked and qualifies for a pass under
+                            the Make-up Passes policy of the business. `false` otherwise; then the other make-up fields of a booked visit
+                            are `false` or empty.
+                        can_makeup_override:
+                          type: boolean
+                          description: |-
+                            `true` if the current user may choose whether to issue the make-up pass of an early cancel: the user has the
+                            privilege "Override make-up passes" or is an administrator. `false` if only the default of the policy is
+                            accepted, or if the visit does not qualify (`can_makeup_cancel` is `false`).
                         can_profile:
                           type: boolean
                           description: 'If `true`, the current user can access this client profile.'
@@ -37470,6 +37625,22 @@ paths:
                         is_hidden:
                           type: boolean
                           description: 'This will be `true` if details on this visit should be hidden from staff members.'
+                        is_makeup_at_maximum:
+                          type: boolean
+                          description: |-
+                            `true` if the client already holds the maximum number of active make-up passes of the policy: by default an
+                            early cancel issues no pass then. `false` otherwise, also if the visit does not qualify.
+                        is_makeup_cancel:
+                          type: boolean
+                          description: |-
+                            `true` if the visit is an Early Cancel (Make-up): the client cancelled early, and the visit is used and is
+                            not returned to the Purchase Option. `id_visit` gives such a visit as [VisitSid::CANCEL](#/components/schemas/Wl.Visit.VisitSid), so this field
+                            tells it from a regular early cancel. `false` for any other visit.
+                        is_makeup_limit:
+                          type: boolean
+                          description: |-
+                            `true` if the client has reached the purchase limit of the make-up pass, so no pass can be issued.
+                            `false` otherwise, also if the visit does not qualify.
                         is_penalty:
                           type: boolean
                           description: 'This will be `true` if this visit was cancelled late and a penalty is applied.'
@@ -37565,6 +37736,24 @@ paths:
                         text_lastname:
                           type: string
                           description: 'The client last name.'
+                        text_makeup_pass:
+                          type: string
+                          description: |-
+                            The sentence of the Make-up pass section of an early cancel, for example "Jane will receive 1 Make-up Class
+                            Pass. It expires on Nov 5, 2026.", "Jane already has 2 active make-up passes, which is the maximum." or
+                            "Jane has reached the purchase limit for Make-up Class Pass, so no pass will be issued.".
+                            An empty string if the visit does not qualify (`can_makeup_cancel` is `false`).
+                        text_makeup_status:
+                          type: string
+                          description: |-
+                            The outcome of an Early Cancel (Make-up) (`is_makeup_cancel` is `true`): "Make-up Pass issued" or "No make-up
+                            pass issued". When the current user is paid for the session, a middle dot between spaces and "You are paid
+                            for this session" follow: the user is the staff member of the appointment or an instructor of the class
+                            session, and the own pay rate pays the make-up early cancellations; or the user is neither, has the
+                            [PrivilegeSid::STAFF_PAY_ALL](#/components/schemas/Wl.Privilege.PrivilegeSid) privilege, and the pay rate of the staff member of the appointment or of
+                            any instructor of the class session pays them. The pay part is never given by
+                            [AttendanceListByTokenApi](/Wl/Login/Attendance/AttendanceListByToken.json).
+                            An empty string for any other visit.
                         text_note:
                           type: string
                           description: 'Any notes tied to the client.'
@@ -37637,6 +37826,8 @@ paths:
                         - a_resource
                         - a_wait_confirm
                         - a_wearable
+                        - can_makeup_cancel
+                        - can_makeup_override
                         - can_profile
                         - dt_book
                         - dt_date
@@ -37662,6 +37853,9 @@ paths:
                         - is_free
                         - is_guest
                         - is_hidden
+                        - is_makeup_at_maximum
+                        - is_makeup_cancel
+                        - is_makeup_limit
                         - is_penalty
                         - is_promotion_first
                         - is_promotion_last
@@ -37684,6 +37878,8 @@ paths:
                         - text_expire
                         - text_firstname
                         - text_lastname
+                        - text_makeup_pass
+                        - text_makeup_status
                         - text_note
                         - text_phone
                         - text_promotion
@@ -38035,6 +38231,18 @@ paths:
                             - s_sensor
                             - text_name
                             - uid
+                        can_makeup_cancel:
+                          type: boolean
+                          description: |-
+                            `true` if the visit can be cancelled early with a make-up pass: it is booked and qualifies for a pass under
+                            the Make-up Passes policy of the business. `false` otherwise; then the other make-up fields of a booked visit
+                            are `false` or empty.
+                        can_makeup_override:
+                          type: boolean
+                          description: |-
+                            `true` if the current user may choose whether to issue the make-up pass of an early cancel: the user has the
+                            privilege "Override make-up passes" or is an administrator. `false` if only the default of the policy is
+                            accepted, or if the visit does not qualify (`can_makeup_cancel` is `false`).
                         can_profile:
                           type: boolean
                           description: 'If `true`, the current user can access this client profile.'
@@ -38122,6 +38330,22 @@ paths:
                         is_hidden:
                           type: boolean
                           description: 'This will be `true` if details on this visit should be hidden from staff members.'
+                        is_makeup_at_maximum:
+                          type: boolean
+                          description: |-
+                            `true` if the client already holds the maximum number of active make-up passes of the policy: by default an
+                            early cancel issues no pass then. `false` otherwise, also if the visit does not qualify.
+                        is_makeup_cancel:
+                          type: boolean
+                          description: |-
+                            `true` if the visit is an Early Cancel (Make-up): the client cancelled early, and the visit is used and is
+                            not returned to the Purchase Option. `id_visit` gives such a visit as [VisitSid::CANCEL](#/components/schemas/Wl.Visit.VisitSid), so this field
+                            tells it from a regular early cancel. `false` for any other visit.
+                        is_makeup_limit:
+                          type: boolean
+                          description: |-
+                            `true` if the client has reached the purchase limit of the make-up pass, so no pass can be issued.
+                            `false` otherwise, also if the visit does not qualify.
                         is_penalty:
                           type: boolean
                           description: 'This will be `true` if this visit was cancelled late and a penalty is applied.'
@@ -38217,6 +38441,24 @@ paths:
                         text_lastname:
                           type: string
                           description: 'The client last name.'
+                        text_makeup_pass:
+                          type: string
+                          description: |-
+                            The sentence of the Make-up pass section of an early cancel, for example "Jane will receive 1 Make-up Class
+                            Pass. It expires on Nov 5, 2026.", "Jane already has 2 active make-up passes, which is the maximum." or
+                            "Jane has reached the purchase limit for Make-up Class Pass, so no pass will be issued.".
+                            An empty string if the visit does not qualify (`can_makeup_cancel` is `false`).
+                        text_makeup_status:
+                          type: string
+                          description: |-
+                            The outcome of an Early Cancel (Make-up) (`is_makeup_cancel` is `true`): "Make-up Pass issued" or "No make-up
+                            pass issued". When the current user is paid for the session, a middle dot between spaces and "You are paid
+                            for this session" follow: the user is the staff member of the appointment or an instructor of the class
+                            session, and the own pay rate pays the make-up early cancellations; or the user is neither, has the
+                            [PrivilegeSid::STAFF_PAY_ALL](#/components/schemas/Wl.Privilege.PrivilegeSid) privilege, and the pay rate of the staff member of the appointment or of
+                            any instructor of the class session pays them. The pay part is never given by
+                            [AttendanceListByTokenApi](/Wl/Login/Attendance/AttendanceListByToken.json).
+                            An empty string for any other visit.
                         text_note:
                           type: string
                           description: 'Any notes tied to the client.'
@@ -38289,6 +38531,8 @@ paths:
                         - a_resource
                         - a_wait_confirm
                         - a_wearable
+                        - can_makeup_cancel
+                        - can_makeup_override
                         - can_profile
                         - dt_book
                         - dt_date
@@ -38314,6 +38558,9 @@ paths:
                         - is_free
                         - is_guest
                         - is_hidden
+                        - is_makeup_at_maximum
+                        - is_makeup_cancel
+                        - is_makeup_limit
                         - is_penalty
                         - is_promotion_first
                         - is_promotion_last
@@ -38336,6 +38583,8 @@ paths:
                         - text_expire
                         - text_firstname
                         - text_lastname
+                        - text_makeup_pass
+                        - text_makeup_status
                         - text_note
                         - text_phone
                         - text_promotion
@@ -38687,6 +38936,18 @@ paths:
                             - s_sensor
                             - text_name
                             - uid
+                        can_makeup_cancel:
+                          type: boolean
+                          description: |-
+                            `true` if the visit can be cancelled early with a make-up pass: it is booked and qualifies for a pass under
+                            the Make-up Passes policy of the business. `false` otherwise; then the other make-up fields of a booked visit
+                            are `false` or empty.
+                        can_makeup_override:
+                          type: boolean
+                          description: |-
+                            `true` if the current user may choose whether to issue the make-up pass of an early cancel: the user has the
+                            privilege "Override make-up passes" or is an administrator. `false` if only the default of the policy is
+                            accepted, or if the visit does not qualify (`can_makeup_cancel` is `false`).
                         can_profile:
                           type: boolean
                           description: 'If `true`, the current user can access this client profile.'
@@ -38774,6 +39035,22 @@ paths:
                         is_hidden:
                           type: boolean
                           description: 'This will be `true` if details on this visit should be hidden from staff members.'
+                        is_makeup_at_maximum:
+                          type: boolean
+                          description: |-
+                            `true` if the client already holds the maximum number of active make-up passes of the policy: by default an
+                            early cancel issues no pass then. `false` otherwise, also if the visit does not qualify.
+                        is_makeup_cancel:
+                          type: boolean
+                          description: |-
+                            `true` if the visit is an Early Cancel (Make-up): the client cancelled early, and the visit is used and is
+                            not returned to the Purchase Option. `id_visit` gives such a visit as [VisitSid::CANCEL](#/components/schemas/Wl.Visit.VisitSid), so this field
+                            tells it from a regular early cancel. `false` for any other visit.
+                        is_makeup_limit:
+                          type: boolean
+                          description: |-
+                            `true` if the client has reached the purchase limit of the make-up pass, so no pass can be issued.
+                            `false` otherwise, also if the visit does not qualify.
                         is_penalty:
                           type: boolean
                           description: 'This will be `true` if this visit was cancelled late and a penalty is applied.'
@@ -38869,6 +39146,24 @@ paths:
                         text_lastname:
                           type: string
                           description: 'The client last name.'
+                        text_makeup_pass:
+                          type: string
+                          description: |-
+                            The sentence of the Make-up pass section of an early cancel, for example "Jane will receive 1 Make-up Class
+                            Pass. It expires on Nov 5, 2026.", "Jane already has 2 active make-up passes, which is the maximum." or
+                            "Jane has reached the purchase limit for Make-up Class Pass, so no pass will be issued.".
+                            An empty string if the visit does not qualify (`can_makeup_cancel` is `false`).
+                        text_makeup_status:
+                          type: string
+                          description: |-
+                            The outcome of an Early Cancel (Make-up) (`is_makeup_cancel` is `true`): "Make-up Pass issued" or "No make-up
+                            pass issued". When the current user is paid for the session, a middle dot between spaces and "You are paid
+                            for this session" follow: the user is the staff member of the appointment or an instructor of the class
+                            session, and the own pay rate pays the make-up early cancellations; or the user is neither, has the
+                            [PrivilegeSid::STAFF_PAY_ALL](#/components/schemas/Wl.Privilege.PrivilegeSid) privilege, and the pay rate of the staff member of the appointment or of
+                            any instructor of the class session pays them. The pay part is never given by
+                            [AttendanceListByTokenApi](/Wl/Login/Attendance/AttendanceListByToken.json).
+                            An empty string for any other visit.
                         text_note:
                           type: string
                           description: 'Any notes tied to the client.'
@@ -38941,6 +39236,8 @@ paths:
                         - a_resource
                         - a_wait_confirm
                         - a_wearable
+                        - can_makeup_cancel
+                        - can_makeup_override
                         - can_profile
                         - dt_book
                         - dt_date
@@ -38966,6 +39263,9 @@ paths:
                         - is_free
                         - is_guest
                         - is_hidden
+                        - is_makeup_at_maximum
+                        - is_makeup_cancel
+                        - is_makeup_limit
                         - is_penalty
                         - is_promotion_first
                         - is_promotion_last
@@ -38988,6 +39288,8 @@ paths:
                         - text_expire
                         - text_firstname
                         - text_lastname
+                        - text_makeup_pass
+                        - text_makeup_status
                         - text_note
                         - text_phone
                         - text_promotion
@@ -39780,6 +40082,18 @@ paths:
                             - s_sensor
                             - text_name
                             - uid
+                        can_makeup_cancel:
+                          type: boolean
+                          description: |-
+                            `true` if the visit can be cancelled early with a make-up pass: it is booked and qualifies for a pass under
+                            the Make-up Passes policy of the business. `false` otherwise; then the other make-up fields of a booked visit
+                            are `false` or empty.
+                        can_makeup_override:
+                          type: boolean
+                          description: |-
+                            `true` if the current user may choose whether to issue the make-up pass of an early cancel: the user has the
+                            privilege "Override make-up passes" or is an administrator. `false` if only the default of the policy is
+                            accepted, or if the visit does not qualify (`can_makeup_cancel` is `false`).
                         can_profile:
                           type: boolean
                           description: 'If `true`, the current user can access this client profile.'
@@ -39867,6 +40181,22 @@ paths:
                         is_hidden:
                           type: boolean
                           description: 'This will be `true` if details on this visit should be hidden from staff members.'
+                        is_makeup_at_maximum:
+                          type: boolean
+                          description: |-
+                            `true` if the client already holds the maximum number of active make-up passes of the policy: by default an
+                            early cancel issues no pass then. `false` otherwise, also if the visit does not qualify.
+                        is_makeup_cancel:
+                          type: boolean
+                          description: |-
+                            `true` if the visit is an Early Cancel (Make-up): the client cancelled early, and the visit is used and is
+                            not returned to the Purchase Option. `id_visit` gives such a visit as [VisitSid::CANCEL](#/components/schemas/Wl.Visit.VisitSid), so this field
+                            tells it from a regular early cancel. `false` for any other visit.
+                        is_makeup_limit:
+                          type: boolean
+                          description: |-
+                            `true` if the client has reached the purchase limit of the make-up pass, so no pass can be issued.
+                            `false` otherwise, also if the visit does not qualify.
                         is_penalty:
                           type: boolean
                           description: 'This will be `true` if this visit was cancelled late and a penalty is applied.'
@@ -39962,6 +40292,24 @@ paths:
                         text_lastname:
                           type: string
                           description: 'The client last name.'
+                        text_makeup_pass:
+                          type: string
+                          description: |-
+                            The sentence of the Make-up pass section of an early cancel, for example "Jane will receive 1 Make-up Class
+                            Pass. It expires on Nov 5, 2026.", "Jane already has 2 active make-up passes, which is the maximum." or
+                            "Jane has reached the purchase limit for Make-up Class Pass, so no pass will be issued.".
+                            An empty string if the visit does not qualify (`can_makeup_cancel` is `false`).
+                        text_makeup_status:
+                          type: string
+                          description: |-
+                            The outcome of an Early Cancel (Make-up) (`is_makeup_cancel` is `true`): "Make-up Pass issued" or "No make-up
+                            pass issued". When the current user is paid for the session, a middle dot between spaces and "You are paid
+                            for this session" follow: the user is the staff member of the appointment or an instructor of the class
+                            session, and the own pay rate pays the make-up early cancellations; or the user is neither, has the
+                            [PrivilegeSid::STAFF_PAY_ALL](#/components/schemas/Wl.Privilege.PrivilegeSid) privilege, and the pay rate of the staff member of the appointment or of
+                            any instructor of the class session pays them. The pay part is never given by
+                            [AttendanceListByTokenApi](/Wl/Login/Attendance/AttendanceListByToken.json).
+                            An empty string for any other visit.
                         text_note:
                           type: string
                           description: 'Any notes tied to the client.'
@@ -40034,6 +40382,8 @@ paths:
                         - a_resource
                         - a_wait_confirm
                         - a_wearable
+                        - can_makeup_cancel
+                        - can_makeup_override
                         - can_profile
                         - dt_book
                         - dt_date
@@ -40059,6 +40409,9 @@ paths:
                         - is_free
                         - is_guest
                         - is_hidden
+                        - is_makeup_at_maximum
+                        - is_makeup_cancel
+                        - is_makeup_limit
                         - is_penalty
                         - is_promotion_first
                         - is_promotion_last
@@ -40081,6 +40434,8 @@ paths:
                         - text_expire
                         - text_firstname
                         - text_lastname
+                        - text_makeup_pass
+                        - text_makeup_status
                         - text_note
                         - text_phone
                         - text_promotion
@@ -40432,6 +40787,18 @@ paths:
                             - s_sensor
                             - text_name
                             - uid
+                        can_makeup_cancel:
+                          type: boolean
+                          description: |-
+                            `true` if the visit can be cancelled early with a make-up pass: it is booked and qualifies for a pass under
+                            the Make-up Passes policy of the business. `false` otherwise; then the other make-up fields of a booked visit
+                            are `false` or empty.
+                        can_makeup_override:
+                          type: boolean
+                          description: |-
+                            `true` if the current user may choose whether to issue the make-up pass of an early cancel: the user has the
+                            privilege "Override make-up passes" or is an administrator. `false` if only the default of the policy is
+                            accepted, or if the visit does not qualify (`can_makeup_cancel` is `false`).
                         can_profile:
                           type: boolean
                           description: 'If `true`, the current user can access this client profile.'
@@ -40519,6 +40886,22 @@ paths:
                         is_hidden:
                           type: boolean
                           description: 'This will be `true` if details on this visit should be hidden from staff members.'
+                        is_makeup_at_maximum:
+                          type: boolean
+                          description: |-
+                            `true` if the client already holds the maximum number of active make-up passes of the policy: by default an
+                            early cancel issues no pass then. `false` otherwise, also if the visit does not qualify.
+                        is_makeup_cancel:
+                          type: boolean
+                          description: |-
+                            `true` if the visit is an Early Cancel (Make-up): the client cancelled early, and the visit is used and is
+                            not returned to the Purchase Option. `id_visit` gives such a visit as [VisitSid::CANCEL](#/components/schemas/Wl.Visit.VisitSid), so this field
+                            tells it from a regular early cancel. `false` for any other visit.
+                        is_makeup_limit:
+                          type: boolean
+                          description: |-
+                            `true` if the client has reached the purchase limit of the make-up pass, so no pass can be issued.
+                            `false` otherwise, also if the visit does not qualify.
                         is_penalty:
                           type: boolean
                           description: 'This will be `true` if this visit was cancelled late and a penalty is applied.'
@@ -40614,6 +40997,24 @@ paths:
                         text_lastname:
                           type: string
                           description: 'The client last name.'
+                        text_makeup_pass:
+                          type: string
+                          description: |-
+                            The sentence of the Make-up pass section of an early cancel, for example "Jane will receive 1 Make-up Class
+                            Pass. It expires on Nov 5, 2026.", "Jane already has 2 active make-up passes, which is the maximum." or
+                            "Jane has reached the purchase limit for Make-up Class Pass, so no pass will be issued.".
+                            An empty string if the visit does not qualify (`can_makeup_cancel` is `false`).
+                        text_makeup_status:
+                          type: string
+                          description: |-
+                            The outcome of an Early Cancel (Make-up) (`is_makeup_cancel` is `true`): "Make-up Pass issued" or "No make-up
+                            pass issued". When the current user is paid for the session, a middle dot between spaces and "You are paid
+                            for this session" follow: the user is the staff member of the appointment or an instructor of the class
+                            session, and the own pay rate pays the make-up early cancellations; or the user is neither, has the
+                            [PrivilegeSid::STAFF_PAY_ALL](#/components/schemas/Wl.Privilege.PrivilegeSid) privilege, and the pay rate of the staff member of the appointment or of
+                            any instructor of the class session pays them. The pay part is never given by
+                            [AttendanceListByTokenApi](/Wl/Login/Attendance/AttendanceListByToken.json).
+                            An empty string for any other visit.
                         text_note:
                           type: string
                           description: 'Any notes tied to the client.'
@@ -40686,6 +41087,8 @@ paths:
                         - a_resource
                         - a_wait_confirm
                         - a_wearable
+                        - can_makeup_cancel
+                        - can_makeup_override
                         - can_profile
                         - dt_book
                         - dt_date
@@ -40711,6 +41114,9 @@ paths:
                         - is_free
                         - is_guest
                         - is_hidden
+                        - is_makeup_at_maximum
+                        - is_makeup_cancel
+                        - is_makeup_limit
                         - is_penalty
                         - is_promotion_first
                         - is_promotion_last
@@ -40733,6 +41139,8 @@ paths:
                         - text_expire
                         - text_firstname
                         - text_lastname
+                        - text_makeup_pass
+                        - text_makeup_status
                         - text_note
                         - text_phone
                         - text_promotion
@@ -41084,6 +41492,18 @@ paths:
                             - s_sensor
                             - text_name
                             - uid
+                        can_makeup_cancel:
+                          type: boolean
+                          description: |-
+                            `true` if the visit can be cancelled early with a make-up pass: it is booked and qualifies for a pass under
+                            the Make-up Passes policy of the business. `false` otherwise; then the other make-up fields of a booked visit
+                            are `false` or empty.
+                        can_makeup_override:
+                          type: boolean
+                          description: |-
+                            `true` if the current user may choose whether to issue the make-up pass of an early cancel: the user has the
+                            privilege "Override make-up passes" or is an administrator. `false` if only the default of the policy is
+                            accepted, or if the visit does not qualify (`can_makeup_cancel` is `false`).
                         can_profile:
                           type: boolean
                           description: 'If `true`, the current user can access this client profile.'
@@ -41171,6 +41591,22 @@ paths:
                         is_hidden:
                           type: boolean
                           description: 'This will be `true` if details on this visit should be hidden from staff members.'
+                        is_makeup_at_maximum:
+                          type: boolean
+                          description: |-
+                            `true` if the client already holds the maximum number of active make-up passes of the policy: by default an
+                            early cancel issues no pass then. `false` otherwise, also if the visit does not qualify.
+                        is_makeup_cancel:
+                          type: boolean
+                          description: |-
+                            `true` if the visit is an Early Cancel (Make-up): the client cancelled early, and the visit is used and is
+                            not returned to the Purchase Option. `id_visit` gives such a visit as [VisitSid::CANCEL](#/components/schemas/Wl.Visit.VisitSid), so this field
+                            tells it from a regular early cancel. `false` for any other visit.
+                        is_makeup_limit:
+                          type: boolean
+                          description: |-
+                            `true` if the client has reached the purchase limit of the make-up pass, so no pass can be issued.
+                            `false` otherwise, also if the visit does not qualify.
                         is_penalty:
                           type: boolean
                           description: 'This will be `true` if this visit was cancelled late and a penalty is applied.'
@@ -41266,6 +41702,24 @@ paths:
                         text_lastname:
                           type: string
                           description: 'The client last name.'
+                        text_makeup_pass:
+                          type: string
+                          description: |-
+                            The sentence of the Make-up pass section of an early cancel, for example "Jane will receive 1 Make-up Class
+                            Pass. It expires on Nov 5, 2026.", "Jane already has 2 active make-up passes, which is the maximum." or
+                            "Jane has reached the purchase limit for Make-up Class Pass, so no pass will be issued.".
+                            An empty string if the visit does not qualify (`can_makeup_cancel` is `false`).
+                        text_makeup_status:
+                          type: string
+                          description: |-
+                            The outcome of an Early Cancel (Make-up) (`is_makeup_cancel` is `true`): "Make-up Pass issued" or "No make-up
+                            pass issued". When the current user is paid for the session, a middle dot between spaces and "You are paid
+                            for this session" follow: the user is the staff member of the appointment or an instructor of the class
+                            session, and the own pay rate pays the make-up early cancellations; or the user is neither, has the
+                            [PrivilegeSid::STAFF_PAY_ALL](#/components/schemas/Wl.Privilege.PrivilegeSid) privilege, and the pay rate of the staff member of the appointment or of
+                            any instructor of the class session pays them. The pay part is never given by
+                            [AttendanceListByTokenApi](/Wl/Login/Attendance/AttendanceListByToken.json).
+                            An empty string for any other visit.
                         text_note:
                           type: string
                           description: 'Any notes tied to the client.'
@@ -41338,6 +41792,8 @@ paths:
                         - a_resource
                         - a_wait_confirm
                         - a_wearable
+                        - can_makeup_cancel
+                        - can_makeup_override
                         - can_profile
                         - dt_book
                         - dt_date
@@ -41363,6 +41819,9 @@ paths:
                         - is_free
                         - is_guest
                         - is_hidden
+                        - is_makeup_at_maximum
+                        - is_makeup_cancel
+                        - is_makeup_limit
                         - is_penalty
                         - is_promotion_first
                         - is_promotion_last
@@ -41385,6 +41844,8 @@ paths:
                         - text_expire
                         - text_firstname
                         - text_lastname
+                        - text_makeup_pass
+                        - text_makeup_status
                         - text_note
                         - text_phone
                         - text_promotion
@@ -43376,7 +43837,8 @@ paths:
       description: |-
         Validates the gift card code against the specified business, enforces a per-IP rate limit, and checks that the
         card is active, not already redeemed, not expired, and in the correct currency before returning its key and
-        remaining balance.
+        remaining balance. Product and Quick Gift Cards are refused because they hold items, not money, and must be
+        redeemed from the client profile.
       tags:
         - Discounts
       parameters:
@@ -44320,8 +44782,8 @@ paths:
       summary: 'Returns current user profile information.'
       description: |-
         Returns the profile field definitions and current values for the specified user, or an empty
-         structure when creating a new account. Used to populate the profile edit form with the
-         correct fields, validation rules, and inheritance options for the business.
+        structure when creating a new account. Used to populate the profile edit form with the
+        correct fields, validation rules, and inheritance options for the business.
       tags:
         - Profile
       parameters:
@@ -44389,6 +44851,7 @@ paths:
           description: |-
             Indicates whether to display the form as a user or as a staff member.
             Staff members may have access to different fields than the user.
+            Creating a user as a staff member needs the privilege to manage client profiles.
         -
           name: k_business
           in: query
@@ -44500,8 +44963,8 @@ paths:
       summary: 'Creates a new user.'
       description: |-
         Registers a new user in the business using the submitted profile field values, enforces
-         IP-based registration rate limiting, and handles family relations and phone or address
-         inheritance. Returns the identifier of the newly created account.
+        IP-based registration rate limiting, and handles family relations and phone or address
+        inheritance. Returns the identifier of the newly created account.
       tags:
         - Profile
       parameters:
@@ -44557,6 +45020,7 @@ paths:
           description: |-
             Indicates whether to display the form as a user or as a staff member.
             Staff members may have access to different fields than the user.
+            Creating a user as a staff member needs the privilege to manage client profiles.
         -
           name: k_business
           in: query
@@ -44642,6 +45106,9 @@ paths:
                     - 'null'
                   description: |-
                     Family relation data for the newly created user.
+                    When the email of the new user is their own (not inherited), it must not belong to any user; otherwise the
+                    error `mail-exists` is returned. Not checked when an existing profile is added by
+                    [EditApi::$uid_existed](/Wl/Profile/Edit/Edit.json) or [EditApi::$text_business_uid_key](/Wl/Profile/Edit/Edit.json).
                     `null` if no family relation is required:
                   properties:
                     id_family_relation:
@@ -44723,7 +45190,7 @@ paths:
                   type: boolean
                   description: |-
                     `true` - user was shown checkboxes to subscribe to marketing and transactional sms messages.
-                      This means we need to modify his subscription based on the values in these fields.
+                    This means we need to modify his subscription based on the values in these fields.
                     `false` - otherwise. This means we should not change subscription settings.
                 is_sms_subscription_transactional:
                   type: boolean
@@ -44773,7 +45240,7 @@ paths:
       summary: 'Updates values of profile fields.'
       description: |-
         Saves the updated profile field values for the existing user, propagates phone and address
-         inheritance changes, triggers relevant notifications, and re-indexes the user for search.
+        inheritance changes, triggers relevant notifications, and re-indexes the user for search.
       tags:
         - Profile
       parameters:
@@ -44813,6 +45280,7 @@ paths:
           description: |-
             Indicates whether to display the form as a user or as a staff member.
             Staff members may have access to different fields than the user.
+            Creating a user as a staff member needs the privilege to manage client profiles.
         -
           name: k_business
           in: query
@@ -45182,8 +45650,8 @@ paths:
       summary: 'Returns current user profile information.'
       description: |-
         Returns the profile field definitions and current values for the specified user, or an empty
-         structure when creating a new account. Used to populate the profile edit form with the
-         correct fields, validation rules, and inheritance options for the business.
+        structure when creating a new account. Used to populate the profile edit form with the
+        correct fields, validation rules, and inheritance options for the business.
       tags:
         - Profile
       parameters:
@@ -45251,6 +45719,7 @@ paths:
           description: |-
             Indicates whether to display the form as a user or as a staff member.
             Staff members may have access to different fields than the user.
+            Creating a user as a staff member needs the privilege to manage client profiles.
         -
           name: k_business
           in: query
@@ -45369,8 +45838,8 @@ paths:
       summary: 'Creates a new user.'
       description: |-
         Registers a new user in the business using the submitted profile field values, enforces
-         IP-based registration rate limiting, and handles family relations and phone or address
-         inheritance. Returns the identifier of the newly created account.
+        IP-based registration rate limiting, and handles family relations and phone or address
+        inheritance. Returns the identifier of the newly created account.
       tags:
         - Profile
       parameters:
@@ -45426,6 +45895,7 @@ paths:
           description: |-
             Indicates whether to display the form as a user or as a staff member.
             Staff members may have access to different fields than the user.
+            Creating a user as a staff member needs the privilege to manage client profiles.
         -
           name: k_business
           in: query
@@ -45511,6 +45981,9 @@ paths:
                     - 'null'
                   description: |-
                     Family relation data for the newly created user.
+                    When the email of the new user is their own (not inherited), it must not belong to any user; otherwise the
+                    error `mail-exists` is returned. Not checked when an existing profile is added by
+                    [EditApi::$uid_existed](/Wl/Profile/Edit/Edit.json) or [EditApi::$text_business_uid_key](/Wl/Profile/Edit/Edit.json).
                     `null` if no family relation is required:
                   properties:
                     id_family_relation:
@@ -45592,7 +46065,7 @@ paths:
                   type: boolean
                   description: |-
                     `true` - user was shown checkboxes to subscribe to marketing and transactional sms messages.
-                      This means we need to modify his subscription based on the values in these fields.
+                    This means we need to modify his subscription based on the values in these fields.
                     `false` - otherwise. This means we should not change subscription settings.
                 is_sms_subscription_transactional:
                   type: boolean
@@ -45642,7 +46115,7 @@ paths:
       summary: 'Updates values of profile fields.'
       description: |-
         Saves the updated profile field values for the existing user, propagates phone and address
-         inheritance changes, triggers relevant notifications, and re-indexes the user for search.
+        inheritance changes, triggers relevant notifications, and re-indexes the user for search.
       tags:
         - Profile
       parameters:
@@ -45682,6 +46155,7 @@ paths:
           description: |-
             Indicates whether to display the form as a user or as a staff member.
             Staff members may have access to different fields than the user.
+            Creating a user as a staff member needs the privilege to manage client profiles.
         -
           name: k_business
           in: query
@@ -49338,7 +49812,11 @@ paths:
       summary: "Retrieves a list of notices to show in user's profile."
       description: |-
         Returns `a_alert` (system alerts including unconfirmed contracts) and `a_warning` (login notes
-         and flags with author and editor information) for the specified user in the given business.
+        and flags with author and editor information) for the specified user in the given business.
+
+        A staff member of the business who has no access to the profile of the user gets no error: `a_warning` holds
+        the notes that the privileges of the staff member allow to see, the same notes that the appointment panel of
+        the backend shows, and `a_alert` is empty. Any other user without access to the profile gets an error.
       tags:
         - Profile
       parameters:
@@ -68717,6 +69195,8 @@ paths:
                     description: |-
                       Additional member data or `null` if any data can be shown.
                       Will be filled if [InfoApi::$is_full](/Wl/Member/Info/Info.json) flag is set.
+                      `text_mail` and `text_phone_cell` are empty strings when the current user is not the client or the client's
+                      relative and lacks the "View client details" privilege ([PrivilegeSid::PROFILE_DETAIL](#/components/schemas/Wl.Privilege.PrivilegeSid)) in the business.
                       Besides the keys below, it has the keys of the member information:
                     properties:
                       a_icon:
@@ -68989,6 +69469,9 @@ paths:
                         type: object
                         description: |-
                           Additional user's information.
+                          `text_mail` and `text_phone_cell` are empty strings when the current user is not the client or the
+                          client's relative and lacks the "View client details" privilege ([PrivilegeSid::PROFILE_DETAIL](#/components/schemas/Wl.Privilege.PrivilegeSid))
+                          in the business.
                           Besides the keys below, it has the keys of the member information:
                         properties:
                           a_icon:
@@ -70032,7 +70515,7 @@ paths:
       summary: "Return data about appointment's add-ons."
       description: |-
         Returns the current list of add-ons attached to the specified appointment along with the full
-         catalog of available add-ons for the service. The caller must have view access to the appointment.
+        catalog of available add-ons for the service. The caller must have view access to the appointment.
       tags:
         - Appointments
       parameters:
@@ -70106,8 +70589,8 @@ paths:
       summary: 'Replaces the add-ons for the appointment with the provided list, optionally updating the appointment duration.'
       description: |-
         Removes all existing add-ons from the appointment and attaches the provided set in their place.
-         When add-ons with a duration are included, the appointment end time is recalculated accordingly.
-         The operation runs inside a database transaction to ensure consistency.
+        When add-ons with a duration are included, the appointment end time is recalculated accordingly.
+        The operation runs inside a database transaction to ensure consistency.
       tags:
         - Appointments
       parameters:
@@ -70429,6 +70912,28 @@ paths:
                         - k_shop_product
                         - k_shop_product_option
                         - m_amount
+                  a_visit_note:
+                    type:
+                      - object
+                      - 'null'
+                    description: |-
+                      Preview of the note of the visit of this appointment, as the staff see it when they hover over the appointment
+                      on the schedule.
+
+                      `null` if the visit has no note, and if the current user may not view the appointment as staff (a client who
+                      reads their own appointment). Otherwise:
+                    properties:
+                      id_note:
+                        $ref: '#/components/schemas/Wl.Visit.Note.Sid.NoteSid'
+                        description: 'Type of the note. One of [NoteSid](#/components/schemas/Wl.Visit.Note.Sid.NoteSid) constants.'
+                      text_preview:
+                        type: string
+                        description: |-
+                          Text of a quick note without HTML tags, shortened to 100 characters with three dots at the end
+                          . An empty string for a SOAP note and for a quick note without text.
+                    required:
+                      - id_note
+                      - text_preview
                   dt_date_local:
                     type: string
                     format: date-time
@@ -70617,8 +71122,8 @@ paths:
       summary: 'Gets information about appointment.'
       description: |-
         Returns detailed information about the specified appointment, including service details, staff member,
-         date and time in the location's timezone, booking status, client information, and any associated
-         assets or add-ons. Access is validated against the current user's permissions.
+        date and time in the location's timezone, booking status, client information, and any associated
+        assets or add-ons. Access is validated against the current user's permissions.
       tags:
         - Appointments
       parameters:
@@ -70647,6 +71152,40 @@ paths:
               schema:
                 type: object
                 properties:
+                  dl_forward_last:
+                    type: string
+                    format: date
+                    description: |-
+                      The local date of the last visit that a change of the number for this and all following sessions would change,
+                      in MySQL format.
+
+                      An empty string if `is_forward_endless` is `true`, or if the current user may not change the number now.
+                  i_forward:
+                    type: integer
+                    format: int32
+                    description: |-
+                      How many visits a change of the number for this and all following sessions would change, the visit itself
+                      included.
+
+                      The following visits are the visits of the same client in the same recurring series that have a later date than
+                      the visit and have not started, are not cancelled, are Phone Calls and whose number the current user may change.
+                      `1` if the visit is not in a recurring series or is a walk-in visit. `0` if the current user may not change the
+                      number of the visit now, or if the visit is not a Phone Call.
+                  i_forward_different:
+                    type: integer
+                    format: int32
+                    description: |-
+                      How many visits of `i_forward` have a number different from the number of the visit.
+
+                      A visit without a number differs from a visit with one; two visits without a number do not differ.
+                  is_forward_endless:
+                    type: boolean
+                    description: |-
+                      `true` if the visit is in a recurring series that has no end and still adds sessions.
+
+                      Then the change of the number for this and all following sessions also reaches the sessions that the series
+                      adds later. `false` for a walk-in visit, for a series that has no end but is cancelled (it adds no sessions),
+                      or if the current user may not change the number now.
                   text_phone:
                     type:
                       - string
@@ -70656,6 +71195,11 @@ paths:
 
                       In a PUT request, the number in any format. In results, the number in the standard form.
                       `null` if there is no number or the booking is not a Phone Call.
+                required:
+                  - dl_forward_last
+                  - i_forward
+                  - i_forward_different
+                  - is_forward_endless
         '400':
           $ref: '#/components/responses/400'
         '401':
@@ -70675,6 +71219,12 @@ paths:
         `rs.appointment.edit` and to active staff of the business.
         The default number for a future booking is available to a user with the [PrivilegeSid::PROFILE_DETAIL](#/components/schemas/Wl.Privilege.PrivilegeSid)
         privilege for the client. The number is returned in the international E.164 format.
+
+        For a visit, also returns what a change of the number for this and all following sessions
+        ([EditRangeSid::FORWARD](#/components/schemas/Wl.Appointment.Edit.EditRangeSid) in the PUT request) would change: `i_forward`, `dl_forward_last`,
+        `is_forward_endless` and `i_forward_different`. They are built from the same selection of the visits as the PUT
+        request, so `i_forward` is the number of the visits that such a PUT request changes. They are empty (`0`, `''`,
+        `false`) if the current user may see the number, but may not change it now.
       tags:
         - Appointments
       parameters:
@@ -70719,6 +71269,19 @@ paths:
               schema:
                 type: object
                 properties:
+                  a_visit_change:
+                    type: array
+                    description: |-
+                      Keys of the visits whose number the change covered, in the order of their date. The visit itself is the first.
+
+                      With [EditRangeSid::ONCE](#/components/schemas/Wl.Appointment.Edit.EditRangeSid), the visit alone. With [EditRangeSid::FORWARD](#/components/schemas/Wl.Appointment.Edit.EditRangeSid), the visit and the following
+                      visits of its recurring series that the change covered, also those that already had the new number.
+                    items:
+                      $ref: '#/components/schemas/Wl.Appointment.Edit.EditRangeSid'
+                  i_visit_change:
+                    type: integer
+                    format: int32
+                    description: 'How many visits the change of the number covered, the visit itself included.'
                   text_phone:
                     type:
                       - string
@@ -70728,6 +71291,9 @@ paths:
 
                       In a PUT request, the number in any format. In results, the number in the standard form.
                       `null` if there is no number or the booking is not a Phone Call.
+                required:
+                  - a_visit_change
+                  - i_visit_change
         '400':
           $ref: '#/components/responses/400'
         '401':
@@ -70749,6 +71315,14 @@ paths:
         admin and staff who may change the number as staff may change it; the client and the user who booked may not.
         The pencil to change the number in the client profile is shown by the same rule.
         Returns the saved number in the international E.164 format.
+
+        With `id_edit_range` [EditRangeSid::FORWARD](#/components/schemas/Wl.Appointment.Edit.EditRangeSid), the number of a recurring Phone Call is changed for the
+        visit and for the following visits of its series: the visits of the same client in the same series that have a
+        later date and have not started, are not cancelled, are Phone Calls and whose number the current user may
+        change. The visits that fail the rule are skipped, not refused. All the visits get the number in one
+        transaction, or none of them does. One activity feed entry of the client tells the change of all of them; no
+        entry is written if no number changed. `i_visit_change` and `a_visit_change` tell the visits that the change
+        covered, also those that already had the number.
       tags:
         - Appointments
       parameters:
@@ -70778,6 +71352,14 @@ paths:
             schema:
               type: object
               properties:
+                id_edit_range:
+                  $ref: '#/components/schemas/Wl.Appointment.Edit.EditRangeSid'
+                  description: |-
+                    The scope of the change of the number of a recurring Phone Call.
+
+                    [EditRangeSid::ONCE](#/components/schemas/Wl.Appointment.Edit.EditRangeSid) (the default) changes the number of the visit alone.
+                    [EditRangeSid::FORWARD](#/components/schemas/Wl.Appointment.Edit.EditRangeSid) changes the number of the visit and of the following visits of its recurring
+                    series, see `i_forward` of the GET request. Other values are not accepted.
                 text_phone:
                   type:
                     - string
@@ -70787,7 +71369,81 @@ paths:
 
                     In a PUT request, the number in any format. In results, the number in the standard form.
                     `null` if there is no number or the booking is not a Phone Call.
+              required:
+                - id_edit_range
       x-instance-get-key: 'k_business,k_visit,uid'
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Appointment/Phone/PhoneValidate.json:
+    get:
+      operationId: Wl.Appointment.Phone.PhoneValidate.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  text_phone:
+                    type: string
+                    description: |-
+                      The phone number to call the client at.
+
+                      In the request, the number in any format, as the client types it. In the result, the number in the
+                      international E.164 format, the same value that the booking stores for this number.
+                      A number that is longer than 25 characters, the brackets and the spaces around the number not counted, is not
+                      valid.
+                required:
+                  - text_phone
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Checks a phone number for a Phone Call booking and returns it in the form that the booking stores.'
+      description: |-
+        The number is checked by the same rule and refused with the same error as `text_phone` of an entry of
+        `a_provider` of [FinishMultipleApi::$a_book_data](/Wl/Appointment/Book/Finish/FinishMultiple.json): the code `phone-invalid`, the field `text_phone` and the
+        same message. `put()` accepts a number by the same rule as well, and refuses it with another
+        message. An empty number is refused too. Nothing is saved.
+        The number is checked for the current user, who must have the [PrivilegeSid::PROFILE_DETAIL](#/components/schemas/Wl.Privilege.PrivilegeSid) privilege
+        for themselves in the business.
+      tags:
+        - Appointments
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Business key.'
+        -
+          name: text_phone
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            The phone number to call the client at.
+
+            In the request, the number in any format, as the client types it. In the result, the number in the
+            international E.164 format, the same value that the booking stores for this number.
+            A number that is longer than 25 characters, the brackets and the spaces around the number not counted, is not
+            valid.
+      x-instance-get-key: 'k_business,text_phone'
       x-rate-limit:
         -
           limit: 200000
@@ -70868,7 +71524,7 @@ paths:
                       Information about the appointment.
 
                       `null` in case of cancellation of single appointment. Otherwise a list of the recurring
-                       appointments within the selected date range:
+                      appointments within the selected date range:
                     properties:
                       dtl_start:
                         type: string
@@ -70883,6 +71539,61 @@ paths:
                       - dtl_start
                       - k_appointment
                       - text_staff
+                  a_makeup:
+                    type:
+                      - object
+                      - 'null'
+                    description: |-
+                      The Make-up pass section of the cancellation: the make-up pass that an early or a late cancel of the visit may
+                      issue under the Make-up Passes policy of the business. 
+
+                      `null` if there is no section: the policy is off, the visit does not qualify, the cancel is recurring, or the
+                      status is not an early or a late cancel. Given also without a status (`id_visit` is `0`, the status is chosen
+                      later): the section is the same for both statuses.
+                    properties:
+                      can_override:
+                        type: boolean
+                        description: |-
+                          `true` if the current user may choose whether to issue the pass: the user has the privilege "Override make-up
+                          passes" or is an administrator. `false` if `is_makeup_issue` accepts only the default of the policy: to issue
+                          the pass for an early cancel when `is_limit` and `is_maximum` are `false`, not to issue it otherwise.
+                      i_active:
+                        type: integer
+                        format: int32
+                        description: 'The number of the active make-up passes that the policy issued to the client.'
+                      is_limit:
+                        type: boolean
+                        description: '`true` if the client has reached the purchase limit of the pass: no pass can be issued.'
+                      is_maximum:
+                        type: boolean
+                        description: |-
+                          `true` if the client already holds the maximum number of active make-up passes of the policy: by default no
+                          pass is issued then.
+                      text_expire:
+                        type: string
+                        description: |-
+                          The sentence of the expiry of the pass, for example "It expires on Nov 5, 2026.". An empty string if the end
+                          is not known before the pass is issued.
+                      text_maximum:
+                        type: string
+                        description: |-
+                          The sentence of the client at the maximum, for example "Jane already has 2 active make-up passes, which is
+                          the maximum.". An empty string if the client is not at the maximum.
+                      text_name_first:
+                        type: string
+                        description: 'The first name of the client who receives the pass.'
+                      text_promotion:
+                        type: string
+                        description: 'The title of the Purchase Option that is issued as the pass.'
+                    required:
+                      - can_override
+                      - i_active
+                      - is_limit
+                      - is_maximum
+                      - text_expire
+                      - text_maximum
+                      - text_name_first
+                      - text_promotion
                   dl_end:
                     type:
                       - string
@@ -71016,9 +71727,9 @@ paths:
       summary: 'Returns data for appointment cancellation confirm.'
       description: |-
         Validates access to the appointment and business, then loads the notification pattern,
-         cancellation status, and blame or fee information for the appointment being cancelled. For
-         recurring appointments, also loads the date range and the list of individual appointments
-         available for cancellation.
+        cancellation status, and blame or fee information for the appointment being cancelled. For
+        recurring appointments, also loads the date range and the list of individual appointments
+        available for cancellation.
       tags:
         - Appointments
       parameters:
@@ -71126,10 +71837,10 @@ paths:
       summary: 'Cancels appointment.'
       description: |-
         Validates access to the appointment and business, then saves the notification pattern for the
-         cancellation. For recurring appointments, cancels every appointment in the selected date
-         range through an asynchronous visit change, optionally records the cancellation reason, and
-         removes the repeat-generation task when an entire endless series is cancelled. For a single
-         appointment, delegates the cancellation to `post()`.
+        cancellation. For recurring appointments, cancels every appointment in the selected date
+        range through an asynchronous visit change, optionally records the cancellation reason, and
+        removes the repeat-generation task when an entire endless series is cancelled. For a single
+        appointment, delegates the cancellation to `post()`.
       tags:
         - Appointments
       parameters:
@@ -71161,7 +71872,7 @@ paths:
             Information about the appointment.
 
             `null` in case of cancellation of single appointment. Otherwise a list of the recurring
-             appointments within the selected date range:
+            appointments within the selected date range:
         -
           name: dl_end
           in: query
@@ -71361,6 +72072,21 @@ paths:
                     text_subject:
                       type: string
                       description: 'Email subject.'
+                is_makeup_issue:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    The choice about the make-up pass of the cancellation: `true` to issue the make-up pass, `false` not to issue
+                    it. The same as [VisitStatusApi::$is_makeup_issue](/Wl/Visit/VisitStatus.json).
+
+                    `null` to cancel without make-up passes, as when `a_makeup` of the GET request is `null`. A choice is accepted
+                    only for an early or a late cancel (`id_visit`), never for a recurring cancel, which never issues a pass.
+
+                    Without the privilege "Override make-up passes", which an administrator always has (`can_override` of `a_makeup`
+                    is `false`), only the default of the policy is accepted, except that a choice to issue the pass for a client at
+                    the maximum is accepted and issues no pass. The choice to issue the pass is refused when the visit no longer
+                    qualifies or the client has reached the purchase limit of the pass.
               required:
                 - a_notification
       x-instance-get-key: k_appointment
@@ -71411,10 +72137,10 @@ paths:
       summary: 'Loads information about amounts that must be paid for an appointment.'
       description: |-
         Checks that the caller may view the appointment - either the client who booked it, or a staff member
-         with the corresponding privilege - and that the appointment belongs to the specified business. Fills
-         `a_item` with the price of the service or resource (or its default promotion, if one applies),
-         a deposit item when only a deposit is charged, and a paid and an unpaid item for every add-on product
-         of the appointment.
+        with the corresponding privilege - and that the appointment belongs to the specified business. Fills
+        `a_item` with the price of the service or resource (or its default promotion, if one applies),
+        a deposit item when only a deposit is charged, and a paid and an unpaid item for every add-on product
+        of the appointment.
       tags:
         - Appointments
       parameters:
@@ -82253,6 +82979,12 @@ paths:
       description: |-
         Validates the Attendance Kiosk secret and updates the specified visit record to reflect that the client did
         not attend the session.
+
+        If `is_cancel_skip` is `true`, the checked-in visit returns to the booked status and the booking is never
+        cancelled, whether or not the session has started .
+
+        If `is_cancel_skip` is `false`, a booking that has been made less than 5 minutes ago is cancelled, and otherwise
+        the visit returns to the booked status .
       tags:
         - Reception
       parameters:
@@ -82265,6 +82997,16 @@ paths:
             schema:
               type: object
               properties:
+                is_cancel_skip:
+                  type: boolean
+                  description: |-
+                    Whether to return the checked-in visit to the booked status and never cancel the booking.
+
+                    `true` to return the visit to the booked status, whether or not the session has started. The booking is not
+                    cancelled, even if it has been made a moment ago. Only a checked-in visit can be processed this way.
+
+                    `false` (the default): a booking that has been made less than 5 minutes ago is cancelled, otherwise the visit
+                    returns to the booked status.
                 k_business:
                   type: string
                   description: 'The business key.'
@@ -82275,6 +83017,7 @@ paths:
                   type: string
                   description: 'The secret for authenticating the attendance kiosk.'
               required:
+                - is_cancel_skip
                 - k_business
                 - k_visit
                 - s_secret
@@ -82355,6 +83098,8 @@ paths:
                     description: |-
                       Additional member data or `null` if any data can be shown.
                       Will be filled if [InfoApi::$is_full](/Wl/Member/Info/Info.json) flag is set.
+                      `text_mail` and `text_phone_cell` are empty strings when the current user is not the client or the client's
+                      relative and lacks the "View client details" privilege ([PrivilegeSid::PROFILE_DETAIL](#/components/schemas/Wl.Privilege.PrivilegeSid)) in the business.
                       Besides the keys below, it has the keys of the member information:
                     properties:
                       a_icon:
@@ -82661,6 +83406,9 @@ paths:
                         type: object
                         description: |-
                           Additional user's information.
+                          `text_mail` and `text_phone_cell` are empty strings when the current user is not the client or the
+                          client's relative and lacks the "View client details" privilege ([PrivilegeSid::PROFILE_DETAIL](#/components/schemas/Wl.Privilege.PrivilegeSid))
+                          in the business.
                           Besides the keys below, it has the keys of the member information:
                         properties:
                           a_icon:
@@ -86975,7 +87723,10 @@ paths:
                           description: 'Key of a book/visit.'
                         id_visit:
                           $ref: '#/components/schemas/Wl.Visit.VisitSid'
-                          description: 'Visit status ID. One of [VisitSid](#/components/schemas/Wl.Visit.VisitSid) constants.'
+                          description: |-
+                            Visit status ID. One of [VisitSid](#/components/schemas/Wl.Visit.VisitSid) constants.
+                            [VisitSid::CANCEL_MAKEUP](#/components/schemas/Wl.Visit.VisitSid) is returned only when [PageListApi::$is_cancel_makeup](/Wl/Schedule/Page/PageList.json)
+                            is `true`.
                         is_phone_call:
                           type: boolean
                           description: |-
@@ -87048,6 +87799,18 @@ paths:
             If the date is set, a list of services after this date will be returned.
             The date and time is in UTC and in MySQL format.
             If left as `null`, then a list of services that aren't limited to the start date will be returned.
+        -
+          name: is_cancel_makeup
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` to add the visits in Early Cancel (Make-up) to the list: to the upcoming visits while the session has not
+            ended, to the previous visits after it has ended. Their `id_visit` is
+            [VisitSid::CANCEL_MAKEUP](#/components/schemas/Wl.Visit.VisitSid).
+
+            `false` to leave these visits out. Then `id_visit` is never [VisitSid::CANCEL_MAKEUP](#/components/schemas/Wl.Visit.VisitSid).
         -
           name: is_past
           in: query
@@ -87509,6 +88272,9 @@ paths:
 
                       Each key is a date string in `YYYY-MM-DD` format (local date in the business time zone).
                       Each value is an empty array reserved for future use.
+
+                      [ClassList68Api::$hide_past](/Wl/Schedule/ClassList/ClassList68.json) does not change this list: the days of the sessions that have ended stay
+                      listed.
                     additionalProperties:
                       type: array
                   a_quick:
@@ -87524,6 +88290,9 @@ paths:
                       - [ClassList68Api::$a_event](/Wl/Schedule/ClassList/ClassList68.json);
                       - [ClassList68Api::$show_class](/Wl/Schedule/ClassList/ClassList68.json);
                       - [ClassList68Api::$show_event](/Wl/Schedule/ClassList/ClassList68.json).
+
+                      If [ClassList68Api::$hide_past](/Wl/Schedule/ClassList/ClassList68.json) is `true`, the sessions that have ended are not counted, and a class or an
+                      event that has no other sessions is not listed, whatever the selection of the classes and the events is.
                     properties:
                       text_type:
                         type: string
@@ -87988,6 +88757,9 @@ paths:
                     May be empty when [ClassList68Api::$a_event](/Wl/Schedule/ClassList/ClassList68.json) is not empty: then the day before the earliest start date of
                     these events is used, or today if none of them has a start date.
                     Otherwise, it is required.
+
+                    If [ClassList68Api::$show_cancel](/Wl/Schedule/ClassList/ClassList68.json) is `true`, the dates of an event are the dates of all its sessions that
+                    are not removed, the canceled ones included. Otherwise, they are the dates of its sessions that are not canceled.
                 dt_end:
                   type: string
                   format: date-time
@@ -87996,6 +88768,18 @@ paths:
 
                     If left empty and [ClassList68Api::$a_event](/Wl/Schedule/ClassList/ClassList68.json) is not empty, the day after the latest end date of these
                     events is used.
+                    If [ClassList68Api::$show_cancel](/Wl/Schedule/ClassList/ClassList68.json) is `true`, the dates of an event are the dates of all its sessions that
+                    are not removed, the canceled ones included. Otherwise, they are the dates of its sessions that are not canceled.
+                hide_past:
+                  type: boolean
+                  description: |-
+                    If `true`, the sessions that have ended are not returned in [ClassList68Api::$a_session](/Wl/Schedule/ClassList/ClassList68.json) and are not
+                    counted in [ClassList68Api::$a_quick](/Wl/Schedule/ClassList/ClassList68.json), while [ClassList68Api::$a_calendar](/Wl/Schedule/ClassList/ClassList68.json) still lists their days.
+                    A session has ended when its end, the start `dt_date` in UTC plus `i_duration` minutes, is before the current
+                    time. A session that has started and has not ended yet is returned.
+                    This holds for the canceled sessions of [ClassList68Api::$show_cancel](/Wl/Schedule/ClassList/ClassList68.json) as well.
+
+                    If `false`, the sessions that have ended are returned and counted as all the other sessions.
                 id_class_tab:
                   $ref: '#/components/schemas/Wl.Classes.Tab.TabSid'
                   description: |-
@@ -88065,7 +88849,24 @@ paths:
                     listing calls are not slowed down; enable it only when the caller actually needs these fields.
                 show_cancel:
                   type: boolean
-                  description: "If `true`, canceled sessions will be returned. If `false`, canceled sessions won't be returned."
+                  description: |-
+                    If `true`, canceled sessions will be returned. If `false`, canceled sessions won't be returned.
+
+                    Only the canceled sessions that are shown on the schedule are returned, unless
+                    [ClassList68Api::$show_cancel_all](/Wl/Schedule/ClassList/ClassList68.json) is `true`.
+                show_cancel_all:
+                  type: boolean
+                  description: |-
+                    If `true` together with [ClassList68Api::$show_cancel](/Wl/Schedule/ClassList/ClassList68.json) and a non-empty [ClassList68Api::$a_event](/Wl/Schedule/ClassList/ClassList68.json),
+                    canceled sessions are returned whether they are shown on the schedule or not: also the sessions canceled with
+                    the option "Display as canceled on schedule" turned off.
+                    If [ClassList68Api::$a_event](/Wl/Schedule/ClassList/ClassList68.json) is empty, or [ClassList68Api::$show_cancel](/Wl/Schedule/ClassList/ClassList68.json) is `false`, this flag has
+                    no effect on the list.
+
+                    If `true`, the current user must be signed in and have access to the backend of the business of
+                    [ClassList68Api::$k_business](/Wl/Schedule/ClassList/ClassList68.json), otherwise the request fails with the error `access-backend`.
+
+                    If `false`, the canceled sessions are returned as [ClassList68Api::$show_cancel](/Wl/Schedule/ClassList/ClassList68.json) says.
                 show_class:
                   type: boolean
                   description: 'If `true`, classes will be included in the response. `false` - otherwise.'
@@ -88097,6 +88898,7 @@ paths:
                 - a_time
                 - dt_date
                 - dt_end
+                - hide_past
                 - is_response_short
                 - is_tab_all
                 - k_business
@@ -88105,6 +88907,7 @@ paths:
                 - s_staff_uid
                 - show_book_status
                 - show_cancel
+                - show_cancel_all
                 - show_class
                 - show_event
                 - show_quick_filter
@@ -94032,6 +94835,12 @@ paths:
               schema:
                 type: object
                 properties:
+                  url_captcha:
+                    type: string
+                    description: |-
+                      Optional URL to get captcha image.
+
+                      This field is filled in a case when a captcha code is required to sign in.
                   url_redirect:
                     type: string
                     description: 'An optional URL for redirection after the user has signed in to the web application.'
@@ -97482,7 +98291,11 @@ paths:
                           - uid_payer
                       a_service:
                         type: object
-                        description: 'Unpaid appointments data.'
+                        description: |-
+                          Appointments data: the unpaid appointments, or all the appointments when
+                          [PaymentMultipleApi::$is_unpaid](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json) is `false`. With [PaymentMultipleApi::$is_cancel](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json) and
+                          [PaymentMultipleApi::$is_simple](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json) set to `true`, also the early-cancelled appointments, which owe
+                          nothing.
                         properties:
                           a_addon:
                             type: object
@@ -97574,13 +98387,19 @@ paths:
                               - text_title_remain
                           has_unpaid_addon:
                             type: boolean
-                            description: '`true` if appointment has unpaid add-ons, otherwise `false`.'
+                            description: |-
+                              `true` if appointment has unpaid add-ons, otherwise `false`. Always `false` for an early-cancelled
+                              appointment.
                           is_pay_need:
                             type: boolean
-                            description: '`true` if the appointment is not free and not paid, otherwise `false`.'
+                            description: |-
+                              `true` if the appointment is not free and not paid, otherwise `false`. Always `false` for an
+                              early-cancelled appointment.
                           is_required:
                             type: boolean
-                            description: '`true` if the payment is required, otherwise `false`.'
+                            description: |-
+                              `true` if the payment is required, otherwise `false`. Always `false` for an early-cancelled appointment,
+                              even when it is the one passed in [PaymentMultipleApi::$k_visit](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json).
                           k_appointment:
                             type: string
                             description: 'Appointment key.'
@@ -97655,7 +98474,13 @@ paths:
                   i_unpaid_number:
                     type: integer
                     format: int32
-                    description: 'Total number of unpaid appointments.'
+                    description: |-
+                      Total number of the listed appointments.
+
+                      It is the number of the rows of `a_service` of all the clients. With [PaymentMultipleApi::$is_unpaid](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json) set
+                      to `true` they are the unpaid appointments only. With [PaymentMultipleApi::$is_cancel](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json) and
+                      [PaymentMultipleApi::$is_simple](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json) set to `true` and [PaymentMultipleApi::$is_unpaid](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json) set to `false`
+                      the early-cancelled appointments are counted too, although they owe nothing.
                   is_tip:
                     type: boolean
                     description: 'Whether tips are accepted.'
@@ -97679,9 +98504,9 @@ paths:
       summary: 'Loads unpaid appointments data for the multiple payment panel.'
       description: |-
         Loads unpaid appointments together with their addons, applicable purchase options, and
-         purchase options already owned by the client. Appointments are loaded either for a client
-         and their relatives on a specific day, or for an explicit list of appointments specified in
-         [PaymentMultipleApi::$a_appointment](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json).
+        purchase options already owned by the client. Appointments are loaded either for a client
+        and their relatives on a specific day, or for an explicit list of appointments specified in
+        [PaymentMultipleApi::$a_appointment](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json).
       tags:
         - 'Attendance Payment'
       parameters:
@@ -97699,8 +98524,8 @@ paths:
             List of appointment keys for which to load unpaid data.
 
             When specified, appointments are looked up directly by these keys, instead of by all unpaid
-             appointments booked for [PaymentMultipleApi::$uid](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json) on the day specified in
-             [PaymentMultipleApi::$dtl_date](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json).
+            appointments booked for [PaymentMultipleApi::$uid](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json) on the day specified in
+            [PaymentMultipleApi::$dtl_date](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json).
         -
           name: dtl_date
           in: query
@@ -97714,6 +98539,21 @@ paths:
             Local date and time for which visit is booked in MySQL format.
 
             Can be `null` in case when [PaymentMultipleApi::$a_appointment](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json) passed.
+        -
+          name: is_cancel
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` to also list the early-cancelled appointments, `false` to leave them out.
+
+            An early-cancelled appointment is one whose visit has the status [VisitSid::CANCEL](#/components/schemas/Wl.Visit.VisitSid) or
+            [VisitSid::CANCEL_MAKEUP](#/components/schemas/Wl.Visit.VisitSid). It owes nothing: its `is_pay_need` and `has_unpaid_addon` are `false`, its
+            `a_addon` has no unpaid add-ons, and it has no purchase options. The flag works only together with
+            [PaymentMultipleApi::$is_simple](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json) set to `true`, and is ignored when it is `false`. When
+            [PaymentMultipleApi::$is_unpaid](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json) is `true`, early-cancelled appointments are not listed, since they owe
+            nothing.
         -
           name: is_relationship
           in: query
@@ -97730,9 +98570,9 @@ paths:
             type: boolean
           description: |-
             When set to `true` it's mean that need load full information about unpaid visits:
-             * List of available/existing POs.
-             * List of unpaid addons.
-             When set to `false` loaded only general information about visits on passed day.
+            * List of available/existing POs.
+            * List of unpaid addons.
+            When set to `false` loaded only general information about visits on passed day.
         -
           name: is_unpaid
           in: query
@@ -97777,7 +98617,7 @@ paths:
             The user's key.
 
             Can be empty when the payment is for one or more walk-in visits, in which case
-               [PaymentMultipleApi::$a_appointment](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json) must be passed instead.
+            [PaymentMultipleApi::$a_appointment](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json) must be passed instead.
       x-instance-get-key: 'dtl_date,k_business,k_location,k_visit,uid,is_simple,a_appointment'
       x-rate-limit:
         -
@@ -97813,8 +98653,8 @@ paths:
       summary: 'Applies existing purchase options for appointments pay and generates a link for payment in the store.'
       description: |-
         Applies purchase options and session passes already owned by the client to the selected
-         visits. Redirects to the store cart or checkout page so the client can complete payment for
-         any remaining unpaid addons or newly purchased purchase options.
+        visits. Redirects to the store cart or checkout page so the client can complete payment for
+        any remaining unpaid addons or newly purchased purchase options.
       tags:
         - 'Attendance Payment'
       parameters:
@@ -97881,7 +98721,7 @@ paths:
             The user's key.
 
             Can be empty when the payment is for one or more walk-in visits, in which case
-               [PaymentMultipleApi::$a_appointment](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json) must be passed instead.
+            [PaymentMultipleApi::$a_appointment](/Wl/Profile/Attendance/Schedule/PaymentMultiple.json) must be passed instead.
       x-instance-get-key: 'dtl_date,k_business,k_location,k_visit,uid,is_simple,a_appointment'
       x-rate-limit:
         -
@@ -107029,6 +107869,10 @@ paths:
         The version of the codes the list is made from is posted together with the list: if another staff member has
         changed the codes in the meantime, the post is rejected with the error `code-version-outdated` instead of
         overwriting that change, see [VisitBillingCodeAssignApi::$s_code_version](/Wl/Visit/Billing/Code/VisitBillingCodeAssign.json).
+
+        While the business has the diagnostic codes turned off, a post that adds an ICD-10-CM diagnostic code the visit
+        does not have yet is rejected with the error `visit-icd-disabled` and nothing is saved, see
+        [VisitBillingCodeAssignApi::$a_text_code](/Wl/Visit/Billing/Code/VisitBillingCodeAssign.json). The diagnostic codes the visit already has may stay in the list.
       tags:
         - 'Billing Code'
       parameters:
@@ -107065,6 +107909,10 @@ paths:
                     has turned them on, or a temporary code for this visit only. A temporary code requires the access to create
                     temporary codes. The case of a value does not matter. The codes the visit has are returned in
                     [VisitBillingCodeAssignApi::$a_code](/Wl/Visit/Billing/Code/VisitBillingCodeAssign.json).
+
+                    While the business has the diagnostic codes turned off, a post that adds an ICD-10-CM diagnostic code the visit
+                    does not have yet is rejected with the error `visit-icd-disabled`, and nothing of the post is saved. The
+                    diagnostic codes the visit already has may stay in the list.
                   items:
                     type: string
                 s_code_version:
@@ -113459,6 +114307,8 @@ paths:
                           User key of the staff member the system would assign for this time if the client booked with any staff member.
                           Populated only when no specific staff member is requested and the booking is not back-to-back.
                           When [DayTimeApi::$a_staff](/Wl/Appointment/Book/Schedule/DayTime.json) is set, this is a staff member from that list.
+                          A staff member who is free at this time is suggested before one who can take the client only into a wait
+                          list; the latter is suggested only when no staff member is free at this time.
 
                           `'0'` when not applicable or for asset bookings.
                     required:
@@ -113518,11 +114368,11 @@ paths:
       summary: 'Retrieves a list of available appointment booking schedule.'
       description: |-
         Returns available time slots for the specified service, location, staff member, and date range.
-         Each slot includes the start time, duration, available capacity, and staff information. Supports
-         both frontend and backend modes, as well as asset bookings and back-to-back scheduling.
+        Each slot includes the start time, duration, available capacity, and staff information. Supports
+        both frontend and backend modes, as well as asset bookings and back-to-back scheduling.
 
         On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
-         own confirmed bookings of the same service are excluded.
+        own confirmed bookings of the same service are excluded.
       tags:
         - Appointments
       parameters:
@@ -113856,6 +114706,8 @@ paths:
                           User key of the staff member the system would assign for this time if the client booked with any staff member.
                           Populated only when no specific staff member is requested and the booking is not back-to-back.
                           When [DayTimeApi::$a_staff](/Wl/Appointment/Book/Schedule/DayTime.json) is set, this is a staff member from that list.
+                          A staff member who is free at this time is suggested before one who can take the client only into a wait
+                          list; the latter is suggested only when no staff member is free at this time.
 
                           `'0'` when not applicable or for asset bookings.
                     required:
@@ -113993,7 +114845,7 @@ paths:
          and staff availability for the selected date range.
 
         On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
-         own confirmed bookings of the same service are excluded.
+        own confirmed bookings of the same service are excluded.
       tags:
         - Appointments
       parameters:
@@ -114290,17 +115142,40 @@ paths:
       summary: 'Finds and returns the next available date for appointment booking starting from the given date.'
       description: |-
         Searches forward from the specified start date until it finds a day with at least one available
-         time slot for the given service, location, and optional staff member. Returns the first available
-         date so the client side can pre-select it in the booking calendar. This request may take longer
-         than usual on production and uses an extended execution time limit.
+        time slot for the given service, location, and optional staff member. Returns the first available
+        date so the client side can pre-select it in the booking calendar. This request may take longer
+        than usual on production and uses an extended execution time limit.
 
         On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
-         own confirmed bookings of the same service are excluded.
+        own confirmed bookings of the same service are excluded.
+
+        With a list of assets (`a_resource`) instead of a service or an asset, `dt_next` is the first day, from
+        `dt_date`, when at least one listed asset can be booked, for `i_duration` when it is set.
       tags:
         - Appointments
       parameters:
         -
           $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: a_resource
+          in: query
+          required: true
+          schema:
+            type: array
+            items:
+              type: string
+          description: |-
+            Keys of the assets to find the next available date of. Empty for no list.
+            When it is set, the next available date is the first day when at least one listed asset is free, without naming
+            the asset. Only the listed assets that are active assets of the location and that clients can book count: the
+            other assets of the location are ignored, and so are the listed keys that are not such assets. A key that is not
+            a valid key is refused. It works whatever the business setting "Allow clients to select a date and time, then the
+            available asset" and the role of the user are.
+            With [NextAvailableDayApi::$i_duration](/Wl/Appointment/Book/Schedule/NextAvailableDay.json), only the listed assets that offer that duration count. Without
+            it, the first duration of each asset is used.
+
+            It cannot be combined with [NextAvailableDayApi::$k_service](/Wl/Appointment/Book/Schedule/NextAvailableDay.json), [NextAvailableDayApi::$k_resource](/Wl/Appointment/Book/Schedule/NextAvailableDay.json),
+            [NextAvailableDayApi::$s_appointment](/Wl/Appointment/Book/Schedule/NextAvailableDay.json) or [NextAvailableDayApi::$is_back_to_back](/Wl/Appointment/Book/Schedule/NextAvailableDay.json).
         -
           name: a_staff
           in: query
@@ -114605,6 +115480,8 @@ paths:
                           User key of the staff member the system would assign for this time if the client booked with any staff member.
                           Populated only when no specific staff member is requested and the booking is not back-to-back.
                           When [DayTimeApi::$a_staff](/Wl/Appointment/Book/Schedule/DayTime.json) is set, this is a staff member from that list.
+                          A staff member who is free at this time is suggested before one who can take the client only into a wait
+                          list; the latter is suggested only when no staff member is free at this time.
 
                           `'0'` when not applicable or for asset bookings.
                     required:
@@ -114742,12 +115619,34 @@ paths:
          and staff availability for the selected date range.
 
         On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
-         own confirmed bookings of the same service are excluded.
+        own confirmed bookings of the same service are excluded.
       tags:
         - Appointments
       parameters:
         -
           $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: a_resource
+          in: query
+          required: true
+          schema:
+            type: array
+            items:
+              type: string
+          description: |-
+            Keys of the assets to mark the days of. Empty for no list.
+            When it is set, a day is marked as available when at least one listed asset is free on it, without naming the
+            asset. Only the listed assets that are active assets of the location and that clients can book count: the other
+            assets of the location are ignored, and so are the listed keys that are not such assets. A key that is not a
+            valid key is refused. It works whatever the business setting "Allow clients to select a date and time, then the
+            available asset" and the role of the user are.
+            With [Calendar78Api::$i_duration](/Wl/Appointment/Book/Schedule/Calendar78.json), only the listed assets that offer that duration count. Without it, the
+            first duration of each asset is used.
+
+            It cannot be combined with [Calendar78Api::$k_service](/Wl/Appointment/Book/Schedule/Calendar78.json), [Calendar78Api::$k_resource](/Wl/Appointment/Book/Schedule/Calendar78.json),
+            [Calendar78Api::$s_appointment](/Wl/Appointment/Book/Schedule/Calendar78.json) or [Calendar78Api::$is_back_to_back](/Wl/Appointment/Book/Schedule/Calendar78.json).
+            It does not need [Calendar78Api::$is_resource_any](/Wl/Appointment/Book/Schedule/Calendar78.json) or [Calendar78Api::$k_resource_category](/Wl/Appointment/Book/Schedule/Calendar78.json). When
+            they are sent too, only the list limits the assets.
         -
           name: a_staff
           in: query
@@ -114829,6 +115728,23 @@ paths:
             default: true
           description: 'If calendar should be displayed in month view mode.'
         -
+          name: is_resource_any
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` to mark a day as available when at least one asset of the location that clients can book is free on it,
+            without naming the asset. It works whatever the business setting "Allow clients to select a date and time, then
+            the available asset" is.
+            `false` to mark the days of the service or of the asset of the request.
+
+            It cannot be combined with [Calendar78Api::$k_service](/Wl/Appointment/Book/Schedule/Calendar78.json), [Calendar78Api::$k_resource](/Wl/Appointment/Book/Schedule/Calendar78.json),
+            [Calendar78Api::$s_appointment](/Wl/Appointment/Book/Schedule/Calendar78.json) or [Calendar78Api::$is_back_to_back](/Wl/Appointment/Book/Schedule/Calendar78.json).
+            With [Calendar78Api::$i_duration](/Wl/Appointment/Book/Schedule/Calendar78.json), only the assets that offer that duration count. Without it, the first
+            duration of each asset is used.
+            [Calendar78Api::$a_resource](/Wl/Appointment/Book/Schedule/Calendar78.json) marks the days of the listed assets alone, also without this option.
+        -
           name: is_staff
           in: query
           required: true
@@ -114907,6 +115823,18 @@ paths:
           description: |-
             The resource key to show which days are available for booking.
             Should be `0` in case of back-to-back booking.
+        -
+          name: k_resource_category
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            Key of the asset category that limits [Calendar78Api::$is_resource_any](/Wl/Appointment/Book/Schedule/Calendar78.json) to the assets of that category.
+            `'0'` for the assets of all the categories.
+            It may be set only together with [Calendar78Api::$is_resource_any](/Wl/Appointment/Book/Schedule/Calendar78.json) or [Calendar78Api::$a_resource](/Wl/Appointment/Book/Schedule/Calendar78.json).
+            When [Calendar78Api::$a_resource](/Wl/Appointment/Book/Schedule/Calendar78.json) is set, the category is still checked, but only the list limits the
+            assets.
         -
           name: k_service
           in: query
@@ -115033,6 +115961,8 @@ paths:
                           User key of the staff member the system would assign for this time if the client booked with any staff member.
                           Populated only when no specific staff member is requested and the booking is not back-to-back.
                           When [DayTimeApi::$a_staff](/Wl/Appointment/Book/Schedule/DayTime.json) is set, this is a staff member from that list.
+                          A staff member who is free at this time is suggested before one who can take the client only into a wait
+                          list; the latter is suggested only when no staff member is free at this time.
 
                           `'0'` when not applicable or for asset bookings.
                     required:
@@ -115092,16 +116022,38 @@ paths:
       summary: 'Retrieves a list of available appointment booking schedule.'
       description: |-
         Returns available time slots for the specified service, location, staff member, and date range.
-         Each slot includes the start time, duration, available capacity, and staff information. Supports
-         both frontend and backend modes, as well as asset bookings and back-to-back scheduling.
+        Each slot includes the start time, duration, available capacity, and staff information. Supports
+        both frontend and backend modes, as well as asset bookings and back-to-back scheduling.
 
         On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
-         own confirmed bookings of the same service are excluded.
+        own confirmed bookings of the same service are excluded.
       tags:
         - Appointments
       parameters:
         -
           $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: a_resource
+          in: query
+          required: true
+          schema:
+            type: array
+            items:
+              type: string
+          description: |-
+            Keys of the assets to return the times of. Empty for no list.
+            When it is set, the times are those when at least one listed asset is free, without naming the asset. Only the
+            listed assets that are active assets of the location and that clients can book count: the other assets of the
+            location are ignored, and so are the listed keys that are not such assets. A key that is not a valid key is
+            refused. It works whatever the business setting "Allow clients to select a date and time, then the available
+            asset" and the role of the user are.
+            With [DayTime78Api::$i_duration](/Wl/Appointment/Book/Schedule/DayTime78.json), only the listed assets that offer that duration count. Without it, the
+            first duration of each asset is used.
+
+            It cannot be combined with [DayTime78Api::$k_service](/Wl/Appointment/Book/Schedule/DayTime78.json), [DayTime78Api::$k_resource](/Wl/Appointment/Book/Schedule/DayTime78.json),
+            [DayTime78Api::$s_appointment](/Wl/Appointment/Book/Schedule/DayTime78.json) or [DayTime78Api::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime78.json).
+            It does not need [DayTime78Api::$is_resource_any](/Wl/Appointment/Book/Schedule/DayTime78.json) or [DayTime78Api::$k_resource_category](/Wl/Appointment/Book/Schedule/DayTime78.json). When
+            they are sent too, only the list limits the assets.
         -
           name: a_staff
           in: query
@@ -115174,6 +116126,23 @@ paths:
           schema:
             type: boolean
           description: 'Determines whether multiple appointments are booked in back-to-back mode.'
+        -
+          name: is_resource_any
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` to return the times when at least one asset of the location that clients can book is free, without
+            naming the asset. It works whatever the business setting "Allow clients to select a date and time, then the
+            available asset" is.
+            `false` to return the times of the service or of the asset of the request.
+
+            It cannot be combined with [DayTime78Api::$k_service](/Wl/Appointment/Book/Schedule/DayTime78.json), [DayTime78Api::$k_resource](/Wl/Appointment/Book/Schedule/DayTime78.json),
+            [DayTime78Api::$s_appointment](/Wl/Appointment/Book/Schedule/DayTime78.json) or [DayTime78Api::$is_back_to_back](/Wl/Appointment/Book/Schedule/DayTime78.json).
+            With [DayTime78Api::$i_duration](/Wl/Appointment/Book/Schedule/DayTime78.json), only the assets that offer that duration count. Without it, the first
+            duration of each asset is used.
+            [DayTime78Api::$a_resource](/Wl/Appointment/Book/Schedule/DayTime78.json) returns the times of the listed assets alone, also without this option.
         -
           name: is_staff
           in: query
@@ -115253,6 +116222,18 @@ paths:
           description: |-
             The resource key to show which days are available for booking.
             Should be `0` in case of back-to-back booking.
+        -
+          name: k_resource_category
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            Key of the asset category that limits [DayTime78Api::$is_resource_any](/Wl/Appointment/Book/Schedule/DayTime78.json) to the assets of that category.
+            `'0'` for the assets of all the categories.
+            It may be set only together with [DayTime78Api::$is_resource_any](/Wl/Appointment/Book/Schedule/DayTime78.json) or [DayTime78Api::$a_resource](/Wl/Appointment/Book/Schedule/DayTime78.json).
+            When [DayTime78Api::$a_resource](/Wl/Appointment/Book/Schedule/DayTime78.json) is set, the category is still checked, but only the list limits the
+            assets.
         -
           name: k_service
           in: query
@@ -115384,17 +116365,40 @@ paths:
       summary: 'Finds and returns the next available date for appointment booking starting from the given date.'
       description: |-
         Searches forward from the specified start date until it finds a day with at least one available
-         time slot for the given service, location, and optional staff member. Returns the first available
-         date so the client side can pre-select it in the booking calendar. This request may take longer
-         than usual on production and uses an extended execution time limit.
+        time slot for the given service, location, and optional staff member. Returns the first available
+        date so the client side can pre-select it in the booking calendar. This request may take longer
+        than usual on production and uses an extended execution time limit.
 
         On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
-         own confirmed bookings of the same service are excluded.
+        own confirmed bookings of the same service are excluded.
+
+        With a list of assets (`a_resource`) instead of a service or an asset, `dt_next` is the first day, from
+        `dt_date`, when at least one listed asset can be booked, for `i_duration` when it is set.
       tags:
         - Appointments
       parameters:
         -
           $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: a_resource
+          in: query
+          required: true
+          schema:
+            type: array
+            items:
+              type: string
+          description: |-
+            Keys of the assets to find the next available date of. Empty for no list.
+            When it is set, the next available date is the first day when at least one listed asset is free, without naming
+            the asset. Only the listed assets that are active assets of the location and that clients can book count: the
+            other assets of the location are ignored, and so are the listed keys that are not such assets. A key that is not
+            a valid key is refused. It works whatever the business setting "Allow clients to select a date and time, then the
+            available asset" and the role of the user are.
+            With [NextAvailableDayApi::$i_duration](/Wl/Appointment/Book/Schedule/NextAvailableDay.json), only the listed assets that offer that duration count. Without
+            it, the first duration of each asset is used.
+
+            It cannot be combined with [NextAvailableDayApi::$k_service](/Wl/Appointment/Book/Schedule/NextAvailableDay.json), [NextAvailableDayApi::$k_resource](/Wl/Appointment/Book/Schedule/NextAvailableDay.json),
+            [NextAvailableDayApi::$s_appointment](/Wl/Appointment/Book/Schedule/NextAvailableDay.json) or [NextAvailableDayApi::$is_back_to_back](/Wl/Appointment/Book/Schedule/NextAvailableDay.json).
         -
           name: a_staff
           in: query
@@ -115713,6 +116717,8 @@ paths:
                           User key of the staff member the system would assign for this time if the client booked with any staff member.
                           Populated only when no specific staff member is requested and the booking is not back-to-back.
                           When [DayTimeApi::$a_staff](/Wl/Appointment/Book/Schedule/DayTime.json) is set, this is a staff member from that list.
+                          A staff member who is free at this time is suggested before one who can take the client only into a wait
+                          list; the latter is suggested only when no staff member is free at this time.
 
                           `'0'` when not applicable or for asset bookings.
                     required:
@@ -115850,7 +116856,7 @@ paths:
          and staff availability for the selected date range.
 
         On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
-         own confirmed bookings of the same service are excluded.
+        own confirmed bookings of the same service are excluded.
       tags:
         - Appointments
       parameters:
@@ -116127,6 +117133,8 @@ paths:
                           User key of the staff member the system would assign for this time if the client booked with any staff member.
                           Populated only when no specific staff member is requested and the booking is not back-to-back.
                           When [DayTimeApi::$a_staff](/Wl/Appointment/Book/Schedule/DayTime.json) is set, this is a staff member from that list.
+                          A staff member who is free at this time is suggested before one who can take the client only into a wait
+                          list; the latter is suggested only when no staff member is free at this time.
 
                           `'0'` when not applicable or for asset bookings.
                     required:
@@ -116186,11 +117194,11 @@ paths:
       summary: 'Retrieves a list of available appointment booking schedule.'
       description: |-
         Returns available time slots for the specified service, location, staff member, and date range.
-         Each slot includes the start time, duration, available capacity, and staff information. Supports
-         both frontend and backend modes, as well as asset bookings and back-to-back scheduling.
+        Each slot includes the start time, duration, available capacity, and staff information. Supports
+        both frontend and backend modes, as well as asset bookings and back-to-back scheduling.
 
         On a client request (`uid` set, `is_staff` false), time slots with the exact same start time as the client's
-         own confirmed bookings of the same service are excluded.
+        own confirmed bookings of the same service are excluded.
       tags:
         - Appointments
       parameters:
@@ -116536,7 +117544,7 @@ paths:
 
                       * Keys are provider indexes from [PaymentMultipleApi::$a_book_data](/Wl/Appointment/Book/Payment/PaymentMultiple.json).
                       * Values are the tax in the amount of [PaymentMultipleApi::$a_due_visit](/Wl/Appointment/Book/Payment/PaymentMultiple.json), or `0.00` if nothing is due at
-                        the appointment.
+                      the appointment.
                     items:
                       type: string
                   a_due_visit_unknown:
@@ -116546,8 +117554,8 @@ paths:
 
                       * Keys are provider indexes from [PaymentMultipleApi::$a_book_data](/Wl/Appointment/Book/Payment/PaymentMultiple.json).
                       * Values are `true` if the price of the service is hidden or varies, so
-                        [PaymentMultipleApi::$a_due_visit](/Wl/Appointment/Book/Payment/PaymentMultiple.json) has only the add-ons, and the client pays the service at the visit
-                        as well. Otherwise, `false`.
+                      [PaymentMultipleApi::$a_due_visit](/Wl/Appointment/Book/Payment/PaymentMultiple.json) has only the add-ons, and the client pays the service at the visit
+                      as well. Otherwise, `false`.
                     items:
                       type: boolean
                   a_promotion_data:
@@ -116685,7 +117693,7 @@ paths:
 
                       * Keys are provider indexes from [PaymentMultipleApi::$a_book_data](/Wl/Appointment/Book/Payment/PaymentMultiple.json).
                       * Values are the total amount for the corresponding provider, or `0.00` if the provider has nothing to pay.
-                        The amount due at the appointment is in [PaymentMultipleApi::$a_due_visit](/Wl/Appointment/Book/Payment/PaymentMultiple.json).
+                      The amount due at the appointment is in [PaymentMultipleApi::$a_due_visit](/Wl/Appointment/Book/Payment/PaymentMultiple.json).
                     items:
                       type: string
                   is_due_visit_unknown:
@@ -116801,9 +117809,9 @@ paths:
       summary: 'Calculates pricing information for a batch of appointment bookings, including taxes, discounts, surcharges, and per-provider totals.'
       description: |-
         Returns the full pricing breakdown for all providers specified in the booking data, including
-         available Purchase Options, applicable discount codes, surcharge amounts, and the final total
-         for each provider. Intended to be called before submitting payment so the client side can
-         display a pricing summary.
+        available Purchase Options, applicable discount codes, surcharge amounts, and the final total
+        for each provider. Intended to be called before submitting payment so the client side can
+        display a pricing summary.
       tags:
         - Appointments
       parameters:
@@ -117056,8 +118064,8 @@ paths:
       summary: 'Allows to pay an appointment or appointment purchase option for the client.'
       description: |-
         Accepts payment method and multi-provider booking data, charges the client for all appointments
-         or selected Purchase Options in the batch, and records the transactions. Requires the client
-         to be authenticated and each provider entry to include a valid service or asset key with date.
+        or selected Purchase Options in the batch, and records the transactions. Requires the client
+        to be authenticated and each provider entry to include a valid service or asset key with date.
       tags:
         - Appointments
       parameters:
@@ -118736,6 +119744,17 @@ paths:
                       type: array
                       items:
                         type: string
+                  i_provider_error:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      The position of the entry of `a_provider` of `a_book_data` whose phone number `text_phone` is refused with the
+                      `phone-invalid` error, counted from `0` as `i_provider_parent` counts.
+
+                      When several numbers are not valid, only the entry refused first is named.
+                      `null` on success and for any other error.
                 required:
                   - a_appointment
                   - a_login_activity_visit
@@ -118756,9 +119775,11 @@ paths:
       summary: 'Completes the appointment booking for one or more providers, optionally creating a new client.'
       description: |-
         Accepts booking details for one or more providers in [FinishMultipleApi::$a_book_data](/Wl/Appointment/Book/Finish/FinishMultiple.json),
-         processes payment using the selected Purchase Option, creates appointment records, and sends
-         booking confirmation notifications. A new client account can be created by supplying user
-         details in [FinishMultipleApi::$a_user](/Wl/Appointment/Book/Finish/FinishMultiple.json) when no UID is provided.
+        processes payment using the selected Purchase Option, creates appointment records, and sends
+        booking confirmation notifications. A new client account can be created by supplying user
+        details in [FinishMultipleApi::$a_user](/Wl/Appointment/Book/Finish/FinishMultiple.json) when no UID is provided.
+        When the phone number of an entry is refused with the `phone-invalid` error,
+        [FinishMultipleApi::$i_provider_error](/Wl/Appointment/Book/Finish/FinishMultiple.json) gives the position of that entry with the error.
       tags:
         - Appointments
       parameters:
@@ -119145,6 +120166,8 @@ paths:
                           description: |-
                             The user's pass (for example, a membership or a package).
                             Specify this if you want to set the pass to use to pay for the booking.
+                            On a recurring booking (`a_repeat`), the pass pays only the first session of the series, and the other
+                            sessions are booked unpaid.
                         k_staff:
                           type: string
                           description: |-
@@ -119181,6 +120204,8 @@ paths:
                             Required if the user who books is not staff and neither this user nor the client has a valid cell phone
                             in the profile. Staff members may leave it empty.
                             Empty string if not provided.
+                            A number that is not valid is refused with the `phone-invalid` error, and `i_provider_error` then
+                            gives the position of this entry in the list.
                         uid:
                           type: string
                           description: |-
@@ -119328,6 +120353,8 @@ paths:
                 - is_back_to_back
                 - is_try
                 - s_id
+      x-error-fields:
+        - i_provider_error
       x-rate-limit:
         -
           limit: 200000
@@ -120041,7 +121068,9 @@ paths:
                 properties:
                   a_appointment:
                     type: array
-                    description: 'The booked appointments. Every element has the key:'
+                    description: |-
+                      The booked appointments of the new client. Every element is described by
+                      [FinishMultipleApi::$a_appointment](/Wl/Appointment/Book/Finish/FinishMultiple.json).
                     items:
                       type: object
                       properties:
@@ -120052,12 +121081,12 @@ paths:
                         - k_appointment
                   a_login_activity_visit:
                     type: array
-                    description: 'The activity IDs of bookings that have been made.'
+                    description: 'The activity keys of bookings that have been made.'
                     items:
                       type: string
                   a_visit:
                     type: array
-                    description: 'The visit IDs of the newly booked appointments.'
+                    description: 'The visit keys of the newly booked appointments.'
                     items:
                       type: string
                   a_visit_provider:
@@ -120110,7 +121139,7 @@ paths:
             type: boolean
           description: |-
             `true` if the new client is a walk-in: a client without a profile, who has no key. [ClientChangeApi::$uid_new](/Wl/Appointment/Book/Finish/ClientChange.json)
-            is ignored then. `false` if the new client is the user [ClientChangeApi::$uid_new](/Wl/Appointment/Book/Finish/ClientChange.json).
+            must be empty then. `false` if the new client is the user [ClientChangeApi::$uid_new](/Wl/Appointment/Book/Finish/ClientChange.json).
         -
           name: k_appointment
           in: query
@@ -120131,21 +121160,23 @@ paths:
           required: true
           schema:
             type: string
-          description: 'The location of the original appointment and of the new booking.'
+          description: |-
+            The location of the new booking. It may differ from the location of the original appointment: the staff member
+            may change any part of the slot before confirming.
         -
           name: k_visit
           in: query
           required: true
           schema:
             type: string
-          description: 'The visit key of the original visit being cancelled.'
+          description: 'The visit key of the original visit being ended.'
         -
           name: uid_new
           in: query
           required: true
           schema:
             type: string
-          description: 'The user key of the new client to book.'
+          description: 'The user key of the new client to book. Empty for a walk-in.'
         -
           name: uid_original
           in: query
@@ -120153,7 +121184,7 @@ paths:
           schema:
             type: string
           description: |-
-            The user key of the original client whose visit is being cancelled.
+            The user key of the original client whose visit is being ended.
             For walk-in appointments, this should be empty.
       requestBody:
         required: true
@@ -120165,107 +121196,324 @@ paths:
                 a_answer:
                   type: array
                   description: |-
-                    A list of answers for the questions from [QuestionApi::$a_question](/Wl/Appointment/Book/Question/Question.json).
+                    A list of answers for the questions of the booking.
 
-                    Keys refer to hashes of the questions. Values refer to answers for the questions.
+                    1st dimension - provider index (only `0` is used). 2nd dimension - keys refer to hashes of the questions.
+                    Values refer to answers for the questions.
                   items:
-                    type: string
+                    type: array
+                    items:
+                      type: string
                 a_book_data:
                   type: object
                   description: |-
                     All data required to book the new appointment for the replacement client.
 
-                    Uses the same format as a single element of the `a_provider` array within
-                    [FinishMultipleApi::$a_book_data](/Wl/Appointment/Book/Finish/FinishMultiple.json).
+                    It has the form of [FinishMultipleApi::$a_book_data](/Wl/Appointment/Book/Finish/FinishMultiple.json) with one element in `a_provider`: the slot (the
+                    location, the service or the asset, the duration, the staff member, the date and time, the assets, the add-ons,
+                    the virtual link), the Purchase Option, the answers to the conflicts, and `id_class_tab`. A series of the new
+                    booking is not allowed.
                   properties:
-                    a_product:
+                    id_class_tab:
+                      $ref: '#/components/schemas/Wl.Classes.Tab.TabSid'
+                      description: 'The booking service type. One of the [TabSid](#/components/schemas/Wl.Classes.Tab.TabSid) constants.'
+                    a_provider:
                       type: object
-                      description: 'Add-ons to the appointment. Each element:'
+                      description: 'A list of providers and their booking details. Every element has next keys:'
                       properties:
-                        i_count:
-                          type: integer
-                          format: int32
-                          description: 'The add-on buy count.'
-                        i_count_use:
-                          type: integer
-                          format: int32
-                          description: 'The add-on use count. Defaults to buy count.'
-                        k_shop_product_option:
+                        a_conflict:
+                          type: object
+                          description: |-
+                            Information about booking conflicts. Keys are bookings dates/times in MySQL format in UTC. Values are arrays with next keys:
+
+                            For a long recurring series, send the same information in `json_conflict` instead.
+                          properties:
+                            dt_date_local:
+                              type: string
+                              description: 'New appointment date/time in MySQL in locale timezone.'
+                            i_duration:
+                              type: integer
+                              format: int32
+                              description: 'New asset booking duration.'
+                            i_index:
+                              type: integer
+                              format: int32
+                              description: 'New asset index.'
+                            id_conflict:
+                              $ref: '#/components/schemas/RsAppointmentEditConflictSid'
+                              description: 'Solution type. One of [RsAppointmentEditConflictSid](#/components/schemas/RsAppointmentEditConflictSid) constants.'
+                            k_resource:
+                              type: string
+                              description: 'New asset.'
+                            k_staff:
+                              type:
+                                - string
+                                - 'null'
+                              description: 'New staff member.  `null` in a case of asset booking.'
+                            uid_staff:
+                              type:
+                                - string
+                                - 'null'
+                              description: 'New staff member.  `null` in a case of asset booking.'
+                          required:
+                            - dt_date_local
+                            - i_duration
+                            - i_index
+                            - id_conflict
+                            - k_resource
+                            - k_staff
+                            - uid_staff
+                        a_product:
+                          type: object
+                          description: |-
+                            Add-ons to the appointment. Specified for appointment bookings only.
+                            The old format used array keys.  While the new format has each element as an array:
+                          properties:
+                            i_count:
+                              type: integer
+                              format: int32
+                              description: 'The add-on buy count.'
+                            i_count_use:
+                              type: integer
+                              format: int32
+                              description: 'The add-on use count. If not set, then use count is equals to buy count.'
+                            k_shop_product_option:
+                              type: string
+                              description: 'The add-on key.'
+                          required:
+                            - i_count
+                            - k_shop_product_option
+                        a_repeat:
+                          type: object
+                          description: |-
+                            Information for the recurring booking:
+
+                            This will be empty if the appointment isn't booked recurringly.
+                          properties:
+                            a_week:
+                              type: array
+                              description: |-
+                                The days of the week when the appointment repeats. One of the constants of the [ADateWeekSid](#/components/schemas/ADateWeekSid) class.
+                                This will be empty if the appointment doesn't repeat weekly.
+                              items:
+                                type: integer
+                                format: int32
+                            dl_end:
+                              type: string
+                              description: "The date when the appointment's repeat cycle stops. This will be empty if the repeat cycle doesn't stop at a certain date."
+                            i_occurrence:
+                              type: integer
+                              format: int32
+                              description: |-
+                                The number of occurrences after which the appointment's repeat cycle stops.
+                                This will be empty if the repeat cycle doesn't stop after a certain number of occurrences.
+                            i_period:
+                              type: integer
+                              format: int32
+                              description: 'The frequency at which the appointment repeats.'
+                            id_period:
+                              $ref: '#/components/schemas/ADurationSid'
+                              description: 'The measurement unit of `i_period`. One of the [ADurationSid](#/components/schemas/ADurationSid) constants.'
+                            is_month:
+                              type: boolean
+                              description: |-
+                                `true` if the appointment repeats monthly on the same date.
+                                `false` if the appointment repeats monthly on the same day of the week.
+                                `null` if the appointment doesn't repeat monthly.
+                          required:
+                            - i_period
+                            - id_period
+                        a_resource:
+                          type: object
+                          description: |-
+                            The list of assets for the appointment booking.
+                            Keys refer to asset categories. Values are arrays with the next keys:
+
+                            Specify this only for an appointment booking.
+                          properties:
+                            i_index:
+                              type: integer
+                              format: int32
+                              description: 'The asset index on the layout. This is only specified if the asset category has a layout.'
+                            k_resource:
+                              type: string
+                              description: 'The asset.'
+                          required:
+                            - k_resource
+                        a_week:
+                          type: array
+                          description: |-
+                            New days of the week for a weekly `FORWARD` reschedule, constants of [ADateWeekSid](#/components/schemas/ADateWeekSid).
+                            Omitted or empty to keep the current weekdays. Ignored for other scopes.
+                          items:
+                            type: integer
+                            format: int32
+                        dl_edit_from:
                           type: string
-                          description: 'The add-on key.'
-                      required:
-                        - i_count
-                        - k_shop_product_option
-                    a_resource:
-                      type: object
-                      description: |-
-                        The list of assets for the appointment booking.
-                        Keys refer to asset categories. Values are arrays with the next keys:
-                      properties:
+                          description: |-
+                            The start of the date range of a recurring reschedule, in MySQL format in the location's time zone.
+                            Specify this only when `id_edit_range` is [EditRangeSid::RANGE](#/components/schemas/Wl.Appointment.Edit.EditRangeSid):
+                            only the visits of the recurring series on or after this date are rescheduled.
+                        dl_edit_to:
+                          type: string
+                          description: |-
+                            The end of the date range of a recurring reschedule, in MySQL format in the location's time zone.
+                            Specify this only when `id_edit_range` is [EditRangeSid::RANGE](#/components/schemas/Wl.Appointment.Edit.EditRangeSid):
+                            only the visits of the recurring series on or before this date are rescheduled.
+                        dt_date:
+                          type: string
+                          description: "The date/time for the booking in MySQL format in the location's time zone."
+                        i_duration:
+                          type: integer
+                          format: int32
+                          description: 'The duration for the asset booking in minutes. Specify this for separate asset bookings only.'
                         i_index:
                           type: integer
                           format: int32
-                          description: 'The asset index on the layout.'
+                          description: |-
+                            The asset index on the layout.
+                            Specify this for separate asset bookings only and for cases when the asset category only has the layout.
+                        i_provider_parent:
+                          type: integer
+                          format: int32
+                          description: |-
+                            Set it if the entry is an appointment add-on of another appointment. It is the index of the entry of the
+                            appointment in this list, counted from `0`. The appointment must be before the add-on in the list and must
+                            not be an add-on itself. The add-ons of an appointment follow it in the list, in the order of the add-ons
+                            of the appointment, and have the same client and the same staff member, and the start time of every
+                            add-on is the end of the entry before it. The add-ons do not work for a recurring booking, an asset, the
+                            back-to-back booking and the wait list.
+                            Specify this for appointment add-ons only.
+                        id_edit_range:
+                          $ref: '#/components/schemas/Wl.Appointment.Edit.EditRangeSid'
+                          description: |-
+                            The scope of a recurring reschedule. One of the [EditRangeSid](#/components/schemas/Wl.Appointment.Edit.EditRangeSid) constants:
+                            `ONCE` (default) reschedules this visit only; `FORWARD` reschedules this visit and all the following
+                            visits of the recurring series (new weekly days are supplied in `a_week`); `RANGE`
+                            reschedules only the visits inside the `dl_edit_from` / `dl_edit_to` range.
+                            Applied in backend mode only, while rescheduling (the top-level `k_appointment` is set).
+                            A wider-than-`ONCE` scope requires exactly one provider. Its `dt_date` keeps the opened session's
+                            original local date; only the time changes. The repeat frequency and end remain unchanged.
+                        id_gender_staff:
+                          $ref: '#/components/schemas/AGenderSid'
+                          description: |-
+                            The gender of the staff member conducting the appointment. One of the [AGenderSid](#/components/schemas/AGenderSid) constants.
+                            Specify this for appointment bookings only.
+                        id_purchase_item:
+                          $ref: '#/components/schemas/RsPurchaseItemSid'
+                          description: 'Type of the purchase item. One of the [RsPurchaseItemSid](#/components/schemas/RsPurchaseItemSid) constants.'
+                        is_pay_now:
+                          type: boolean
+                          description: |-
+                            `true` if the staff member books and then pays for the booking in the store right after it (Quick Buy).
+                            Then a staff member without the privilege to book clients unpaid for a recurring booking gets the
+                            sessions of a series of less than 25 sessions that stay unpaid as requests, which are removed after an
+                            hour unless they are paid.
+                            `false` for a plain booking: then a staff member without the privilege to book clients unpaid for a
+                            recurring booking is refused a recurring series that would leave any session that is not free unpaid:
+                            with the `recurring-promotion-nx` error for a series of less than 25 sessions, and with the
+                            `recurring-visit-count` error for a series of 25 sessions or more, even when the Purchase Option would
+                            cover it in full, unless every session is free.
+                            For a series of 25 sessions or more only the first session, which is booked at once, can become such
+                            a request. 
+                            What happens when the field is not sent depends on the mode. In the Elevate staff app
+                            ([ModeSid::SPA_BACKEND](#/components/schemas/Wl.Mode.ModeSid)) it is the same as `true`. In the back office web mode
+                            ([ModeSid::WEB_BACKEND](#/components/schemas/Wl.Mode.ModeSid)) the privilege is not checked at all, and both `true` and `false` work as
+                            in the Elevate staff app only when the field is sent. In the other modes the field does not change the
+                            booking.
+                        is_unpaid_force:
+                          type: boolean
+                          description: 'If `true`, the appointment is booked as unpaid. Otherwise, this will be `false` to select an available Purchase Option.'
+                        is_wait_list_unpaid:
+                          type: boolean
+                          description: 'If `true`, appointment waits unpaid.'
+                        json_conflict:
+                          type: string
+                          description: |-
+                            The same information about booking conflicts as `a_conflict`, encoded as one JSON object: keys are
+                            booking dates/times in MySQL format in UTC, values are the objects with the keys described in
+                            `a_conflict`.
+                            When it is not empty, it replaces `a_conflict` of this provider. An empty string, an empty JSON object
+                            and an empty JSON array leave `a_conflict` in effect.
+                            A value that is not a JSON object or array is refused with the `json-invalid` error.
+                            The errors in the entries are reported for `a_conflict`, as for the entries of `a_conflict` itself.
+                            Use it for a long recurring series: every entry of `a_conflict` costs several POST variables, and the
+                            number of the POST variables of one request is limited.
+                        k_login_prize:
+                          type: string
+                          description: "The user's prize."
+                        k_login_promotion:
+                          type: string
+                          description: |-
+                            The user's Purchase Option.
+                            Specify this if you want to use a specific Purchase Option to pay for the booking.
+                            For a recurring booking, the Purchase Option must cover the first session; it pays the sessions it
+                            covers, and the other sessions are booked unpaid.
                         k_resource:
                           type: string
-                          description: 'The asset.'
+                          description: 'The asset booking. Specify this for separate asset bookings only.'
+                        k_service:
+                          type: string
+                          description: 'The appointment booking. Specify this for appointment bookings only.'
+                        k_session_pass:
+                          type: string
+                          description: |-
+                            The user's pass (for example, a membership or a package).
+                            Specify this if you want to set the pass to use to pay for the booking.
+                            On a recurring booking (`a_repeat`), the pass pays only the first session of the series, and the other
+                            sessions are booked unpaid.
+                        k_staff:
+                          type: string
+                          description: |-
+                            The staff member conducting the appointment.
+                            Specify this for appointment bookings only.
+                            deprecated Use `uid_staff`. Available for legacy allow-list only.
+                        uid_staff:
+                          type: string
+                          description: |-
+                            The staff member conducting the appointment.
+                            Specify this for appointment bookings only.
+                        k_staff_date:
+                          type: string
+                          description: |-
+                            The staff member conducting the appointment.
+                            The difference between this and `k_staff` is that this value must be set only in cases
+                            when you want to add customer to an appointment that already exists.
+                            Specify this for appointment bookings only.
+                        uid_staff_date:
+                          type: string
+                          description: |-
+                            The staff member conducting the appointment.
+                            The difference between this and `uid_staff` is that this value must be set only in cases
+                            when you want to add customer to an appointment that already exists.
+                            Specify this for appointment bookings only.
+                        k_timezone:
+                          type: string
+                          description: "The time zone key. This will be 'null' if the time zone used matches the time zone of the location."
+                        text_phone:
+                          type: string
+                          description: |-
+                            The number to call the client at, for a Phone Call appointment. Any format is accepted.
+                            Ignored if the service is not a Phone Call.
+                            Required if the user who books is not staff and neither this user nor the client has a valid cell phone
+                            in the profile. Staff members may leave it empty.
+                            Empty string if not provided.
+                            A number that is not valid is refused with the `phone-invalid` error, and `i_provider_error` then
+                            gives the position of this entry in the list.
+                        uid:
+                          type: string
+                          description: |-
+                            User key. 
+                            Specify only in a case of booking for a lof of different users.
+                        url_virtual:
+                          type: string
+                          description: |-
+                            The meeting link for a non-integrated virtual service.
+                            Specify this for appointment bookings only when the service uses a non-integrated virtual provider.
+                            When provided, saved as both join and host link for the appointment.
                       required:
-                        - k_resource
-                    dt_date:
-                      type: string
-                      description: "The date/time for the booking in MySQL format in the location's time zone."
-                    i_duration:
-                      type: integer
-                      format: int32
-                      description: 'The duration for the asset booking in minutes. For separate asset bookings only.'
-                    i_index:
-                      type: integer
-                      format: int32
-                      description: 'The asset index on the layout. For separate asset bookings only.'
-                    id_gender_staff:
-                      $ref: '#/components/schemas/AGenderSid'
-                      description: 'The gender of the staff member. One of the [AGenderSid](#/components/schemas/AGenderSid) constants.'
-                    id_purchase_item:
-                      $ref: '#/components/schemas/RsPurchaseItemSid'
-                      description: 'Type of the purchase item. One of the [RsPurchaseItemSid](#/components/schemas/RsPurchaseItemSid) constants.'
-                    is_unpaid_force:
-                      type: boolean
-                      description: '`true` to book the appointment as unpaid.'
-                    is_wait_list_unpaid:
-                      type: boolean
-                      description: '`true` if appointment waits unpaid.'
-                    k_login_prize:
-                      type: string
-                      description: "The user's prize."
-                    k_login_promotion:
-                      type: string
-                      description: "The user's Purchase Option."
-                    k_resource:
-                      type: string
-                      description: 'The asset. For separate asset bookings only.'
-                    k_service:
-                      type: string
-                      description: 'The appointment service.'
-                    k_session_pass:
-                      type: string
-                      description: "The user's pass."
-                    k_timezone:
-                      type: string
-                      description: 'The time zone key.'
-                    uid_staff:
-                      type: string
-                      description: 'The staff member conducting the appointment.'
-                    uid_staff_date:
-                      type: string
-                      description: |-
-                        The staff member conducting the appointment. Set only when adding a customer
-                        to an existing appointment.
-                    url_virtual:
-                      type: string
-                      description: 'The meeting link for a non-integrated virtual service.'
-                  required:
-                    - dt_date
-                    - k_service
+                        - dt_date
+                        - k_service
                 a_notification:
                   type: object
                   description: 'Information for sending an appointment notification to the new client.'
@@ -120339,17 +121587,16 @@ paths:
                     text_subject:
                       type: string
                       description: 'Email subject.'
-                a_quiz_response:
+                a_paid:
                   type: array
-                  description: |-
-                    The list of quiz response keys.
-                    Key is quiz key.
-                    Value is quiz response key.
+                  description: 'The sum paid without tax for each provider, as [FinishMultipleApi::$a_paid](/Wl/Appointment/Book/Finish/FinishMultiple.json). Only `0` is used.'
                   items:
                     type: string
-                id_class_tab:
-                  $ref: '#/components/schemas/Wl.Classes.Tab.TabSid'
-                  description: 'The booking service type. One of the [TabSid](#/components/schemas/Wl.Classes.Tab.TabSid) constants.'
+                a_quiz_response:
+                  type: array
+                  description: 'The list of quiz response keys, as [FinishMultipleApi::$a_quiz_response](/Wl/Appointment/Book/Finish/FinishMultiple.json).'
+                  items:
+                    type: string
                 id_mode:
                   $ref: '#/components/schemas/Wl.Mode.ModeSid'
                   description: 'The mode type. One of the [ModeSid](#/components/schemas/Wl.Mode.ModeSid) constants.'
@@ -120395,8 +121642,8 @@ paths:
                 - a_book_data
                 - a_notification
                 - a_notification_cancel
+                - a_paid
                 - a_quiz_response
-                - id_class_tab
                 - id_mode
                 - id_visit
                 - is_deny
@@ -137583,7 +138830,8 @@ components:
           the reservation stays on the schedule and on the client's Upcoming Schedule, the same way a
           [VisitSid::PENALTY](#/components/schemas/Wl.Visit.VisitSid) visit does, and the time slot is open for a new booking. No late-cancel fee is
           charged. A client-facing or an external (API, SDK, integration) output must show this status as
-          [VisitSid::CANCEL](#/components/schemas/Wl.Visit.VisitSid).
+          [VisitSid::CANCEL](#/components/schemas/Wl.Visit.VisitSid). The one exception is [PageListApi](/Wl/Schedule/Page/PageList.json), which returns this status
+          to a caller that asks for it by [PageListApi::$is_cancel_makeup](/Wl/Schedule/Page/PageList.json).
         - 4 (`PENALTY`): Client has cancelled his reservation too late.
         - 7 (`PENDING`): This state means that visit is registered, but it is unknown is it [VisitSid::ATTEND](#/components/schemas/Wl.Visit.VisitSid)
           or [VisitSid::TRUANCY](#/components/schemas/Wl.Visit.VisitSid) or [VisitSid::PENALTY](#/components/schemas/Wl.Visit.VisitSid) but definitely one of these states.
@@ -137626,7 +138874,8 @@ components:
           the reservation stays on the schedule and on the client's Upcoming Schedule, the same way a
           {@link \Wl\Visit\VisitSid::PENALTY} visit does, and the time slot is open for a new booking. No late-cancel fee is
           charged. A client-facing or an external (API, SDK, integration) output must show this status as
-          {@link \Wl\Visit\VisitSid::CANCEL}.
+          {@link \Wl\Visit\VisitSid::CANCEL}. The one exception is {@link \Wl\Schedule\Page\PageListApi}, which returns this status
+          to a caller that asks for it by {@link \Wl\Schedule\Page\PageListApi::$is_cancel_makeup}.
         - 'Client has cancelled his reservation too late.'
         - |-
           This state means that visit is registered, but it is unknown is it {@link \Wl\Visit\VisitSid::ATTEND}
@@ -148446,21 +149695,30 @@ components:
         - 1 (`GIF`): Gif image.
         - 2 (`JPEG`): Jpeg image.
         - 3 (`PNG`): Png image.
+        - 5 (`SVG`): Svg image.
+
+          A file of this type is stored only when a save asks for it by the parameter `can_svg_image`.
       enum:
         - 4
         - 1
         - 2
         - 3
+        - 5
       x-enum-varnames:
         - BMP
         - GIF
         - JPEG
         - PNG
+        - SVG
       x-enum-descriptions:
         - 'Bmp image.'
         - 'Gif image.'
         - 'Jpeg image.'
         - 'Png image.'
+        - |-
+          Svg image.
+
+          A file of this type is stored only when a save asks for it by the parameter `can_svg_image`.
     Core.AI.LogTriage.TriageProblemAbstract:
       type: integer
       format: int32
@@ -151459,6 +152717,25 @@ components:
 
           Available for appointments only.
         - 'Virtual Zoom service integration.'
+    Wl.Appointment.Edit.EditRangeSid:
+      type: integer
+      format: int32
+      description: |-
+        Different types of range to apply rescheduling. Important for recurring appointments that
+        can be changed only once, per date range or forward from current date.
+
+        Values:
+        - 2 (`FORWARD`): Change all appointment from current one until the end of the recurring appointments.
+        - 1 (`ONCE`): Change only one appointment.
+      enum:
+        - 2
+        - 1
+      x-enum-varnames:
+        - FORWARD
+        - ONCE
+      x-enum-descriptions:
+        - 'Change all appointment from current one until the end of the recurring appointments.'
+        - 'Change only one appointment.'
     Wl.Shop.Category.ShopCategorySortSid:
       type: integer
       format: int32
@@ -153889,8 +155166,6 @@ components:
         - 1 (`SELF`): Payment source should be used as refund destination.
 
           Only applicable to payment sources that are listed in [RsPayMethodSid::refund()](#/components/schemas/RsPayMethodSid).
-
-          <b>Be attentive!</b> All those methods should also be added to RsPayRefundAbstract::create().
         - 4 (`VOID`): Same as [RsPayRefundMethodSid::SELF](#/components/schemas/RsPayRefundMethodSid), but for payment methods that does not support automatic refund.
 
           During transaction voiding money should be returned with the same payment method that has been used to pay for.
@@ -153914,8 +155189,6 @@ components:
           Payment source should be used as refund destination.
 
           Only applicable to payment sources that are listed in {@link \RsPayMethodSid::refund()}.
-
-          <b>Be attentive!</b> All those methods should also be added to {@link \RsPayRefundAbstract::create()}.
         - |-
           Same as {@link \RsPayRefundMethodSid::SELF}, but for payment methods that does not support automatic refund.
 
@@ -153935,10 +155208,10 @@ components:
         - 11 (`AUTH_ENROLLMENT`): Payer authentication - checking of authentication enrollment.
         - 10 (`AUTH_SETUP`): Payer authentication - setup of authentication process.
         - 12 (`AUTH_VALIDATE`): Payer authentication - validate of authentication results.
-        - 6 (`AUTHORIZE`): Money http://en.wikipedia.org/wiki/Authorization_hold authorization.
+        - 6 (`AUTHORIZE`): Money authorization, see http://en.wikipedia.org/wiki/Authorization_hold.
         - 13 (`INFO`): This transaction process is used whenever we need add any transaction information, but this should not affect transaction state/status.
-           For example for Nuvei Card Swiper: payment is done successfully, but we receive Nuvei transaction id later via webhook. We should attach
-           this information to transaction, but its status should not change.
+          For example for Nuvei Card Swiper: payment is done successfully, but we receive Nuvei transaction id later via webhook. We should attach
+          this information to transaction, but its status should not change.
         - 2 (`PURCHASE`): Purchase using full Credit Card data.
         - 5 (`PURCHASE_POS`): Purchase using magnet stripe data.
         - 4 (`PURCHASE_REPEAT`): Purchase repeating using reference to previous transaction or card.
@@ -153979,11 +155252,11 @@ components:
         - 'Payer authentication - checking of authentication enrollment.'
         - 'Payer authentication - setup of authentication process.'
         - 'Payer authentication - validate of authentication results.'
-        - 'Money {@link http://en.wikipedia.org/wiki/Authorization_hold authorization}.'
+        - 'Money authorization, see http://en.wikipedia.org/wiki/Authorization_hold.'
         - |-
           This transaction process is used whenever we need add any transaction information, but this should not affect transaction state/status.
-           For example for Nuvei Card Swiper: payment is done successfully, but we receive Nuvei transaction id later via webhook. We should attach
-           this information to transaction, but its status should not change.
+          For example for Nuvei Card Swiper: payment is done successfully, but we receive Nuvei transaction id later via webhook. We should attach
+          this information to transaction, but its status should not change.
         - 'Purchase using full Credit Card data.'
         - 'Purchase using magnet stripe data.'
         - 'Purchase repeating using reference to previous transaction or card.'
@@ -155866,29 +157139,6 @@ components:
         - 'Create an event with other staff, date or time.'
         - 'Ignore this conflict and create event as it is.'
         - 'Do not create conflicted event.'
-    Wl.Appointment.Edit.EditRangeSid:
-      type: integer
-      format: int32
-      description: |-
-        Different types of range to apply rescheduling. Important for recurring appointments that
-        can be changed only once, per date range or forward from current date.
-
-        Values:
-        - 2 (`FORWARD`): Change all appointment from current one until the end of the recurring appointments.
-        - 1 (`ONCE`): Change only one appointment.
-        - 3 (`RANGE`): Change all appointments withing the given date range.
-      enum:
-        - 2
-        - 1
-        - 3
-      x-enum-varnames:
-        - FORWARD
-        - ONCE
-        - RANGE
-      x-enum-descriptions:
-        - 'Change all appointment from current one until the end of the recurring appointments.'
-        - 'Change only one appointment.'
-        - 'Change all appointments withing the given date range.'
     RsServicePriceSid:
       type: integer
       format: int32
