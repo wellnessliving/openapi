@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261217140203
+  version: 1.1.20261217152837
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -37815,6 +37815,16 @@ paths:
       parameters:
         -
           $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: is_reader_s700
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            `true` if the mobile application can use the Stripe readers S700 and S710: then they are listed in the readers
+            of the application in [EnvironmentUserApi::$a_mobile_config](/Thoth/WlPay/Form/EnvironmentUser.json).
+            `false` or not sent: they are not listed, for the versions of the application that cannot use them.
         -
           name: k_business
           in: query
@@ -93202,7 +93212,9 @@ paths:
                     description: |-
                       Count of the records of the removed asset that were removed with it.
 
-                      Each count is the count of the records that existed right before the removal:
+                      Each count is the count of the records found in the transaction of the removal. The counts of `i_discount_code`,
+                      `i_promotion`, `i_shop_product` and `i_work_period` are exactly the records that were removed; the other counts
+                      are the records found at the time of the removal, so a record added at the same moment may not be counted:
                     properties:
                       i_bundle:
                         type: integer
@@ -93340,30 +93352,34 @@ paths:
                         description: |-
                           Booking windows of the member groups, while `is_member_group_book_window` is set. The keys are the keys of
                           the member groups ; each value:
-                        properties:
-                          i_book_future:
-                            type: integer
-                            format: int32
-                            description: 'Clients of the group may book at most this time before the start of a session.'
-                          id_book_future:
-                            $ref: '#/components/schemas/ADurationSid'
-                            description: 'Unit of `i_book_future`. One of [ADurationSid](#/components/schemas/ADurationSid) constants.'
-                        required:
-                          - i_book_future
-                          - id_book_future
+                        additionalProperties:
+                          type: object
+                          properties:
+                            i_book_future:
+                              type: integer
+                              format: int32
+                              description: 'Clients of the group may book at most this time before the start of a session.'
+                            id_book_future:
+                              $ref: '#/components/schemas/ADurationSid'
+                              description: 'Unit of `i_book_future`. One of {@link \ADurationSid} constants.'
+                          required:
+                            - i_book_future
+                            - id_book_future
                       a_period:
                         type: object
                         description: 'Booking durations and their prices. The keys are the durations in minutes; each value:'
-                        properties:
-                          id_price:
-                            $ref: '#/components/schemas/RsServicePriceSid'
-                            description: 'Kind of the price. One of [RsServicePriceSid](#/components/schemas/RsServicePriceSid) constants.'
-                          m_price:
-                            type: string
-                            description: 'Price of the duration. `0.00` for a free duration.'
-                        required:
-                          - id_price
-                          - m_price
+                        additionalProperties:
+                          type: object
+                          properties:
+                            id_price:
+                              $ref: '#/components/schemas/RsServicePriceSid'
+                              description: 'Kind of the price. One of {@link \RsServicePriceSid} constants.'
+                            m_price:
+                              type: string
+                              description: 'Price of the duration. `0.00` for a free duration.'
+                          required:
+                            - id_price
+                            - m_price
                       a_search_tag:
                         type: array
                         description: 'Keys of the search tags of the asset.'
@@ -93379,12 +93395,14 @@ paths:
                         description: |-
                           Revenue categories of the asset, while the booking is on. The keys are the keys of the categories
                           ; each value:
-                        properties:
-                          is_primary:
-                            type: boolean
-                            description: '`true` if the category is the primary one, `false` otherwise.'
-                        required:
-                          - is_primary
+                        additionalProperties:
+                          type: object
+                          properties:
+                            is_primary:
+                              type: boolean
+                              description: '`true` if the category is the primary one, `false` otherwise.'
+                          required:
+                            - is_primary
                       a_tax:
                         type: array
                         description: 'Keys of the taxes of the booking, while `is_tax_enable` is set.'
@@ -93471,19 +93489,23 @@ paths:
                       i_padding_after_hour:
                         type: integer
                         format: int32
-                        description: 'Hours of the time the asset is blocked after each booking, while `is_padding` is set.'
+                        description: |-
+                          Hours of the time the asset is blocked after each booking, while `is_padding` is set. From 0 to
+                          RsServiceEditDurationView::HOUR_MAX.
                       i_padding_after_minute:
                         type: integer
                         format: int32
-                        description: 'Minutes of the time the asset is blocked after each booking, while `is_padding` is set.'
+                        description: 'Minutes of the time the asset is blocked after each booking, while `is_padding` is set. From 0 to 59.'
                       i_padding_before_hour:
                         type: integer
                         format: int32
-                        description: 'Hours of the time the asset is blocked before each booking, while `is_padding` is set.'
+                        description: |-
+                          Hours of the time the asset is blocked before each booking, while `is_padding` is set. From 0 to
+                          RsServiceEditDurationView::HOUR_MAX.
                       i_padding_before_minute:
                         type: integer
                         format: int32
-                        description: 'Minutes of the time the asset is blocked before each booking, while `is_padding` is set.'
+                        description: 'Minutes of the time the asset is blocked before each booking, while `is_padding` is set. From 0 to 59.'
                       i_promote:
                         type: integer
                         format: int32
@@ -93730,16 +93752,6 @@ paths:
                       text_postal:
                         type: string
                         description: 'Postal code of an off-site venue. 32 characters at most.'
-                    required:
-                      - i_quantity
-                      - is_active
-                      - k_city
-                      - k_location
-                      - s_description
-                      - s_title
-                      - text_address
-                      - text_guide
-                      - text_postal
                 required:
                   - a_resource
         '400':
@@ -93886,30 +93898,34 @@ paths:
                       description: |-
                         Booking windows of the member groups, while `is_member_group_book_window` is set. The keys are the keys of
                         the member groups ; each value:
-                      properties:
-                        i_book_future:
-                          type: integer
-                          format: int32
-                          description: 'Clients of the group may book at most this time before the start of a session.'
-                        id_book_future:
-                          $ref: '#/components/schemas/ADurationSid'
-                          description: 'Unit of `i_book_future`. One of [ADurationSid](#/components/schemas/ADurationSid) constants.'
-                      required:
-                        - i_book_future
-                        - id_book_future
+                      additionalProperties:
+                        type: object
+                        properties:
+                          i_book_future:
+                            type: integer
+                            format: int32
+                            description: 'Clients of the group may book at most this time before the start of a session.'
+                          id_book_future:
+                            $ref: '#/components/schemas/ADurationSid'
+                            description: 'Unit of `i_book_future`. One of {@link \ADurationSid} constants.'
+                        required:
+                          - i_book_future
+                          - id_book_future
                     a_period:
                       type: object
                       description: 'Booking durations and their prices. The keys are the durations in minutes; each value:'
-                      properties:
-                        id_price:
-                          $ref: '#/components/schemas/RsServicePriceSid'
-                          description: 'Kind of the price. One of [RsServicePriceSid](#/components/schemas/RsServicePriceSid) constants.'
-                        m_price:
-                          type: string
-                          description: 'Price of the duration. `0.00` for a free duration.'
-                      required:
-                        - id_price
-                        - m_price
+                      additionalProperties:
+                        type: object
+                        properties:
+                          id_price:
+                            $ref: '#/components/schemas/RsServicePriceSid'
+                            description: 'Kind of the price. One of {@link \RsServicePriceSid} constants.'
+                          m_price:
+                            type: string
+                            description: 'Price of the duration. `0.00` for a free duration.'
+                        required:
+                          - id_price
+                          - m_price
                     a_search_tag:
                       type: array
                       description: 'Keys of the search tags of the asset.'
@@ -93925,12 +93941,14 @@ paths:
                       description: |-
                         Revenue categories of the asset, while the booking is on. The keys are the keys of the categories
                         ; each value:
-                      properties:
-                        is_primary:
-                          type: boolean
-                          description: '`true` if the category is the primary one, `false` otherwise.'
-                      required:
-                        - is_primary
+                      additionalProperties:
+                        type: object
+                        properties:
+                          is_primary:
+                            type: boolean
+                            description: '`true` if the category is the primary one, `false` otherwise.'
+                        required:
+                          - is_primary
                     a_tax:
                       type: array
                       description: 'Keys of the taxes of the booking, while `is_tax_enable` is set.'
@@ -94017,19 +94035,23 @@ paths:
                     i_padding_after_hour:
                       type: integer
                       format: int32
-                      description: 'Hours of the time the asset is blocked after each booking, while `is_padding` is set.'
+                      description: |-
+                        Hours of the time the asset is blocked after each booking, while `is_padding` is set. From 0 to
+                        RsServiceEditDurationView::HOUR_MAX.
                     i_padding_after_minute:
                       type: integer
                       format: int32
-                      description: 'Minutes of the time the asset is blocked after each booking, while `is_padding` is set.'
+                      description: 'Minutes of the time the asset is blocked after each booking, while `is_padding` is set. From 0 to 59.'
                     i_padding_before_hour:
                       type: integer
                       format: int32
-                      description: 'Hours of the time the asset is blocked before each booking, while `is_padding` is set.'
+                      description: |-
+                        Hours of the time the asset is blocked before each booking, while `is_padding` is set. From 0 to
+                        RsServiceEditDurationView::HOUR_MAX.
                     i_padding_before_minute:
                       type: integer
                       format: int32
-                      description: 'Minutes of the time the asset is blocked before each booking, while `is_padding` is set.'
+                      description: 'Minutes of the time the asset is blocked before each booking, while `is_padding` is set. From 0 to 59.'
                     i_promote:
                       type: integer
                       format: int32
@@ -94276,16 +94298,6 @@ paths:
                     text_postal:
                       type: string
                       description: 'Postal code of an off-site venue. 32 characters at most.'
-                  required:
-                    - i_quantity
-                    - is_active
-                    - k_city
-                    - k_location
-                    - s_description
-                    - s_title
-                    - text_address
-                    - text_guide
-                    - text_postal
               required:
                 - a_resource
       x-instance-get-key: 'k_business,k_resource'
