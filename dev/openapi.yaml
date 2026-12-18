@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261218151510
+  version: 1.1.20261218180715
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -4525,9 +4525,18 @@ paths:
                         a_appointment_repeat:
                           type: array
                           description: |-
-                            Keys of the series to list.  A series that is
-                            cancelled, has no session or belongs to another business is left out. If no series is left, the e-mail is not formed and
-                            `false` is returned.
+                            Keys of the series to list.  Required, the list is not
+                            empty and every value is a key of a series of the business. A series that is cancelled or has no session is left out.
+                            If no series is left, the e-mail is not formed and `false` is returned.
+                          items:
+                            type: string
+                        a_dl_last:
+                          type: array
+                          description: |-
+                            The date of the last session of every series, as the task decided on it, in the MySQL format, in the time zone of the
+                            location of the session. Keys - the keys of the series. Required for every series of `a_appointment_repeat`. The list
+                            shows this date and is sorted by it, so a series that was extended after the task ran is listed with the end that the
+                            subject counts.
                           items:
                             type: string
                         k_business:
@@ -4535,9 +4544,12 @@ paths:
                           description: 'Business key.  Required.'
                         uid_staff:
                           type: string
-                          description: 'User key of the staff member who receives the e-mail.  Required. If the user is not an active staff member of the business, `false` is returned.'
+                          description: |-
+                            User key of the staff member who receives the e-mail. 
+                            Required. If the user is not an active staff member of the business, `false` is returned.
                       required:
                         - a_appointment_repeat
+                        - a_dl_last
                         - k_business
                         - uid_staff
                     -
@@ -13966,6 +13978,8 @@ paths:
                     description: |-
                       Promotion information.
                       When an existing promotion is edited (`k_promotion` is set), a key that is not sent keeps the stored value.
+                      The keys that are present only for a user with access to the backend of the business are given to every such
+                      user, also without the privilege to manage Purchase Options.
                     items:
                       type: object
                       properties:
@@ -14172,6 +14186,11 @@ paths:
                               description: |-
                                 The number of `id_roll_over_expire` units after which the rolled-over visits that are not used are lost.
                                 `0` if they do not expire.
+                            id_limit_cycle:
+                              $ref: '#/components/schemas/Wl.Promotion.Edit.Limit.Cycle.Sid'
+                              description: |-
+                                Where a period of the restriction starts: at the start of the calendar cycle or of the payment cycle.
+                                One of [Sid](#/components/schemas/Wl.Promotion.Edit.Limit.Cycle.Sid) constants.
                             id_limit_unit:
                               $ref: '#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum'
                               description: |-
@@ -14202,6 +14221,7 @@ paths:
                             - i_period
                             - i_roll_over_cap
                             - i_roll_over_expire
+                            - id_limit_cycle
                             - id_limit_unit
                             - id_period
                             - id_roll_over_expire
@@ -14603,6 +14623,8 @@ paths:
                   description: |-
                     Promotion information.
                     When an existing promotion is edited (`k_promotion` is set), a key that is not sent keeps the stored value.
+                    The keys that are present only for a user with access to the backend of the business are given to every such
+                    user, also without the privilege to manage Purchase Options.
                   items:
                     type: object
                     properties:
@@ -14809,6 +14831,11 @@ paths:
                             description: |-
                               The number of `id_roll_over_expire` units after which the rolled-over visits that are not used are lost.
                               `0` if they do not expire.
+                          id_limit_cycle:
+                            $ref: '#/components/schemas/Wl.Promotion.Edit.Limit.Cycle.Sid'
+                            description: |-
+                              Where a period of the restriction starts: at the start of the calendar cycle or of the payment cycle.
+                              One of [Sid](#/components/schemas/Wl.Promotion.Edit.Limit.Cycle.Sid) constants.
                           id_limit_unit:
                             $ref: '#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum'
                             description: |-
@@ -14839,6 +14866,7 @@ paths:
                           - i_period
                           - i_roll_over_cap
                           - i_roll_over_expire
+                          - id_limit_cycle
                           - id_limit_unit
                           - id_period
                           - id_roll_over_expire
@@ -28853,9 +28881,12 @@ paths:
                         - k_class
                         - k_promotion
                         - text_title
-                  a_registration_fee_tax:
+                  a_registration_fee_tax_key:
                     type: array
-                    description: 'Taxes of the registration fee of the plan, as the tuition service gives them.'
+                    description: |-
+                      Taxes of the registration fee of the plan, as the tuition service gives them.
+
+                      Each element is the key of a tax.
                     items:
                       type: string
                   i_client_count:
@@ -29010,7 +29041,7 @@ paths:
                   - a_event
                   - a_installment_due_date
                   - a_membership
-                  - a_registration_fee_tax
+                  - a_registration_fee_tax_key
                   - i_client_count
                   - id_status
                   - s_billing_model
@@ -84420,7 +84451,7 @@ paths:
                         type: string
                         description: |-
                           Name of the staff member. For a request from the back office of the business, the full first and last name,
-                            for example `Anne Smith`. Otherwise in the form that the business shows to clients (the setting of the
+                            for example `Alice Smith`. Otherwise in the form that the business shows to clients (the setting of the
                             business, one of [StaffNameSid](#/components/schemas/Wl.Schedule.Design.StaffNameSid) constants).
                           <p>Empty if no staff assigned.</p>
                     required:
@@ -84462,7 +84493,7 @@ paths:
                         type: string
                         description: |-
                           Name of the staff member. For a request from the back office of the business, the full first and last name,
-                            for example `Anne Smith`. Otherwise in the form that the business shows to clients (the setting of the
+                            for example `Alice Smith`. Otherwise in the form that the business shows to clients (the setting of the
                             business, one of [StaffNameSid](#/components/schemas/Wl.Schedule.Design.StaffNameSid) constants).
                           <p>Empty if no staff assigned.</p>
                     required:
@@ -140808,7 +140839,8 @@ paths:
         own confirmed bookings of the same service are excluded.
 
         With a list of assets (`a_resource`) instead of a service or an asset, `dt_next` is the first day, from
-        `dt_date`, when at least one listed asset can be booked, for `i_duration` when it is set.
+        `dt_date`, when at least one listed asset can be booked, for `i_duration` when it is set. For a client, the day
+        is inside the booking window of the listed assets.
       tags:
         - Appointments
       parameters:
@@ -142171,7 +142203,8 @@ paths:
         own confirmed bookings of the same service are excluded.
 
         With a list of assets (`a_resource`) instead of a service or an asset, `dt_next` is the first day, from
-        `dt_date`, when at least one listed asset can be booked, for `i_duration` when it is set.
+        `dt_date`, when at least one listed asset can be booked, for `i_duration` when it is set. For a client, the day
+        is inside the booking window of the listed assets.
       tags:
         - Appointments
       parameters:
@@ -143600,7 +143633,8 @@ paths:
         own confirmed bookings of the same service are excluded.
 
         With a list of assets (`a_resource`) instead of a service or an asset, `dt_next` is the first day, from
-        `dt_date`, when at least one listed asset can be booked, for `i_duration` when it is set.
+        `dt_date`, when at least one listed asset can be booked, for `i_duration` when it is set. For a client, the day
+        is inside the booking window of the listed assets.
       tags:
         - Appointments
       parameters:
@@ -149231,6 +149265,9 @@ paths:
                     The date that was not booked, which this booking books again: a key of the list "Dates not booked".
 
                     When the booking is made, the row is resolved with the new appointment, whatever its date, time or staff member.
+                    A booking of one appointment resolves only a row of a date: the row that became the stop of its series meanwhile stays
+                    as it is. A recurring booking (`a_repeat`) is a new series and resolves the row of a stop as well; the extend of a series
+                    (`k_appointment_extend`) is not a new series and resolves only a row of a date.
                     A row that is not waiting for action, or is not a row of the business, stays as it is, and the booking is made
                     all the same.
                     Works only in the staff modes: in another mode the request is refused with the error `skip-access`.
@@ -150753,7 +150790,7 @@ paths:
                               of [StaffNameSid](#/components/schemas/Wl.Schedule.Design.StaffNameSid) constants).
                             <p>When [ListApi::$id_role](/Wl/Appointment/Book/Staff/List.json) is [LoginRoleSid::STAFF](#/components/schemas/Wl.Login.LoginRoleSid) and the current user has the access to the
                               back office of the business, the full first and last name of the staff member, for example
-                              `Anne Smith`.</p>
+                              `Alice Smith`.</p>
                         uid:
                           type: string
                           description: 'UID of the staff member.'
@@ -150804,14 +150841,14 @@ paths:
       summary: 'Retrieves an information about staff members for the current service.'
       description: |-
         Returns the list of staff members who can perform the specified service at the given location
-         on the specified date and time. Each entry includes the staff member's name, image, gender,
-         and availability. An 'any staff' option is included when the service allows random staff assignment.
+        on the specified date and time. Each entry includes the staff member's name, image, gender,
+        and availability. An 'any staff' option is included when the service allows random staff assignment.
 
         When [ListApi::$is_dt_next](/Wl/Appointment/Book/Staff/List.json) is `true` and [ListApi::$dt_date](/Wl/Appointment/Book/Staff/List.json) is passed, the list holds the staff
-         members who can perform the service at the location, whatever [ListApi::$is_unavailable](/Wl/Appointment/Book/Staff/List.json) says, and no
-         staff member is left out for being unavailable. Each entry then gets `dt_next`, the next time when the staff
-         member can be booked, found with the add-ons of [ListApi::$s_product](/Wl/Appointment/Book/Staff/List.json). That search ignores
-         [ListApi::$i_duration_custom](/Wl/Appointment/Book/Staff/List.json) and [ListApi::$k_appointment_ignore](/Wl/Appointment/Book/Staff/List.json).
+        members who can perform the service at the location, whatever [ListApi::$is_unavailable](/Wl/Appointment/Book/Staff/List.json) says, and no
+        staff member is left out for being unavailable. Each entry then gets `dt_next`, the next time when the staff
+        member can be booked, found with the add-ons of [ListApi::$s_product](/Wl/Appointment/Book/Staff/List.json). That search ignores
+        [ListApi::$i_duration_custom](/Wl/Appointment/Book/Staff/List.json) and [ListApi::$k_appointment_ignore](/Wl/Appointment/Book/Staff/List.json).
       tags:
         - Appointments
       parameters:
@@ -150859,8 +150896,8 @@ paths:
             Whether to find the next time when every staff member can be booked.
 
             `true` together with a non-empty [ListApi::$dt_date](/Wl/Appointment/Book/Staff/List.json) turns the search on. Then the list holds every staff
-              member who can conduct the service at the location, whatever [ListApi::$is_unavailable](/Wl/Appointment/Book/Staff/List.json) says, no staff
-              member is left out for being unavailable, and every element of [ListApi::$a_staff](/Wl/Appointment/Book/Staff/List.json) gets `dt_next`.
+            member who can conduct the service at the location, whatever [ListApi::$is_unavailable](/Wl/Appointment/Book/Staff/List.json) says, no staff
+            member is left out for being unavailable, and every element of [ListApi::$a_staff](/Wl/Appointment/Book/Staff/List.json) gets `dt_next`.
             `false` to return the list without this search. Without [ListApi::$dt_date](/Wl/Appointment/Book/Staff/List.json) this field changes nothing.
         -
           name: is_unavailable
@@ -150920,8 +150957,8 @@ paths:
             Add-ons of the service, as a JSON array of the keys of the add-on options, for example `["15","27"]`.
 
             Read only when [ListApi::$is_dt_next](/Wl/Appointment/Book/Staff/List.json) is `true` and [ListApi::$dt_date](/Wl/Appointment/Book/Staff/List.json) is passed: then the duration
-              of these add-ons counts in `dt_next`, `is_available`, `is_daily_limit` and `is_wait_list` of
-              [ListApi::$a_staff](/Wl/Appointment/Book/Staff/List.json). An empty string means no add-ons. At most 1000 characters.
+            of these add-ons counts in `dt_next`, `is_available`, `is_daily_limit` and `is_wait_list` of
+            [ListApi::$a_staff](/Wl/Appointment/Book/Staff/List.json). An empty string means no add-ons. At most 1000 characters.
         -
           name: uid
           in: query
@@ -151014,7 +151051,7 @@ paths:
                               of [StaffNameSid](#/components/schemas/Wl.Schedule.Design.StaffNameSid) constants).
                             <p>When [ListApi::$id_role](/Wl/Appointment/Book/Staff/List.json) is [LoginRoleSid::STAFF](#/components/schemas/Wl.Login.LoginRoleSid) and the current user has the access to the
                               back office of the business, the full first and last name of the staff member, for example
-                              `Anne Smith`.</p>
+                              `Alice Smith`.</p>
                         uid:
                           type: string
                           description: 'UID of the staff member.'
@@ -151065,14 +151102,14 @@ paths:
       summary: 'Retrieves an information about staff members for the current service.'
       description: |-
         Returns the list of staff members who can perform the specified service at the given location
-         on the specified date and time. Each entry includes the staff member's name, image, gender,
-         and availability. An 'any staff' option is included when the service allows random staff assignment.
+        on the specified date and time. Each entry includes the staff member's name, image, gender,
+        and availability. An 'any staff' option is included when the service allows random staff assignment.
 
         When [ListApi::$is_dt_next](/Wl/Appointment/Book/Staff/List.json) is `true` and [ListApi::$dt_date](/Wl/Appointment/Book/Staff/List.json) is passed, the list holds the staff
-         members who can perform the service at the location, whatever [ListApi::$is_unavailable](/Wl/Appointment/Book/Staff/List.json) says, and no
-         staff member is left out for being unavailable. Each entry then gets `dt_next`, the next time when the staff
-         member can be booked, found with the add-ons of [ListApi::$s_product](/Wl/Appointment/Book/Staff/List.json). That search ignores
-         [ListApi::$i_duration_custom](/Wl/Appointment/Book/Staff/List.json) and [ListApi::$k_appointment_ignore](/Wl/Appointment/Book/Staff/List.json).
+        members who can perform the service at the location, whatever [ListApi::$is_unavailable](/Wl/Appointment/Book/Staff/List.json) says, and no
+        staff member is left out for being unavailable. Each entry then gets `dt_next`, the next time when the staff
+        member can be booked, found with the add-ons of [ListApi::$s_product](/Wl/Appointment/Book/Staff/List.json). That search ignores
+        [ListApi::$i_duration_custom](/Wl/Appointment/Book/Staff/List.json) and [ListApi::$k_appointment_ignore](/Wl/Appointment/Book/Staff/List.json).
       tags:
         - Appointments
       parameters:
@@ -151132,8 +151169,8 @@ paths:
             Whether to find the next time when every staff member can be booked.
 
             `true` together with a non-empty [ListApi::$dt_date](/Wl/Appointment/Book/Staff/List.json) turns the search on. Then the list holds every staff
-              member who can conduct the service at the location, whatever [ListApi::$is_unavailable](/Wl/Appointment/Book/Staff/List.json) says, no staff
-              member is left out for being unavailable, and every element of [ListApi::$a_staff](/Wl/Appointment/Book/Staff/List.json) gets `dt_next`.
+            member who can conduct the service at the location, whatever [ListApi::$is_unavailable](/Wl/Appointment/Book/Staff/List.json) says, no staff
+            member is left out for being unavailable, and every element of [ListApi::$a_staff](/Wl/Appointment/Book/Staff/List.json) gets `dt_next`.
             `false` to return the list without this search. Without [ListApi::$dt_date](/Wl/Appointment/Book/Staff/List.json) this field changes nothing.
         -
           name: is_unavailable
@@ -151193,8 +151230,8 @@ paths:
             Add-ons of the service, as a JSON array of the keys of the add-on options, for example `["15","27"]`.
 
             Read only when [ListApi::$is_dt_next](/Wl/Appointment/Book/Staff/List.json) is `true` and [ListApi::$dt_date](/Wl/Appointment/Book/Staff/List.json) is passed: then the duration
-              of these add-ons counts in `dt_next`, `is_available`, `is_daily_limit` and `is_wait_list` of
-              [ListApi::$a_staff](/Wl/Appointment/Book/Staff/List.json). An empty string means no add-ons. At most 1000 characters.
+            of these add-ons counts in `dt_next`, `is_available`, `is_daily_limit` and `is_wait_list` of
+            [ListApi::$a_staff](/Wl/Appointment/Book/Staff/List.json). An empty string means no add-ons. At most 1000 characters.
         -
           name: uid
           in: query
@@ -151285,7 +151322,7 @@ paths:
                               of [StaffNameSid](#/components/schemas/Wl.Schedule.Design.StaffNameSid) constants).
                             <p>When [ListApi::$id_role](/Wl/Appointment/Book/Staff/List.json) is [LoginRoleSid::STAFF](#/components/schemas/Wl.Login.LoginRoleSid) and the current user has the access to the
                               back office of the business, the full first and last name of the staff member, for example
-                              `Anne Smith`.</p>
+                              `Alice Smith`.</p>
                         uid:
                           type: string
                           description: 'UID of the staff member.'
@@ -151351,14 +151388,14 @@ paths:
       summary: 'Retrieves an information about staff members for the current service.'
       description: |-
         Returns the list of staff members who can perform the specified service at the given location
-         on the specified date and time. Each entry includes the staff member's name, image, gender,
-         and availability. An 'any staff' option is included when the service allows random staff assignment.
+        on the specified date and time. Each entry includes the staff member's name, image, gender,
+        and availability. An 'any staff' option is included when the service allows random staff assignment.
 
         When [ListApi::$is_dt_next](/Wl/Appointment/Book/Staff/List.json) is `true` and [ListApi::$dt_date](/Wl/Appointment/Book/Staff/List.json) is passed, the list holds the staff
-         members who can perform the service at the location, whatever [ListApi::$is_unavailable](/Wl/Appointment/Book/Staff/List.json) says, and no
-         staff member is left out for being unavailable. Each entry then gets `dt_next`, the next time when the staff
-         member can be booked, found with the add-ons of [ListApi::$s_product](/Wl/Appointment/Book/Staff/List.json). That search ignores
-         [ListApi::$i_duration_custom](/Wl/Appointment/Book/Staff/List.json) and [ListApi::$k_appointment_ignore](/Wl/Appointment/Book/Staff/List.json).
+        members who can perform the service at the location, whatever [ListApi::$is_unavailable](/Wl/Appointment/Book/Staff/List.json) says, and no
+        staff member is left out for being unavailable. Each entry then gets `dt_next`, the next time when the staff
+        member can be booked, found with the add-ons of [ListApi::$s_product](/Wl/Appointment/Book/Staff/List.json). That search ignores
+        [ListApi::$i_duration_custom](/Wl/Appointment/Book/Staff/List.json) and [ListApi::$k_appointment_ignore](/Wl/Appointment/Book/Staff/List.json).
       tags:
         - Appointments
       parameters:
@@ -151418,8 +151455,8 @@ paths:
             Whether to find the next time when every staff member can be booked.
 
             `true` together with a non-empty [ListApi::$dt_date](/Wl/Appointment/Book/Staff/List.json) turns the search on. Then the list holds every staff
-              member who can conduct the service at the location, whatever [ListApi::$is_unavailable](/Wl/Appointment/Book/Staff/List.json) says, no staff
-              member is left out for being unavailable, and every element of [ListApi::$a_staff](/Wl/Appointment/Book/Staff/List.json) gets `dt_next`.
+            member who can conduct the service at the location, whatever [ListApi::$is_unavailable](/Wl/Appointment/Book/Staff/List.json) says, no staff
+            member is left out for being unavailable, and every element of [ListApi::$a_staff](/Wl/Appointment/Book/Staff/List.json) gets `dt_next`.
             `false` to return the list without this search. Without [ListApi::$dt_date](/Wl/Appointment/Book/Staff/List.json) this field changes nothing.
         -
           name: is_unavailable
@@ -151492,8 +151529,8 @@ paths:
             Add-ons of the service, as a JSON array of the keys of the add-on options, for example `["15","27"]`.
 
             Read only when [ListApi::$is_dt_next](/Wl/Appointment/Book/Staff/List.json) is `true` and [ListApi::$dt_date](/Wl/Appointment/Book/Staff/List.json) is passed: then the duration
-              of these add-ons counts in `dt_next`, `is_available`, `is_daily_limit` and `is_wait_list` of
-              [ListApi::$a_staff](/Wl/Appointment/Book/Staff/List.json). An empty string means no add-ons. At most 1000 characters.
+            of these add-ons counts in `dt_next`, `is_available`, `is_daily_limit` and `is_wait_list` of
+            [ListApi::$a_staff](/Wl/Appointment/Book/Staff/List.json). An empty string means no add-ons. At most 1000 characters.
         -
           name: uid
           in: query
@@ -180384,6 +180421,24 @@ components:
         - 'All records.'
         - 'Records with the flag turned off.'
         - 'Records with the flag turned on.'
+    Wl.Promotion.Edit.Limit.Cycle.Sid:
+      type: integer
+      format: int32
+      description: |-
+        Attendance Restriction cycle type.
+
+        Values:
+        - 1 (`CALENDAR`): Attendance Restriction is applied at the start of the calendar cycle.
+        - 2 (`PAYMENT`): Attendance Restriction is applied at the start of the payment cycle.
+      enum:
+        - 1
+        - 2
+      x-enum-varnames:
+        - CALENDAR
+        - PAYMENT
+      x-enum-descriptions:
+        - 'Attendance Restriction is applied at the start of the calendar cycle.'
+        - 'Attendance Restriction is applied at the start of the payment cycle.'
     Wl.Promotion.Restriction.LimitUnitEnum:
       type: integer
       format: int32
@@ -186381,24 +186436,6 @@ components:
         - 'Specific date. Example, 2013-12-24.'
         - 'No ending date.'
         - 'Examples: 12 days, 2 months, 2 hours etc.'
-    Wl.Promotion.Edit.Limit.Cycle.Sid:
-      type: integer
-      format: int32
-      description: |-
-        Attendance Restriction cycle type.
-
-        Values:
-        - 1 (`CALENDAR`): Attendance Restriction is applied at the start of the calendar cycle.
-        - 2 (`PAYMENT`): Attendance Restriction is applied at the start of the payment cycle.
-      enum:
-        - 1
-        - 2
-      x-enum-varnames:
-        - CALENDAR
-        - PAYMENT
-      x-enum-descriptions:
-        - 'Attendance Restriction is applied at the start of the calendar cycle.'
-        - 'Attendance Restriction is applied at the start of the payment cycle.'
     Wl.Promotion.Guest.Pass.GuestPassResetTypeSid:
       type:
         - integer
