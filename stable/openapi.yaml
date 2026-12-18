@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261218043300
+  version: 1.1.20261218055909
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -9032,9 +9032,8 @@ paths:
                               format: int32
                               description: 'The minimum number of the booked clients of the rule.'
                             id_reason:
-                              type: integer
-                              format: int32
-                              description: 'The kind of the reason.'
+                              $ref: '#/components/schemas/Wl.Classes.Cancel.CancelReasonEnum'
+                              description: 'The kind of the reason. One of [CancelReasonEnum](#/components/schemas/Wl.Classes.Cancel.CancelReasonEnum) cases.'
                           required:
                             - i_booked
                             - i_minimum
@@ -143958,6 +143957,28 @@ components:
       x-enum-descriptions:
         - 'Blind carbon copy.'
         - 'Carbon copy.'
+    Wl.Classes.Cancel.CancelReasonEnum:
+      type: integer
+      format: int32
+      description: |-
+        Why the system cancelled a class session by itself, see CancelReason.
+
+        A cancel by staff has no reason, so it has no case here.
+
+        The reason is given to the clients of [SendMailApi](/Wl/Mail/SendMail.json) in the data of the notification of a cancel, so
+        the enumeration is in the SDK.
+
+        Values:
+        - 1 (`LOW_ATTENDANCE`): Fewer clients were booked into the session than the minimum of the rule of the business or of the class, when
+          the system checked the session before its start.
+      enum:
+        - 1
+      x-enum-varnames:
+        - LOW_ATTENDANCE
+      x-enum-descriptions:
+        - |-
+          Fewer clients were booked into the session than the minimum of the rule of the business or of the class, when
+          the system checked the session before its start.
     Thoth.WlPay.Dispute.Finance.MailFailEnum:
       type: integer
       format: int32
