@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261218094931
+  version: 1.1.20261218111913
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -14078,6 +14078,66 @@ paths:
                             category of `id_program` is [RsProgramCategorySid::VIDEO](#/components/schemas/RsProgramCategorySid)). Not saved by the POST method.
                           items:
                             type: string
+                        a_visit_limit:
+                          type: object
+                          description: |-
+                            The attendance restrictions of the Purchase Option, one item for each period.
+                            An empty array if the Purchase Option has no attendance restrictions.
+                            Present only for a user with access to the backend of the business. Not saved by the POST method.
+                          properties:
+                            i_limit:
+                              type: integer
+                              format: int32
+                              description: |-
+                                The number of visits that the client can use in the period. Minutes for a restriction that counts the
+                                time of the visits.
+                            i_period:
+                              type: integer
+                              format: int32
+                              description: 'The length of the period: the number of `id_period` units.'
+                            i_roll_over_cap:
+                              type: integer
+                              format: int32
+                              description: |-
+                                The largest number of rolled-over visits that a client can hold at one time, in the unit of `i_limit`.
+                                `0` if there is no cap.
+                            i_roll_over_expire:
+                              type: integer
+                              format: int32
+                              description: |-
+                                The number of `id_roll_over_expire` units after which the rolled-over visits that are not used are lost.
+                                `0` if they do not expire.
+                            id_period:
+                              $ref: '#/components/schemas/ADurationSid'
+                              description: 'The unit of the period. One of [ADurationSid](#/components/schemas/ADurationSid) constants.'
+                            id_roll_over_expire:
+                              $ref: '#/components/schemas/ADurationSid'
+                              description: |-
+                                The unit of `i_roll_over_expire`. One of [ADurationSid](#/components/schemas/ADurationSid) constants.
+                                `0` if the rolled-over visits do not expire.
+                            is_roll_over_expire:
+                              type: boolean
+                              description: '`true` if the rolled-over visits expire after `i_roll_over_expire` units, `false` otherwise.'
+                            is_roll_over_hold:
+                              type: boolean
+                              description: '`true` if clients can use the rolled-over visits during a hold, `false` otherwise.'
+                            is_roll_over_renew:
+                              type: boolean
+                              description: '`true` if the rolled-over visits are kept when the Purchase Option renews, `false` otherwise.'
+                            is_rollup:
+                              type: boolean
+                              description: '`true` if the visits that are not used in a period are rolled over, `false` otherwise.'
+                          required:
+                            - i_limit
+                            - i_period
+                            - i_roll_over_cap
+                            - i_roll_over_expire
+                            - id_period
+                            - id_roll_over_expire
+                            - is_roll_over_expire
+                            - is_roll_over_hold
+                            - is_roll_over_renew
+                            - is_rollup
                         dl_expire:
                           type: string
                           description: |-
@@ -14125,6 +14185,35 @@ paths:
                           type: integer
                           format: int32
                           description: 'The number of `id_duration` periods between payments for memberships.'
+                        i_quantity_limit:
+                          type:
+                            - integer
+                            - 'null'
+                          format: int32
+                          description: |-
+                            The largest number of purchases of the Purchase Option that one client can make.
+                            `null` if the number of purchases is not limited.
+                            Present only for a user with access to the backend of the business. Not saved by the POST method.
+                        id_after_expire:
+                          $ref: '#/components/schemas/Wl.Promotion.AfterExpireSid'
+                          description: |-
+                            What happens with the Purchase Option when it expires. One of [AfterExpireSid](#/components/schemas/Wl.Promotion.AfterExpireSid) constants.
+                            When it is converted to another Purchase Option, `k_promotion_convert` and `id_convert` tell how.
+                            Present only for a user with access to the backend of the business. Not saved by the POST method.
+                        id_cancel_policy:
+                          $ref: '#/components/schemas/Wl.Promotion.CancelPolicySid'
+                          description: |-
+                            Whether a client can use the remaining visits after the cancellation. One of [CancelPolicySid](#/components/schemas/Wl.Promotion.CancelPolicySid)
+                            constants. `0` if the setting is not stored.
+                            Present only for a user with access to the backend of the business. Not saved by the POST method.
+                        id_convert:
+                          $ref: '#/components/schemas/Wl.Promotion.Convert.PromotionConvertSid'
+                          description: |-
+                            The type of the conversion to `k_promotion_convert` after expiration.
+                            One of [PromotionConvertSid](#/components/schemas/Wl.Promotion.Convert.PromotionConvertSid) constants.
+                            `null` if `id_after_expire` is not the conversion, if the conversion is not stored, or if its type is not
+                            stored.
+                            Present only for a user with access to the backend of the business. Not saved by the POST method.
                         id_duration:
                           $ref: '#/components/schemas/ADurationSid'
                           description: |-
@@ -14146,9 +14235,21 @@ paths:
                         id_program:
                           $ref: '#/components/schemas/RsProgramSid'
                           description: 'The Purchase Option type. For more information, see [RsProgramSid](#/components/schemas/RsProgramSid).'
+                        id_promotion_priority:
+                          $ref: '#/components/schemas/Wl.Promotion.Priority.PromotionPrioritySid'
+                          description: |-
+                            The priority of the Purchase Option. One of [PromotionPrioritySid](#/components/schemas/Wl.Promotion.Priority.PromotionPrioritySid) constants.
+                            `null` if the priority of the Purchase Options is off in the business (`is_promotion_priority` is `false`)
+                            or no priority is stored for this Purchase Option.
+                            Present only for a user with access to the backend of the business. Not saved by the POST method.
                         id_restriction:
                           $ref: '#/components/schemas/Wl.Promotion.PurchaseRestrictionSid'
                           description: 'Purchase restriction for this product, one of [PurchaseRestrictionSid](#/components/schemas/Wl.Promotion.PurchaseRestrictionSid) constants.'
+                        id_sale_where:
+                          $ref: '#/components/schemas/Wl.Promotion.SaleWhereSid'
+                          description: |-
+                            Where clients can buy the Purchase Option online. One of [SaleWhereSid](#/components/schemas/Wl.Promotion.SaleWhereSid) constants.
+                            Present only for a user with access to the backend of the business. Not saved by the POST method.
                         id_video_category_access:
                           $ref: '#/components/schemas/AFlagSid'
                           description: |-
@@ -14164,6 +14265,17 @@ paths:
                         is_business_wide:
                           type: boolean
                           description: 'Whether this promotion is available for all locations of the business.'
+                        is_component:
+                          type: boolean
+                          description: |-
+                            `true` if the Purchase Option can be bought only as a part of a package, `false` otherwise.
+                            Present only for a user with access to the backend of the business. Not saved by the POST method.
+                        is_contract:
+                          type: boolean
+                          description: |-
+                            `true` if a client must sign the contract of the Purchase Option, `false` otherwise.
+                            The text of the contract is not returned.
+                            Present only for a user with access to the backend of the business. Not saved by the POST method.
                         is_hold:
                           type: boolean
                           description: |-
@@ -14179,6 +14291,12 @@ paths:
                         is_payroll:
                           type: boolean
                           description: 'Whether clients who purchase this item excluded from payroll calculations.'
+                        is_promotion_priority:
+                          type: boolean
+                          description: |-
+                            `true` if the priority of the Purchase Options is on in the business, `false` otherwise.
+
+                            Present only for a user with access to the backend of the business. Not saved by the POST method.
                         is_regional:
                           type: boolean
                           description: |-
@@ -14199,6 +14317,11 @@ paths:
                         is_revenue_single:
                           type: boolean
                           description: 'If `true` need to add approximate revenue per session value.'
+                        is_transfer_contract_sign:
+                          type: boolean
+                          description: |-
+                            `true` if a client who was transferred the Purchase Option must sign its contract, `false` otherwise.
+                            Present only for a user with access to the backend of the business. Not saved by the POST method.
                         is_use:
                           type: boolean
                           description: 'Whether promotion can be used for booking. `null` if there is no termination.'
@@ -14210,6 +14333,14 @@ paths:
                         k_promotion:
                           type: string
                           description: 'The key of the promotion.'
+                        k_promotion_convert:
+                          type:
+                            - string
+                            - 'null'
+                          description: |-
+                            The key of the Purchase Option to which this Purchase Option is converted after expiration.
+                            `null` if `id_after_expire` is not the conversion or if the conversion is not stored.
+                            Present only for a user with access to the backend of the business. Not saved by the POST method.
                         k_tag_primary:
                           type: string
                           description: 'Primary tag.'
@@ -14578,6 +14709,66 @@ paths:
                           category of `id_program` is [RsProgramCategorySid::VIDEO](#/components/schemas/RsProgramCategorySid)). Not saved by the POST method.
                         items:
                           type: string
+                      a_visit_limit:
+                        type: object
+                        description: |-
+                          The attendance restrictions of the Purchase Option, one item for each period.
+                          An empty array if the Purchase Option has no attendance restrictions.
+                          Present only for a user with access to the backend of the business. Not saved by the POST method.
+                        properties:
+                          i_limit:
+                            type: integer
+                            format: int32
+                            description: |-
+                              The number of visits that the client can use in the period. Minutes for a restriction that counts the
+                              time of the visits.
+                          i_period:
+                            type: integer
+                            format: int32
+                            description: 'The length of the period: the number of `id_period` units.'
+                          i_roll_over_cap:
+                            type: integer
+                            format: int32
+                            description: |-
+                              The largest number of rolled-over visits that a client can hold at one time, in the unit of `i_limit`.
+                              `0` if there is no cap.
+                          i_roll_over_expire:
+                            type: integer
+                            format: int32
+                            description: |-
+                              The number of `id_roll_over_expire` units after which the rolled-over visits that are not used are lost.
+                              `0` if they do not expire.
+                          id_period:
+                            $ref: '#/components/schemas/ADurationSid'
+                            description: 'The unit of the period. One of [ADurationSid](#/components/schemas/ADurationSid) constants.'
+                          id_roll_over_expire:
+                            $ref: '#/components/schemas/ADurationSid'
+                            description: |-
+                              The unit of `i_roll_over_expire`. One of [ADurationSid](#/components/schemas/ADurationSid) constants.
+                              `0` if the rolled-over visits do not expire.
+                          is_roll_over_expire:
+                            type: boolean
+                            description: '`true` if the rolled-over visits expire after `i_roll_over_expire` units, `false` otherwise.'
+                          is_roll_over_hold:
+                            type: boolean
+                            description: '`true` if clients can use the rolled-over visits during a hold, `false` otherwise.'
+                          is_roll_over_renew:
+                            type: boolean
+                            description: '`true` if the rolled-over visits are kept when the Purchase Option renews, `false` otherwise.'
+                          is_rollup:
+                            type: boolean
+                            description: '`true` if the visits that are not used in a period are rolled over, `false` otherwise.'
+                        required:
+                          - i_limit
+                          - i_period
+                          - i_roll_over_cap
+                          - i_roll_over_expire
+                          - id_period
+                          - id_roll_over_expire
+                          - is_roll_over_expire
+                          - is_roll_over_hold
+                          - is_roll_over_renew
+                          - is_rollup
                       dl_expire:
                         type: string
                         description: |-
@@ -14625,6 +14816,35 @@ paths:
                         type: integer
                         format: int32
                         description: 'The number of `id_duration` periods between payments for memberships.'
+                      i_quantity_limit:
+                        type:
+                          - integer
+                          - 'null'
+                        format: int32
+                        description: |-
+                          The largest number of purchases of the Purchase Option that one client can make.
+                          `null` if the number of purchases is not limited.
+                          Present only for a user with access to the backend of the business. Not saved by the POST method.
+                      id_after_expire:
+                        $ref: '#/components/schemas/Wl.Promotion.AfterExpireSid'
+                        description: |-
+                          What happens with the Purchase Option when it expires. One of [AfterExpireSid](#/components/schemas/Wl.Promotion.AfterExpireSid) constants.
+                          When it is converted to another Purchase Option, `k_promotion_convert` and `id_convert` tell how.
+                          Present only for a user with access to the backend of the business. Not saved by the POST method.
+                      id_cancel_policy:
+                        $ref: '#/components/schemas/Wl.Promotion.CancelPolicySid'
+                        description: |-
+                          Whether a client can use the remaining visits after the cancellation. One of [CancelPolicySid](#/components/schemas/Wl.Promotion.CancelPolicySid)
+                          constants. `0` if the setting is not stored.
+                          Present only for a user with access to the backend of the business. Not saved by the POST method.
+                      id_convert:
+                        $ref: '#/components/schemas/Wl.Promotion.Convert.PromotionConvertSid'
+                        description: |-
+                          The type of the conversion to `k_promotion_convert` after expiration.
+                          One of [PromotionConvertSid](#/components/schemas/Wl.Promotion.Convert.PromotionConvertSid) constants.
+                          `null` if `id_after_expire` is not the conversion, if the conversion is not stored, or if its type is not
+                          stored.
+                          Present only for a user with access to the backend of the business. Not saved by the POST method.
                       id_duration:
                         $ref: '#/components/schemas/ADurationSid'
                         description: |-
@@ -14646,9 +14866,21 @@ paths:
                       id_program:
                         $ref: '#/components/schemas/RsProgramSid'
                         description: 'The Purchase Option type. For more information, see [RsProgramSid](#/components/schemas/RsProgramSid).'
+                      id_promotion_priority:
+                        $ref: '#/components/schemas/Wl.Promotion.Priority.PromotionPrioritySid'
+                        description: |-
+                          The priority of the Purchase Option. One of [PromotionPrioritySid](#/components/schemas/Wl.Promotion.Priority.PromotionPrioritySid) constants.
+                          `null` if the priority of the Purchase Options is off in the business (`is_promotion_priority` is `false`)
+                          or no priority is stored for this Purchase Option.
+                          Present only for a user with access to the backend of the business. Not saved by the POST method.
                       id_restriction:
                         $ref: '#/components/schemas/Wl.Promotion.PurchaseRestrictionSid'
                         description: 'Purchase restriction for this product, one of [PurchaseRestrictionSid](#/components/schemas/Wl.Promotion.PurchaseRestrictionSid) constants.'
+                      id_sale_where:
+                        $ref: '#/components/schemas/Wl.Promotion.SaleWhereSid'
+                        description: |-
+                          Where clients can buy the Purchase Option online. One of [SaleWhereSid](#/components/schemas/Wl.Promotion.SaleWhereSid) constants.
+                          Present only for a user with access to the backend of the business. Not saved by the POST method.
                       id_video_category_access:
                         $ref: '#/components/schemas/AFlagSid'
                         description: |-
@@ -14664,6 +14896,17 @@ paths:
                       is_business_wide:
                         type: boolean
                         description: 'Whether this promotion is available for all locations of the business.'
+                      is_component:
+                        type: boolean
+                        description: |-
+                          `true` if the Purchase Option can be bought only as a part of a package, `false` otherwise.
+                          Present only for a user with access to the backend of the business. Not saved by the POST method.
+                      is_contract:
+                        type: boolean
+                        description: |-
+                          `true` if a client must sign the contract of the Purchase Option, `false` otherwise.
+                          The text of the contract is not returned.
+                          Present only for a user with access to the backend of the business. Not saved by the POST method.
                       is_hold:
                         type: boolean
                         description: |-
@@ -14679,6 +14922,12 @@ paths:
                       is_payroll:
                         type: boolean
                         description: 'Whether clients who purchase this item excluded from payroll calculations.'
+                      is_promotion_priority:
+                        type: boolean
+                        description: |-
+                          `true` if the priority of the Purchase Options is on in the business, `false` otherwise.
+
+                          Present only for a user with access to the backend of the business. Not saved by the POST method.
                       is_regional:
                         type: boolean
                         description: |-
@@ -14699,6 +14948,11 @@ paths:
                       is_revenue_single:
                         type: boolean
                         description: 'If `true` need to add approximate revenue per session value.'
+                      is_transfer_contract_sign:
+                        type: boolean
+                        description: |-
+                          `true` if a client who was transferred the Purchase Option must sign its contract, `false` otherwise.
+                          Present only for a user with access to the backend of the business. Not saved by the POST method.
                       is_use:
                         type: boolean
                         description: 'Whether promotion can be used for booking. `null` if there is no termination.'
@@ -14710,6 +14964,14 @@ paths:
                       k_promotion:
                         type: string
                         description: 'The key of the promotion.'
+                      k_promotion_convert:
+                        type:
+                          - string
+                          - 'null'
+                        description: |-
+                          The key of the Purchase Option to which this Purchase Option is converted after expiration.
+                          `null` if `id_after_expire` is not the conversion or if the conversion is not stored.
+                          Present only for a user with access to the backend of the business. Not saved by the POST method.
                       k_tag_primary:
                         type: string
                         description: 'Primary tag.'
@@ -28451,6 +28713,266 @@ paths:
             type: string
           description: 'ID of business for which access must be checked.'
       x-instance-get-key: 'id_report,k_business'
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Tuition/TuitionPlan.json:
+    get:
+      operationId: Wl.Tuition.TuitionPlan.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_event:
+                    type: array
+                    description: |-
+                      Events of the plan.
+
+                      One element per event of the plan, in the order the tuition service gives them:
+                    items:
+                      type: object
+                      properties:
+                        k_class:
+                          type: string
+                          description: 'Key of the event.'
+                        text_title:
+                          type: string
+                          description: 'Title of the event. Empty if the event is not found in the business.'
+                      required:
+                        - k_class
+                        - text_title
+                  a_installment_due_date:
+                    type: array
+                    description: |-
+                      Dates when the installments of the plan are due, in the form the tuition service gives them.
+
+                      Empty if the plan has no schedule of installments.
+                    items:
+                      type: string
+                  a_membership:
+                    type: array
+                    description: |-
+                      Purchase options that give access to the events of the plan.
+
+                      One element per pair of an event and a purchase option:
+                    items:
+                      type: object
+                      properties:
+                        k_class:
+                          type: string
+                          description: 'Key of the event.'
+                        k_promotion:
+                          type: string
+                          description: 'Key of the purchase option.'
+                        text_title:
+                          type: string
+                          description: 'Title of the purchase option. Empty if the purchase option is not found in the business.'
+                      required:
+                        - k_class
+                        - k_promotion
+                        - text_title
+                  a_registration_fee_tax:
+                    type: array
+                    description: 'Taxes of the registration fee of the plan, as the tuition service gives them.'
+                    items:
+                      type: string
+                  i_client_count:
+                    type: integer
+                    format: int32
+                    description: 'Number of the clients enrolled to the plan.'
+                  i_installment_repeat_interval:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      Number of the units between two installments of the plan.
+
+                      `null` if the plan has no schedule of installments.
+                  id_status:
+                    $ref: '#/components/schemas/Wl.Tuition.TuitionPlanStatusEnum'
+                    description: |-
+                      Status of the plan.
+
+                      One of [TuitionPlanStatusEnum](#/components/schemas/Wl.Tuition.TuitionPlanStatusEnum) values. `UNDEFINED` if the tuition service gives a status unknown here.
+                  m_discount_value:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Value of the discount of the plan.
+
+                      `null` if the plan has no discount.
+                  m_registration_fee_family_cap_amount:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Largest registration fee of one family.
+
+                      `null` if the registration fee of a family is not limited.
+                  m_registration_fee_per_participant:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Registration fee of one participant.
+
+                      `null` if the plan has no registration fee.
+                  m_registration_fee_reduction_value:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Value of the reduction of the registration fee.
+
+                      `null` if the registration fee is not reduced.
+                  s_billing_model:
+                    type: string
+                    description: 'Billing model of the plan, as the tuition service gives it. For example, `membership` or `installment`.'
+                  s_discount_basis:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      What the discount of the plan is based on, as the tuition service gives it.
+
+                      `null` if the plan has no discount.
+                  s_discount_structure:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Structure of the discount of the plan, as the tuition service gives it.
+
+                      `null` if the plan has no discount.
+                  s_discount_type:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Type of the discount of the plan, as the tuition service gives it.
+
+                      `null` if the plan has no discount.
+                  s_installment_repeat_unit:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Unit of the interval between two installments of the plan, as the tuition service gives it.
+
+                      `null` if the plan has no schedule of installments.
+                  s_membership_end_by:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      When the purchase options of the plan end, as the tuition service gives it.
+
+                      `null` if the tuition service gives no value.
+                  s_proration_method:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Method of the proration of the plan, as the tuition service gives it.
+
+                      `null` if the tuition service gives no value.
+                  s_registration_fee_collection_trigger:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      When the registration fee is collected, as the tuition service gives it.
+
+                      `null` if the tuition service gives no value.
+                  s_registration_fee_reduction_type:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Type of the reduction of the registration fee, as the tuition service gives it.
+
+                      `null` if the registration fee is not reduced.
+                  text_installment_first_payment_date:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Date of the first installment of the plan, in the form the tuition service gives it.
+
+                      `null` if the plan has no schedule of installments.
+                  text_plan_end_date:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Date when the plan ends, in the form the tuition service gives it.
+
+                      `null` if the tuition service gives no date.
+                  text_plan_start_date:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Date when the plan starts, in the form the tuition service gives it.
+
+                      `null` if the tuition service gives no date.
+                  text_title:
+                    type: string
+                    description: |-
+                      Title of the plan.
+
+                      Empty if the plan has no title.
+                required:
+                  - a_event
+                  - a_installment_due_date
+                  - a_membership
+                  - a_registration_fee_tax
+                  - i_client_count
+                  - id_status
+                  - s_billing_model
+                  - text_title
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Gets the settings of one tuition plan of the business.'
+      description: |-
+        Checks the access of the current user and that the plan belongs to the business, then reads the plan from the
+        tuition service. The titles of the events and of the purchase options come from the business.
+      tags:
+        - Tuition
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business of the plan.'
+        -
+          name: s_tuition_id
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the plan in the tuition service.'
       x-rate-limit:
         -
           limit: 200000
@@ -57508,6 +58030,21 @@ paths:
                       - is_login_type_all
                       - is_resource_all
                       - is_service_all
+                  is_account:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      The account balance priority policy of the business for automatic payments, as it is now.
+
+                      It is set in Setup > Business > Business Policies > Payments & Statements.
+
+                      If `true`, a positive account balance of the client pays a scheduled automatic payment first: a balance that
+                      covers the payment pays all of it, and a smaller balance pays a part while the saved card or ACH account pays the
+                      rest. If `false`, the saved card or ACH account pays the whole amount. If the client has no saved recurring card
+                      or ACH account, the account balance pays in both cases.
+
+                      `null` if the current user is not a staff member of the business.
                   is_location_client_select:
                     type: boolean
                     description: 'Whether client must select a location at checkout.'
@@ -57545,7 +58082,8 @@ paths:
       description: |-
         Used by the booking widget and checkout flow to know the rules governing client interactions: which
         family member relations are allowed, whether clients or staff must select a location at checkout,
-        what cancellation penalties apply, and whether white-label mode is active.
+        what cancellation penalties apply, and whether white-label mode is active. Staff members of the business also
+        get the account balance priority policy for automatic payments.
       tags:
         - Business
       parameters:
@@ -84827,6 +85365,83 @@ paths:
                     Serialized list of pairs [[visit key  => visit hash], ...].
               required:
                 - s_visit_synced
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Calendar/Provider/ProviderState.json:
+    get:
+      operationId: Wl.Calendar.Provider.ProviderState.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_provider:
+                    type: array
+                    description: |-
+                      The state of the connection of the calendar of the signed-in user for each calendar provider: the Google calendar
+                      first, then the Microsoft calendar. Every element has the following structure:
+                    items:
+                      type: object
+                      properties:
+                        cid_provider:
+                          $ref: '#/components/schemas/Wl.Calendar.Provider.CalendarProviderAbstract'
+                          description: 'CID of the calendar provider. One of [CalendarProviderAbstract](#/components/schemas/Wl.Calendar.Provider.CalendarProviderAbstract) subclasses.'
+                        has_calendar:
+                          type: boolean
+                          description: '`true` if a calendar of this provider is recorded for the user, `false` otherwise.'
+                        is_expire:
+                          type: boolean
+                          description: |-
+                            `true` if the user has granted access to the account of this provider and the grant is marked as expired:
+                            only connecting the account again renews it. `false` if the grant is not expired, or if there is no grant.
+                        is_link:
+                          type: boolean
+                          description: |-
+                            `true` if the user has granted access to the account of this provider, `false` otherwise. `false` does not
+                            tell whether the user never connected the account, or the grant was removed after the provider refused it.
+                      required:
+                        - cid_provider
+                        - has_calendar
+                        - is_expire
+                        - is_link
+                required:
+                  - a_provider
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Returns the state of the calendar connections of the signed-in staff member.'
+      description: |-
+        The state is read from what is stored: Google and Microsoft are not called, no access token is refreshed and
+        nothing is written. No token of a grant is returned. The signed-in user must be an active staff member of the
+        business, and the session must be allowed to use the privileges of that user: a session switched to the staff
+        member by a person without the right to sign in as other users is refused.
+      tags:
+        - Staff
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business where the signed-in user is a staff member.'
+      x-instance-get-key: k_business
       x-rate-limit:
         -
           limit: 200000
@@ -179598,6 +180213,88 @@ components:
         - 'All records.'
         - 'Records with the flag turned off.'
         - 'Records with the flag turned on.'
+    Wl.Promotion.AfterExpireSid:
+      type: integer
+      format: int32
+      description: |-
+        List of actions that can be done when promotion expires.
+
+        Last used ID: 5
+
+        Values:
+        - 3 (`CONVERT`): After expiration promotion will be converted.
+        - 1 (`NONE`): After expiration does nothing.
+        - 4 (`PACKAGE_RENEW`): After expiration package will be auto-renewed.
+        - 5 (`PACKAGE_RENEW_CANCEL`): After expiration package will be auto-renewed and current contents will be cancelled.
+        - 2 (`RENEW`): After expiration promotion will be auto-renewed.
+      enum:
+        - 3
+        - 1
+        - 4
+        - 5
+        - 2
+      x-enum-varnames:
+        - CONVERT
+        - NONE
+        - PACKAGE_RENEW
+        - PACKAGE_RENEW_CANCEL
+        - RENEW
+      x-enum-descriptions:
+        - 'After expiration promotion will be converted.'
+        - 'After expiration does nothing.'
+        - 'After expiration package will be auto-renewed.'
+        - 'After expiration package will be auto-renewed and current contents will be cancelled.'
+        - 'After expiration promotion will be auto-renewed.'
+    Wl.Promotion.CancelPolicySid:
+      type: integer
+      format: int32
+      description: |-
+        Cancel policy for cancel memberships.
+
+        Last used ID: 3
+
+        Values:
+        - 1 (`USE_CLIENT`): Clients can use remaining visits after membership cancellation.
+        - 2 (`USE_NONE`): Clients cannot use remaining visits after membership cancellation.
+        - 3 (`USE_STAFF`): Staff member can choose whether a client can use remaining visits after membership cancellation.
+      enum:
+        - 1
+        - 2
+        - 3
+      x-enum-varnames:
+        - USE_CLIENT
+        - USE_NONE
+        - USE_STAFF
+      x-enum-descriptions:
+        - 'Clients can use remaining visits after membership cancellation.'
+        - 'Clients cannot use remaining visits after membership cancellation.'
+        - 'Staff member can choose whether a client can use remaining visits after membership cancellation.'
+    Wl.Promotion.Convert.PromotionConvertSid:
+      type:
+        - integer
+        - 'null'
+      format: int32
+      description: |-
+        List of options to convert promotion.
+
+        Last used ID: 3.
+
+        Values:
+        - 1 (`DOWNGRADE`): Promotion conversion downgraded.
+        - 2 (`EQUAL_VALUE`): Type of the promotion conversion.
+        - 3 (`UPGRADE`): Promotion conversion upgraded.
+      enum:
+        - 1
+        - 2
+        - 3
+      x-enum-varnames:
+        - DOWNGRADE
+        - EQUAL_VALUE
+        - UPGRADE
+      x-enum-descriptions:
+        - 'Promotion conversion downgraded.'
+        - 'Type of the promotion conversion.'
+        - 'Promotion conversion upgraded.'
     RsDurationTypeSid:
       type: integer
       format: int32
@@ -179684,6 +180381,30 @@ components:
 
           Periods containing hold days remain the same length except for the last period before renewal.
           Hold days are added to the last period before renewal.
+    Wl.Promotion.Priority.PromotionPrioritySid:
+      type:
+        - integer
+        - 'null'
+      format: int32
+      description: |-
+        Priorities in which order promotion should be applied to pay for the visit.
+
+        Values:
+        - 3 (`HIGH`): High priority.
+        - 1 (`LOW`): Low priority.
+        - 2 (`MEDIUM`): Medium priority.
+      enum:
+        - 3
+        - 1
+        - 2
+      x-enum-varnames:
+        - HIGH
+        - LOW
+        - MEDIUM
+      x-enum-descriptions:
+        - 'High priority.'
+        - 'Low priority.'
+        - 'Medium priority.'
     Wl.Promotion.PurchaseRestrictionSid:
       type: integer
       format: int32
@@ -179708,6 +180429,32 @@ components:
         - 'Purchase option available for all clients.'
         - 'Purchase option introductory offer, available for new clients only.'
         - 'Purchase option available for clients with special login type or member group.'
+    Wl.Promotion.SaleWhereSid:
+      type: integer
+      format: int32
+      description: |-
+        Where clients can buy a purchase option online.
+
+
+
+        Last used ID: 3.
+
+        Values:
+        - 1 (`ANYWHERE`): Clients can buy the purchase option anywhere online.
+        - 3 (`BOOKING_ONLY`): Clients can buy the purchase option only during booking.
+        - 2 (`DIRECT_URL`): Clients can buy the purchase option only through its direct buy URL.
+      enum:
+        - 1
+        - 3
+        - 2
+      x-enum-varnames:
+        - ANYWHERE
+        - BOOKING_ONLY
+        - DIRECT_URL
+      x-enum-descriptions:
+        - 'Clients can buy the purchase option anywhere online.'
+        - 'Clients can buy the purchase option only during booking.'
+        - 'Clients can buy the purchase option only through its direct buy URL.'
     ADateWeekSid:
       type: integer
       format: int32
@@ -180900,6 +181647,36 @@ components:
         - 'Franchisee "Cross-Location Visit Details" report.'
         - 'Franchise "Cross-Location Visit Summary" report.'
         - 'Franchisee "Cross-Location Visit Summary" report.'
+    Wl.Tuition.TuitionPlanStatusEnum:
+      type: integer
+      format: int32
+      description: |-
+        List of tuition statuses.
+
+        Values:
+        - 1 (`IN_PROGRESS`): Tuition plan status - in progress right now.
+        - 2 (`CANCELLED`): Tuition plan status - cancelled.
+        - 3 (`COMPLETED`): Tuition plan status - completed.
+        - 5 (`UNDEFINED`): Tuition plan status - undefined.
+        - 4 (`UPCOMING`): Tuition plan status - upcoming.
+      enum:
+        - 1
+        - 2
+        - 3
+        - 5
+        - 4
+      x-enum-varnames:
+        - IN_PROGRESS
+        - CANCELLED
+        - COMPLETED
+        - UNDEFINED
+        - UPCOMING
+      x-enum-descriptions:
+        - 'Tuition plan status - in progress right now.'
+        - 'Tuition plan status - cancelled.'
+        - 'Tuition plan status - completed.'
+        - 'Tuition plan status - undefined.'
+        - 'Tuition plan status - upcoming.'
     RsTaxSid:
       type:
         - integer
@@ -187319,6 +188096,24 @@ components:
       x-enum-descriptions:
         - 'Change all appointment from current one until the end of the recurring appointments.'
         - 'Change only one appointment.'
+    Wl.Calendar.Provider.CalendarProviderAbstract:
+      type: integer
+      format: int32
+      description: |-
+        Base class for all external calendar providers.
+
+        Values:
+        - 1381 (`Wl\Microsoft\Calendar\MicrosoftCalendarProvider`): Microsoft calendar provider class.
+        - 895 (`Wl\Google\Calendar\GoogleCalendarProvider`): Google calendar provider class.
+      enum:
+        - 1381
+        - 895
+      x-enum-varnames:
+        - Wl\Microsoft\Calendar\MicrosoftCalendarProvider
+        - Wl\Google\Calendar\GoogleCalendarProvider
+      x-enum-descriptions:
+        - 'Microsoft calendar provider class.'
+        - 'Google calendar provider class.'
     Wl.User.Tracking.FlowSid:
       type: integer
       format: int32
@@ -189715,30 +190510,6 @@ components:
         - 'Credit card or bank account data is stored to merchant vault.'
         - 'Card data (including address) verification.'
         - 'VOID operation was applied.'
-    Wl.Promotion.Convert.PromotionConvertSid:
-      type: integer
-      format: int32
-      description: |-
-        List of options to convert promotion.
-
-        Last used ID: 3.
-
-        Values:
-        - 1 (`DOWNGRADE`): Promotion conversion downgraded.
-        - 2 (`EQUAL_VALUE`): Type of the promotion conversion.
-        - 3 (`UPGRADE`): Promotion conversion upgraded.
-      enum:
-        - 1
-        - 2
-        - 3
-      x-enum-varnames:
-        - DOWNGRADE
-        - EQUAL_VALUE
-        - UPGRADE
-      x-enum-descriptions:
-        - 'Promotion conversion downgraded.'
-        - 'Type of the promotion conversion.'
-        - 'Promotion conversion upgraded.'
     Wl.Login.Promotion.Convert.ConvertWhenSid:
       type:
         - integer
