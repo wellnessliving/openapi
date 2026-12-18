@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261218041442
+  version: 1.1.20261218094931
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -1890,7 +1890,7 @@ paths:
                       properties:
                         uid:
                           type: string
-                          description: 'The user whose access has changed. Primary key in PassportLoginSql.'
+                          description: 'The user whose access has changed.'
                       required:
                         - uid
                     -
@@ -8877,6 +8877,11 @@ paths:
                       type: object
                       title: 'pay-bank-fail-studio (id_mail 236)'
                       properties:
+                        is_owing:
+                          type: boolean
+                          description: |-
+                            `true` if the failure puts the amount back on the account of the client as owing. `false` if it does not: the
+                            payment was a refill of the account, or a part of a plan whose credit waited for the bank.
                         k_business:
                           type: string
                           description: 'Business key.'
@@ -8905,7 +8910,11 @@ paths:
                         uid:
                           type: string
                           description: 'Key of the user who receives the mail.'
+                        url_transaction:
+                          type: string
+                          description: 'Address of the page with the details of the transaction, for the staff.'
                       required:
+                        - is_owing
                         - k_business
                         - k_pay_transaction
                         - s_purchase
@@ -8914,6 +8923,7 @@ paths:
                         - text_date_payment
                         - text_reason_source
                         - uid
+                        - url_transaction
                     -
                       type: object
                       title: 'pay-dispute-funds-fail (id_mail 228)'
@@ -151824,6 +151834,12 @@ paths:
                     description: |-
                       The key of the asset booking.
                       This is only used for asset bookings.
+                  k_timezone:
+                    type: string
+                    description: |-
+                      The time zone in which the client wrote `dt_date`, the key of a time zone.
+                      It is read only where the time zone of the profile is enabled in the business, as the booking reads it.
+                      `'0'` or an empty string if `dt_date` is local time of the location.
                   k_service:
                     type: string
                     description: |-
@@ -152144,6 +152160,12 @@ paths:
                           description: |-
                             The key of the asset booking.
                             This is only used for asset bookings.
+                        k_timezone:
+                          type: string
+                          description: |-
+                            The time zone in which the client wrote `dt_date`, the key of a time zone.
+                            It is read only where the time zone of the profile is enabled in the business, as the booking reads it.
+                            `'0'` or an empty string if `dt_date` is local time of the location.
                         k_service:
                           type: string
                           description: |-
@@ -174746,7 +174768,7 @@ components:
         Values:
         - 2389 (`Core\OAuth\AuthorizeChangeChannel`): The channel "the access of a user has changed": the authorization page of the user loads the request again.
 
-          A project sends a message when it changes what its OAuthAccessInterface::access() checks for the user, for
+          A project sends a message when it changes what its  checks for the user, for
           example when an administrator approves or rejects a request for access. The page `Core_OAuth_AuthorizeSpa`
           subscribes while it shows a refusal of the project to a signed-in user, and on a message asks
           [AuthorizeApi](/Core/OAuth/Authorize.json) again: the consent or the new refusal appears without a reload of the page. The message has
@@ -174888,7 +174910,7 @@ components:
         - |-
           The channel "the access of a user has changed": the authorization page of the user loads the request again.
 
-          A project sends a message when it changes what its {@link \Core\OAuth\OAuthAccessInterface::access()} checks for the user, for
+          A project sends a message when it changes what its  checks for the user, for
           example when an administrator approves or rejects a request for access. The page `Core_OAuth_AuthorizeSpa`
           subscribes while it shows a refusal of the project to a signed-in user, and on a message asks
           {@link \Core\OAuth\AuthorizeApi} again: the consent or the new refusal appears without a reload of the page. The message has
@@ -180360,8 +180382,7 @@ components:
         - 1697 (`Wl\Mail\History\Report\MailHistoryReport`): "Email History" report.
         - 2667 (`Wl\Business\Account\History\BillingHistoryReport`): Report of Billing History: the bills of WellnessLiving that a business was charged (WL-97155).
 
-          It replaces the Payment History report. A row is one bill, read with InvoiceBill::load() as the invoice of the
-          bill reads it, so the list and the invoice never disagree. The report works in the backend of the business alone: the
+          It replaces the Payment History report. A row is one bill,  so the list and the invoice never disagree. The report works in the backend of the business alone: the
           bills are the business's own (decision 9 of `namespace.Wl/Business/Account/doc/billing-invoice-and-history-design.md`).
         - 1684 (`Wl\Purchase\Tip\FilterLimiter\FilterLimiterReport`): Supporting report which used for purchase tip filter limiter.
         - 1666 (`Wl\Purchase\Tip\Sum\PurchaseTipSumReport`): Report to show sum of the earned tips by staff members.
@@ -180743,8 +180764,7 @@ components:
         - |-
           Report of Billing History: the bills of WellnessLiving that a business was charged (WL-97155).
 
-          It replaces the Payment History report. A row is one bill, read with {@link \Wl\Business\Account\Invoice\InvoiceBill::load()} as the invoice of the
-          bill reads it, so the list and the invoice never disagree. The report works in the backend of the business alone: the
+          It replaces the Payment History report. A row is one bill,  so the list and the invoice never disagree. The report works in the backend of the business alone: the
           bills are the business's own (decision 9 of `namespace.Wl/Business/Account/doc/billing-invoice-and-history-design.md`).
         - 'Supporting report which used for purchase tip filter limiter.'
         - 'Report to show sum of the earned tips by staff members.'
