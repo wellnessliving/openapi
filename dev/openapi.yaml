@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261218114137
+  version: 1.1.20261218151510
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -4520,16 +4520,45 @@ paths:
                         - a_visit
                     -
                       type: object
+                      title: 'appointment-repeat-ending-staff (id_mail 240)'
+                      properties:
+                        a_appointment_repeat:
+                          type: array
+                          description: |-
+                            Keys of the series to list.  A series that is
+                            cancelled, has no session or belongs to another business is left out. If no series is left, the e-mail is not formed and
+                            `false` is returned.
+                          items:
+                            type: string
+                        k_business:
+                          type: string
+                          description: 'Business key.  Required.'
+                        uid_staff:
+                          type: string
+                          description: 'User key of the staff member who receives the e-mail.  Required. If the user is not an active staff member of the business, `false` is returned.'
+                      required:
+                        - a_appointment_repeat
+                        - k_business
+                        - uid_staff
+                    -
+                      type: object
                       title: 'appointment-repeat-skip-staff (id_mail 239)'
                       properties:
                         a_skip:
                           type: array
                           description: |-
-                            Keys of the rows to list.  A row that
-                            does not belong to the business, or that does not need action any more, is left out. If no row is left, the e-mail is
-                            not formed and `false` is returned.
+                            Keys of the rows to list.  Required,
+                            the list is not empty and every value is a key. A row that does not belong to the business, or that does not need
+                            action any more, is left out. If no row is left, the e-mail is not formed and `false` is returned.
                           items:
                             type: string
+                        dtu_cut:
+                          type:
+                            - string
+                            - 'null'
+                          description: |-
+                            The cut-off of the run that sends the mail, in UTC (`Y-m-d H:i:s`). A row that was written at or after it is left out,
+                            since it waits for the notification of the next day. Not given - no row is left out.
                         k_business:
                           type: string
                           description: 'Business key.  Required.'
@@ -6167,8 +6196,8 @@ paths:
                           type: string
                           description: 'Key of the business to which the business account belongs.'
                         o_pay_amount:
-                          type: object
-                          description: 'Purchase amount object.'
+                          type: string
+                          description: 'Purchase amount.'
                         s_message:
                           type: string
                           description: 'Optional. Error message. If empty or not set, an empty string is used.'
@@ -6196,8 +6225,8 @@ paths:
                           type: string
                           description: 'Key of the business to which the business account belongs.'
                         o_pay_amount:
-                          type: object
-                          description: 'Purchase amount object.'
+                          type: string
+                          description: 'Purchase amount.'
                         text_payment:
                           type: string
                           description: 'Title of the payment (the account).'
@@ -6221,8 +6250,8 @@ paths:
                           type: string
                           description: 'Key of the business to which the business account belongs.'
                         o_pay_amount:
-                          type: object
-                          description: 'Purchase amount object.'
+                          type: string
+                          description: 'Purchase amount.'
                         s_message:
                           type: string
                           description: 'Optional. Error message. If empty or not set, an empty string is used.'
@@ -7332,12 +7361,28 @@ paths:
                             type: string
                         a_reason:
                           type:
-                            - array
+                            - object
                             - 'null'
                           description: |-
-                            The reason of a cancel that the system made by itself, the result of CancelReason::toArray(); it
-                            gives the variable `[CancelReason]`. Not given or `null` for a cancel by staff, which has no reason: then the
-                            variable is empty.
+                            The reason of a cancel that the system made by itself, the result of
+                            ; it gives the variable `[CancelReason]`. Not given or `null` for a
+                            cancel by staff, which has no reason: then the variable is empty.
+                          properties:
+                            i_booked:
+                              type: integer
+                              format: int32
+                              description: 'The number of the clients that were booked into the session when the system checked it.'
+                            i_minimum:
+                              type: integer
+                              format: int32
+                              description: 'The minimum number of the booked clients of the rule.'
+                            id_reason:
+                              $ref: '#/components/schemas/Wl.Classes.Cancel.CancelReasonEnum'
+                              description: 'The kind of the reason. One of [CancelReasonEnum](#/components/schemas/Wl.Classes.Cancel.CancelReasonEnum) cases.'
+                          required:
+                            - i_booked
+                            - i_minimum
+                            - id_reason
                         dl_end:
                           type:
                             - string
@@ -8926,9 +8971,7 @@ paths:
                           type:
                             - string
                             - 'null'
-                          description: |-
-                            The source of the translatable message of the reason of the failure, from
-                            `ErrorResolver::bankDeclineSource()`. `null` if the reason is not known.
+                          description: 'The source of the translatable message of the reason of the failure. `null` if the reason is not known.'
                         uid:
                           type: string
                           description: 'Key of the user who receives the mail.'
@@ -14111,8 +14154,8 @@ paths:
                               type: integer
                               format: int32
                               description: |-
-                                The number of visits that the client can use in the period. Minutes for a restriction that counts the
-                                time of the visits.
+                                The number of visits that the client can use in the period. Minutes where `id_limit_unit` is a unit of
+                                time.
                             i_period:
                               type: integer
                               format: int32
@@ -14129,6 +14172,11 @@ paths:
                               description: |-
                                 The number of `id_roll_over_expire` units after which the rolled-over visits that are not used are lost.
                                 `0` if they do not expire.
+                            id_limit_unit:
+                              $ref: '#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum'
+                              description: |-
+                                The unit that the restriction counts. One of [LimitUnitEnum](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) cases. For minutes and for hours
+                                `i_limit` and `i_roll_over_cap` are minutes, also where staff set the restriction in hours.
                             id_period:
                               $ref: '#/components/schemas/ADurationSid'
                               description: 'The unit of the period. One of [ADurationSid](#/components/schemas/ADurationSid) constants.'
@@ -14154,6 +14202,7 @@ paths:
                             - i_period
                             - i_roll_over_cap
                             - i_roll_over_expire
+                            - id_limit_unit
                             - id_period
                             - id_roll_over_expire
                             - is_roll_over_expire
@@ -14742,8 +14791,8 @@ paths:
                             type: integer
                             format: int32
                             description: |-
-                              The number of visits that the client can use in the period. Minutes for a restriction that counts the
-                              time of the visits.
+                              The number of visits that the client can use in the period. Minutes where `id_limit_unit` is a unit of
+                              time.
                           i_period:
                             type: integer
                             format: int32
@@ -14760,6 +14809,11 @@ paths:
                             description: |-
                               The number of `id_roll_over_expire` units after which the rolled-over visits that are not used are lost.
                               `0` if they do not expire.
+                          id_limit_unit:
+                            $ref: '#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum'
+                            description: |-
+                              The unit that the restriction counts. One of [LimitUnitEnum](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) cases. For minutes and for hours
+                              `i_limit` and `i_roll_over_cap` are minutes, also where staff set the restriction in hours.
                           id_period:
                             $ref: '#/components/schemas/ADurationSid'
                             description: 'The unit of the period. One of [ADurationSid](#/components/schemas/ADurationSid) constants.'
@@ -14785,6 +14839,7 @@ paths:
                           - i_period
                           - i_roll_over_cap
                           - i_roll_over_expire
+                          - id_limit_unit
                           - id_period
                           - id_roll_over_expire
                           - is_roll_over_expire
@@ -44109,7 +44164,7 @@ paths:
                           format: int32
                           description: |-
                             The number of visits left on this Purchase Option. This will be `NULL` if there's no limit. Minutes where
-                            the attendance restriction of the Purchase Option that leaves the least counts time; see `sid_limit_unit`.
+                            the attendance restriction of the Purchase Option that leaves the least counts time; see `id_limit_unit`.
                         i_order:
                           type: integer
                           format: int32
@@ -44119,7 +44174,7 @@ paths:
                           format: int32
                           description: |-
                             The total visits available from this Purchase Option. The limit in minutes where the attendance restriction
-                            of the Purchase Option that leaves the least counts time; see `sid_limit_unit`.
+                            of the Purchase Option that leaves the least counts time; see `id_limit_unit`.
                         i_visit_return:
                           type: integer
                           format: int32
@@ -44127,6 +44182,15 @@ paths:
                         id_gender:
                           $ref: '#/components/schemas/AGenderSid'
                           description: 'The gender ID of the client. One of the [AGenderSid](#/components/schemas/AGenderSid) constants.'
+                        id_limit_unit:
+                          $ref: '#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum'
+                          description: |-
+                            The unit of `i_left` and `i_total` (WL-97026), one of [LimitUnitEnum](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) constants:
+                            [LimitUnitEnum::VISIT](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where they count visits; [LimitUnitEnum::MINUTE](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) or
+                            [LimitUnitEnum::HOUR](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where the attendance restriction of the Purchase Option counts time, the unit in
+                            which its limit is set, and [LimitUnitEnum::MINUTE](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) for a time pass (`is_duration_pass`); in both
+                            cases `i_left` and `i_total` are minutes. [LimitUnitEnum::VISIT](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) for a visit not paid with a Purchase
+                            Option.
                         id_pass_prospect:
                           $ref: '#/components/schemas/Wl.Visit.PassProspectSid'
                           description: 'If this visit was paid for by an external system, this ID will be set. Otherwise, it will be `0`. One of [PassProspectSid](#/components/schemas/Wl.Visit.PassProspectSid) constants.'
@@ -44226,13 +44290,6 @@ paths:
                         k_visit:
                           type: string
                           description: 'The key of the visit.'
-                        sid_limit_unit:
-                          type: string
-                          description: |-
-                            The unit of `i_left` and `i_total` (WL-97026): `sessions` where they count visits; `minutes` or `hours`
-                            where the attendance restriction of the Purchase Option counts time, the unit in which its limit is set,
-                            and `minutes` for a time pass (`is_duration_pass`); in both cases `i_left` and `i_total` are minutes.
-                            `sessions` for a visit not paid with a Purchase Option.
                         o_purchase_item:
                           type:
                             - string
@@ -44400,6 +44457,7 @@ paths:
                         - i_order
                         - i_total
                         - id_gender
+                        - id_limit_unit
                         - id_pass_prospect
                         - id_program
                         - id_visit
@@ -44426,7 +44484,6 @@ paths:
                         - k_login_promotion
                         - k_login_promotion_spend
                         - k_visit
-                        - sid_limit_unit
                         - o_purchase_item
                         - s_expire
                         - s_firstname
@@ -44853,7 +44910,7 @@ paths:
                           format: int32
                           description: |-
                             The number of visits left on this Purchase Option. This will be `NULL` if there's no limit. Minutes where
-                            the attendance restriction of the Purchase Option that leaves the least counts time; see `sid_limit_unit`.
+                            the attendance restriction of the Purchase Option that leaves the least counts time; see `id_limit_unit`.
                         i_order:
                           type: integer
                           format: int32
@@ -44863,7 +44920,7 @@ paths:
                           format: int32
                           description: |-
                             The total visits available from this Purchase Option. The limit in minutes where the attendance restriction
-                            of the Purchase Option that leaves the least counts time; see `sid_limit_unit`.
+                            of the Purchase Option that leaves the least counts time; see `id_limit_unit`.
                         i_visit_return:
                           type: integer
                           format: int32
@@ -44871,6 +44928,15 @@ paths:
                         id_gender:
                           $ref: '#/components/schemas/AGenderSid'
                           description: 'The gender ID of the client. One of the [AGenderSid](#/components/schemas/AGenderSid) constants.'
+                        id_limit_unit:
+                          $ref: '#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum'
+                          description: |-
+                            The unit of `i_left` and `i_total` (WL-97026), one of [LimitUnitEnum](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) constants:
+                            [LimitUnitEnum::VISIT](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where they count visits; [LimitUnitEnum::MINUTE](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) or
+                            [LimitUnitEnum::HOUR](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where the attendance restriction of the Purchase Option counts time, the unit in
+                            which its limit is set, and [LimitUnitEnum::MINUTE](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) for a time pass (`is_duration_pass`); in both
+                            cases `i_left` and `i_total` are minutes. [LimitUnitEnum::VISIT](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) for a visit not paid with a Purchase
+                            Option.
                         id_pass_prospect:
                           $ref: '#/components/schemas/Wl.Visit.PassProspectSid'
                           description: 'If this visit was paid for by an external system, this ID will be set. Otherwise, it will be `0`. One of [PassProspectSid](#/components/schemas/Wl.Visit.PassProspectSid) constants.'
@@ -44970,13 +45036,6 @@ paths:
                         k_visit:
                           type: string
                           description: 'The key of the visit.'
-                        sid_limit_unit:
-                          type: string
-                          description: |-
-                            The unit of `i_left` and `i_total` (WL-97026): `sessions` where they count visits; `minutes` or `hours`
-                            where the attendance restriction of the Purchase Option counts time, the unit in which its limit is set,
-                            and `minutes` for a time pass (`is_duration_pass`); in both cases `i_left` and `i_total` are minutes.
-                            `sessions` for a visit not paid with a Purchase Option.
                         o_purchase_item:
                           type:
                             - string
@@ -45144,6 +45203,7 @@ paths:
                         - i_order
                         - i_total
                         - id_gender
+                        - id_limit_unit
                         - id_pass_prospect
                         - id_program
                         - id_visit
@@ -45170,7 +45230,6 @@ paths:
                         - k_login_promotion
                         - k_login_promotion_spend
                         - k_visit
-                        - sid_limit_unit
                         - o_purchase_item
                         - s_expire
                         - s_firstname
@@ -45597,7 +45656,7 @@ paths:
                           format: int32
                           description: |-
                             The number of visits left on this Purchase Option. This will be `NULL` if there's no limit. Minutes where
-                            the attendance restriction of the Purchase Option that leaves the least counts time; see `sid_limit_unit`.
+                            the attendance restriction of the Purchase Option that leaves the least counts time; see `id_limit_unit`.
                         i_order:
                           type: integer
                           format: int32
@@ -45607,7 +45666,7 @@ paths:
                           format: int32
                           description: |-
                             The total visits available from this Purchase Option. The limit in minutes where the attendance restriction
-                            of the Purchase Option that leaves the least counts time; see `sid_limit_unit`.
+                            of the Purchase Option that leaves the least counts time; see `id_limit_unit`.
                         i_visit_return:
                           type: integer
                           format: int32
@@ -45615,6 +45674,15 @@ paths:
                         id_gender:
                           $ref: '#/components/schemas/AGenderSid'
                           description: 'The gender ID of the client. One of the [AGenderSid](#/components/schemas/AGenderSid) constants.'
+                        id_limit_unit:
+                          $ref: '#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum'
+                          description: |-
+                            The unit of `i_left` and `i_total` (WL-97026), one of [LimitUnitEnum](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) constants:
+                            [LimitUnitEnum::VISIT](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where they count visits; [LimitUnitEnum::MINUTE](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) or
+                            [LimitUnitEnum::HOUR](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where the attendance restriction of the Purchase Option counts time, the unit in
+                            which its limit is set, and [LimitUnitEnum::MINUTE](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) for a time pass (`is_duration_pass`); in both
+                            cases `i_left` and `i_total` are minutes. [LimitUnitEnum::VISIT](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) for a visit not paid with a Purchase
+                            Option.
                         id_pass_prospect:
                           $ref: '#/components/schemas/Wl.Visit.PassProspectSid'
                           description: 'If this visit was paid for by an external system, this ID will be set. Otherwise, it will be `0`. One of [PassProspectSid](#/components/schemas/Wl.Visit.PassProspectSid) constants.'
@@ -45714,13 +45782,6 @@ paths:
                         k_visit:
                           type: string
                           description: 'The key of the visit.'
-                        sid_limit_unit:
-                          type: string
-                          description: |-
-                            The unit of `i_left` and `i_total` (WL-97026): `sessions` where they count visits; `minutes` or `hours`
-                            where the attendance restriction of the Purchase Option counts time, the unit in which its limit is set,
-                            and `minutes` for a time pass (`is_duration_pass`); in both cases `i_left` and `i_total` are minutes.
-                            `sessions` for a visit not paid with a Purchase Option.
                         o_purchase_item:
                           type:
                             - string
@@ -45888,6 +45949,7 @@ paths:
                         - i_order
                         - i_total
                         - id_gender
+                        - id_limit_unit
                         - id_pass_prospect
                         - id_program
                         - id_visit
@@ -45914,7 +45976,6 @@ paths:
                         - k_login_promotion
                         - k_login_promotion_spend
                         - k_visit
-                        - sid_limit_unit
                         - o_purchase_item
                         - s_expire
                         - s_firstname
@@ -46450,7 +46511,7 @@ paths:
                           format: int32
                           description: |-
                             The number of visits left on this Purchase Option. This will be `NULL` if there's no limit. Minutes where
-                            the attendance restriction of the Purchase Option that leaves the least counts time; see `sid_limit_unit`.
+                            the attendance restriction of the Purchase Option that leaves the least counts time; see `id_limit_unit`.
                         i_order:
                           type: integer
                           format: int32
@@ -46460,7 +46521,7 @@ paths:
                           format: int32
                           description: |-
                             The total visits available from this Purchase Option. The limit in minutes where the attendance restriction
-                            of the Purchase Option that leaves the least counts time; see `sid_limit_unit`.
+                            of the Purchase Option that leaves the least counts time; see `id_limit_unit`.
                         i_visit_return:
                           type: integer
                           format: int32
@@ -46468,6 +46529,15 @@ paths:
                         id_gender:
                           $ref: '#/components/schemas/AGenderSid'
                           description: 'The gender ID of the client. One of the [AGenderSid](#/components/schemas/AGenderSid) constants.'
+                        id_limit_unit:
+                          $ref: '#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum'
+                          description: |-
+                            The unit of `i_left` and `i_total` (WL-97026), one of [LimitUnitEnum](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) constants:
+                            [LimitUnitEnum::VISIT](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where they count visits; [LimitUnitEnum::MINUTE](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) or
+                            [LimitUnitEnum::HOUR](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where the attendance restriction of the Purchase Option counts time, the unit in
+                            which its limit is set, and [LimitUnitEnum::MINUTE](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) for a time pass (`is_duration_pass`); in both
+                            cases `i_left` and `i_total` are minutes. [LimitUnitEnum::VISIT](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) for a visit not paid with a Purchase
+                            Option.
                         id_pass_prospect:
                           $ref: '#/components/schemas/Wl.Visit.PassProspectSid'
                           description: 'If this visit was paid for by an external system, this ID will be set. Otherwise, it will be `0`. One of [PassProspectSid](#/components/schemas/Wl.Visit.PassProspectSid) constants.'
@@ -46567,13 +46637,6 @@ paths:
                         k_visit:
                           type: string
                           description: 'The key of the visit.'
-                        sid_limit_unit:
-                          type: string
-                          description: |-
-                            The unit of `i_left` and `i_total` (WL-97026): `sessions` where they count visits; `minutes` or `hours`
-                            where the attendance restriction of the Purchase Option counts time, the unit in which its limit is set,
-                            and `minutes` for a time pass (`is_duration_pass`); in both cases `i_left` and `i_total` are minutes.
-                            `sessions` for a visit not paid with a Purchase Option.
                         o_purchase_item:
                           type:
                             - string
@@ -46741,6 +46804,7 @@ paths:
                         - i_order
                         - i_total
                         - id_gender
+                        - id_limit_unit
                         - id_pass_prospect
                         - id_program
                         - id_visit
@@ -46767,7 +46831,6 @@ paths:
                         - k_login_promotion
                         - k_login_promotion_spend
                         - k_visit
-                        - sid_limit_unit
                         - o_purchase_item
                         - s_expire
                         - s_firstname
@@ -47194,7 +47257,7 @@ paths:
                           format: int32
                           description: |-
                             The number of visits left on this Purchase Option. This will be `NULL` if there's no limit. Minutes where
-                            the attendance restriction of the Purchase Option that leaves the least counts time; see `sid_limit_unit`.
+                            the attendance restriction of the Purchase Option that leaves the least counts time; see `id_limit_unit`.
                         i_order:
                           type: integer
                           format: int32
@@ -47204,7 +47267,7 @@ paths:
                           format: int32
                           description: |-
                             The total visits available from this Purchase Option. The limit in minutes where the attendance restriction
-                            of the Purchase Option that leaves the least counts time; see `sid_limit_unit`.
+                            of the Purchase Option that leaves the least counts time; see `id_limit_unit`.
                         i_visit_return:
                           type: integer
                           format: int32
@@ -47212,6 +47275,15 @@ paths:
                         id_gender:
                           $ref: '#/components/schemas/AGenderSid'
                           description: 'The gender ID of the client. One of the [AGenderSid](#/components/schemas/AGenderSid) constants.'
+                        id_limit_unit:
+                          $ref: '#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum'
+                          description: |-
+                            The unit of `i_left` and `i_total` (WL-97026), one of [LimitUnitEnum](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) constants:
+                            [LimitUnitEnum::VISIT](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where they count visits; [LimitUnitEnum::MINUTE](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) or
+                            [LimitUnitEnum::HOUR](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where the attendance restriction of the Purchase Option counts time, the unit in
+                            which its limit is set, and [LimitUnitEnum::MINUTE](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) for a time pass (`is_duration_pass`); in both
+                            cases `i_left` and `i_total` are minutes. [LimitUnitEnum::VISIT](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) for a visit not paid with a Purchase
+                            Option.
                         id_pass_prospect:
                           $ref: '#/components/schemas/Wl.Visit.PassProspectSid'
                           description: 'If this visit was paid for by an external system, this ID will be set. Otherwise, it will be `0`. One of [PassProspectSid](#/components/schemas/Wl.Visit.PassProspectSid) constants.'
@@ -47311,13 +47383,6 @@ paths:
                         k_visit:
                           type: string
                           description: 'The key of the visit.'
-                        sid_limit_unit:
-                          type: string
-                          description: |-
-                            The unit of `i_left` and `i_total` (WL-97026): `sessions` where they count visits; `minutes` or `hours`
-                            where the attendance restriction of the Purchase Option counts time, the unit in which its limit is set,
-                            and `minutes` for a time pass (`is_duration_pass`); in both cases `i_left` and `i_total` are minutes.
-                            `sessions` for a visit not paid with a Purchase Option.
                         o_purchase_item:
                           type:
                             - string
@@ -47485,6 +47550,7 @@ paths:
                         - i_order
                         - i_total
                         - id_gender
+                        - id_limit_unit
                         - id_pass_prospect
                         - id_program
                         - id_visit
@@ -47511,7 +47577,6 @@ paths:
                         - k_login_promotion
                         - k_login_promotion_spend
                         - k_visit
-                        - sid_limit_unit
                         - o_purchase_item
                         - s_expire
                         - s_firstname
@@ -47938,7 +48003,7 @@ paths:
                           format: int32
                           description: |-
                             The number of visits left on this Purchase Option. This will be `NULL` if there's no limit. Minutes where
-                            the attendance restriction of the Purchase Option that leaves the least counts time; see `sid_limit_unit`.
+                            the attendance restriction of the Purchase Option that leaves the least counts time; see `id_limit_unit`.
                         i_order:
                           type: integer
                           format: int32
@@ -47948,7 +48013,7 @@ paths:
                           format: int32
                           description: |-
                             The total visits available from this Purchase Option. The limit in minutes where the attendance restriction
-                            of the Purchase Option that leaves the least counts time; see `sid_limit_unit`.
+                            of the Purchase Option that leaves the least counts time; see `id_limit_unit`.
                         i_visit_return:
                           type: integer
                           format: int32
@@ -47956,6 +48021,15 @@ paths:
                         id_gender:
                           $ref: '#/components/schemas/AGenderSid'
                           description: 'The gender ID of the client. One of the [AGenderSid](#/components/schemas/AGenderSid) constants.'
+                        id_limit_unit:
+                          $ref: '#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum'
+                          description: |-
+                            The unit of `i_left` and `i_total` (WL-97026), one of [LimitUnitEnum](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) constants:
+                            [LimitUnitEnum::VISIT](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where they count visits; [LimitUnitEnum::MINUTE](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) or
+                            [LimitUnitEnum::HOUR](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where the attendance restriction of the Purchase Option counts time, the unit in
+                            which its limit is set, and [LimitUnitEnum::MINUTE](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) for a time pass (`is_duration_pass`); in both
+                            cases `i_left` and `i_total` are minutes. [LimitUnitEnum::VISIT](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) for a visit not paid with a Purchase
+                            Option.
                         id_pass_prospect:
                           $ref: '#/components/schemas/Wl.Visit.PassProspectSid'
                           description: 'If this visit was paid for by an external system, this ID will be set. Otherwise, it will be `0`. One of [PassProspectSid](#/components/schemas/Wl.Visit.PassProspectSid) constants.'
@@ -48055,13 +48129,6 @@ paths:
                         k_visit:
                           type: string
                           description: 'The key of the visit.'
-                        sid_limit_unit:
-                          type: string
-                          description: |-
-                            The unit of `i_left` and `i_total` (WL-97026): `sessions` where they count visits; `minutes` or `hours`
-                            where the attendance restriction of the Purchase Option counts time, the unit in which its limit is set,
-                            and `minutes` for a time pass (`is_duration_pass`); in both cases `i_left` and `i_total` are minutes.
-                            `sessions` for a visit not paid with a Purchase Option.
                         o_purchase_item:
                           type:
                             - string
@@ -48229,6 +48296,7 @@ paths:
                         - i_order
                         - i_total
                         - id_gender
+                        - id_limit_unit
                         - id_pass_prospect
                         - id_program
                         - id_visit
@@ -48255,7 +48323,6 @@ paths:
                         - k_login_promotion
                         - k_login_promotion_spend
                         - k_visit
-                        - sid_limit_unit
                         - o_purchase_item
                         - s_expire
                         - s_firstname
@@ -51496,18 +51563,20 @@ paths:
                         i_limit:
                           type: integer
                           format: int32
-                          description: 'The number of sessions that may be booked during this period. Minutes when `sid_limit_unit` counts time.'
+                          description: 'The number of sessions that may be booked during this period. Minutes when `id_limit_unit` counts time.'
                         i_remain:
                           type: integer
                           format: int32
                           description: |-
                             The number of sessions that remain available, never more than the sessions left on the purchase. Minutes
-                            when `sid_limit_unit` counts time, not compared with the sessions left.
-                        sid_limit_unit:
-                          type: string
+                            when `id_limit_unit` counts time, not compared with the sessions left.
+                        id_limit_unit:
+                          $ref: '#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum'
                           description: |-
-                            The unit of `i_limit` and `i_remain`: `sessions` where the restriction counts visits, `minutes` or `hours`
-                            where it counts time (the unit in which its limit is set; `i_limit` and `i_remain` are minutes in both).
+                            The unit of `i_limit` and `i_remain`, one of [LimitUnitEnum](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) constants:
+                            [LimitUnitEnum::VISIT](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where the restriction counts visits, [LimitUnitEnum::MINUTE](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) or
+                            [LimitUnitEnum::HOUR](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where it counts time (the unit in which its limit is set; `i_limit` and
+                            `i_remain` are minutes in both).
                         i_remain_minute:
                           type:
                             - integer
@@ -51522,7 +51591,7 @@ paths:
                       required:
                         - i_limit
                         - i_remain
-                        - sid_limit_unit
+                        - id_limit_unit
                         - i_remain_minute
                         - s_date
                   a_tax:
@@ -51595,7 +51664,7 @@ paths:
                     description: |-
                       Displays the number of minutes of sessions that were booked by this promotion.
                       `0` if the purchase is not a time-based promotion, that is, a promotion whose program is of the
-                      [RsProgramTypeSid::DURATION](#/components/schemas/RsProgramTypeSid) type, or a membership with a restriction that counts time (`sid_limit_unit`
+                      [RsProgramTypeSid::DURATION](#/components/schemas/RsProgramTypeSid) type, or a membership with a restriction that counts time (`id_limit_unit`
                       of [PurchaseElementApi::$a_restrict](/Wl/Profile/Purchase/PurchaseElement.json)).
                   i_buy:
                     type: integer
@@ -51646,7 +51715,7 @@ paths:
                     description: |-
                       The number of minutes the user has already used with this purchase of this promotion.
                       `0` if the purchase is not a time-based promotion, that is, a promotion whose program is of the
-                      [RsProgramTypeSid::DURATION](#/components/schemas/RsProgramTypeSid) type, or a membership with a restriction that counts time (`sid_limit_unit`
+                      [RsProgramTypeSid::DURATION](#/components/schemas/RsProgramTypeSid) type, or a membership with a restriction that counts time (`id_limit_unit`
                       of [PurchaseElementApi::$a_restrict](/Wl/Profile/Purchase/PurchaseElement.json)).
                   id_activation:
                     $ref: '#/components/schemas/RsActivationSid'
@@ -53106,18 +53175,13 @@ paths:
                         i_limit:
                           type: integer
                           format: int32
-                          description: 'The number of sessions that may be booked during this period. Minutes when `sid_limit_unit` counts time.'
+                          description: 'The number of sessions that may be booked during this period. Minutes when `id_limit_unit` counts time.'
                         i_remain:
                           type: integer
                           format: int32
                           description: |-
                             The number of sessions that remain available, never more than the sessions left on the purchase. Minutes
-                            when `sid_limit_unit` counts time, not compared with the sessions left.
-                        sid_limit_unit:
-                          type: string
-                          description: |-
-                            The unit of `i_limit` and `i_remain`: `sessions` where the restriction counts visits, `minutes` or `hours`
-                            where it counts time (the unit in which its limit is set; `i_limit` and `i_remain` are minutes in both).
+                            when `id_limit_unit` counts time, not compared with the sessions left.
                         i_remain_minute:
                           type:
                             - integer
@@ -53126,14 +53190,20 @@ paths:
                           description: |-
                             The whole minutes left of a restriction counting time, `0` where more time was used than allowed. `null`
                             where the restriction counts visits.
+                        id_limit_unit:
+                          $ref: '#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum'
+                          description: |-
+                            The unit of `i_limit` and `i_remain`, one of [LimitUnitEnum](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) constants: [LimitUnitEnum::VISIT](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum)
+                            where the restriction counts visits, [LimitUnitEnum::MINUTE](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) or [LimitUnitEnum::HOUR](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where it
+                            counts time (the unit in which its limit is set; `i_limit` and `i_remain` are minutes in both).
                         text_date:
                           type: string
                           description: 'The name of the period type.'
                       required:
                         - i_limit
                         - i_remain
-                        - sid_limit_unit
                         - i_remain_minute
+                        - id_limit_unit
                         - text_date
                   a_restrict_log:
                     type: array
@@ -53166,7 +53236,7 @@ paths:
                               format: int32
                               description: |-
                                 The number of visits added for the period according to the number of its active days. Minutes where
-                                `sid_limit_unit` counts time, as are `i_rollup`, `i_rollup_total` and `i_use`.
+                                `id_limit_unit` counts time, as are `i_rollup`, `i_rollup_total` and `i_use`.
                             i_day_active:
                               type: integer
                               format: int32
@@ -53207,7 +53277,7 @@ paths:
                         i_limit:
                           type: integer
                           format: int32
-                          description: 'The number of visits that the client can use in a period. Minutes where `sid_limit_unit` counts time.'
+                          description: 'The number of visits that the client can use in a period. Minutes where `id_limit_unit` counts time.'
                         i_period:
                           type: integer
                           format: int32
@@ -53220,6 +53290,12 @@ paths:
                         id_duration:
                           $ref: '#/components/schemas/ADurationSid'
                           description: 'The unit of a period. One of [ADurationSid](#/components/schemas/ADurationSid) constants.'
+                        id_limit_unit:
+                          $ref: '#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum'
+                          description: |-
+                            The unit of the visit limit (WL-97026), one of [LimitUnitEnum](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) constants: [LimitUnitEnum::VISIT](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum)
+                            where it counts visits, [LimitUnitEnum::MINUTE](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) or [LimitUnitEnum::HOUR](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where it counts time
+                            (the unit in which the limit is set); the numbers of the limit and of its periods are minutes in both.
                         is_reconcile_visit:
                           type: boolean
                           description: '`true` if unpaid visits are paid off when the visit limit resets. `false` otherwise.'
@@ -53232,12 +53308,6 @@ paths:
                         is_visit_conversion:
                           type: boolean
                           description: '`true` if the visits can be used after the purchase option expires. `false` otherwise.'
-                        sid_limit_unit:
-                          type: string
-                          description: |-
-                            The unit of the visit limit (WL-97026): `sessions` where it counts visits, `minutes` or `hours` where it
-                            counts time (the unit in which the limit is set); the numbers of the limit and of its periods are minutes
-                            in both.
                         text_calculate:
                           type: string
                           description: 'The title of `id_calculate`.'
@@ -53250,11 +53320,11 @@ paths:
                         - i_period
                         - id_calculate
                         - id_duration
+                        - id_limit_unit
                         - is_reconcile_visit
                         - is_roll_over_expire
                         - is_roll_over_hold
                         - is_visit_conversion
-                        - sid_limit_unit
                         - text_calculate
                         - text_duration
                   a_tax:
@@ -57852,9 +57922,8 @@ paths:
                         $ref: '#/components/schemas/ADurationSid'
                         description: 'Hours|days|months from [ADurationSid](#/components/schemas/ADurationSid).'
                       id_cancel_attendance_check:
-                        type: integer
-                        format: int32
-                        description: 'The unit of `i_cancel_attendance_check`: [ADurationSid::HOUR](#/components/schemas/ADurationSid) or [ADurationSid::DAY](#/components/schemas/ADurationSid).'
+                        $ref: '#/components/schemas/ADurationSid'
+                        description: 'The unit of `i_cancel_attendance_check`, from [ADurationSid](#/components/schemas/ADurationSid): hours or days.'
                       id_promote:
                         $ref: '#/components/schemas/ADurationSid'
                         description: 'Hours|days|months from [ADurationSid](#/components/schemas/ADurationSid).'
@@ -65561,7 +65630,7 @@ paths:
                           i_limit:
                             type: integer
                             format: int32
-                            description: 'The number of visits every `i_period`. Minutes where `sid_limit_unit` counts time.'
+                            description: 'The number of visits every `i_period`. Minutes where `id_limit_unit` counts time.'
                           i_period:
                             type: integer
                             format: int32
@@ -65569,7 +65638,7 @@ paths:
                           i_roll_over_cap:
                             type: integer
                             format: int32
-                            description: 'The limit of the rolled-over visits. Minutes where `sid_limit_unit` counts time.'
+                            description: 'The limit of the rolled-over visits. Minutes where `id_limit_unit` counts time.'
                           i_roll_over_expire:
                             type: integer
                             format: int32
@@ -65577,6 +65646,13 @@ paths:
                           id_limit_cycle:
                             $ref: '#/components/schemas/Wl.Promotion.Edit.Limit.Cycle.Sid'
                             description: 'The type of the cycle of the restriction. One of [Sid](#/components/schemas/Wl.Promotion.Edit.Limit.Cycle.Sid) constants.'
+                          id_limit_unit:
+                            $ref: '#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum'
+                            description: |-
+                              The unit of the restriction (WL-97026), one of [LimitUnitEnum](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) constants:
+                              [LimitUnitEnum::VISIT](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where it counts visits, [LimitUnitEnum::MINUTE](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) or
+                              [LimitUnitEnum::HOUR](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where it counts time (the unit in which its limit is set; `i_limit` and
+                              `i_roll_over_cap` are minutes in both).
                           id_period:
                             $ref: '#/components/schemas/ADurationSid'
                             description: 'The period of the restriction. One of [ADurationSid](#/components/schemas/ADurationSid) constants.'
@@ -65598,11 +65674,6 @@ paths:
                           is_visit_conversion:
                             type: boolean
                             description: '`true` if the visits left can be used after the purchase option expires, `false` otherwise.'
-                          sid_limit_unit:
-                            type: string
-                            description: |-
-                              The unit of the restriction (WL-97026): `sessions` where it counts visits, `minutes` or `hours` where it
-                              counts time (the unit in which its limit is set; `i_limit` and `i_roll_over_cap` are minutes in both).
                         required:
                           - dt_from
                           - i_limit
@@ -65610,6 +65681,7 @@ paths:
                           - i_roll_over_cap
                           - i_roll_over_expire
                           - id_limit_cycle
+                          - id_limit_unit
                           - id_period
                           - id_roll_over_expire
                           - is_reconcile_visit
@@ -65617,7 +65689,6 @@ paths:
                           - is_roll_over_renew
                           - is_rollup
                           - is_visit_conversion
-                          - sid_limit_unit
                       a_tickets:
                         type: object
                         description: |-
@@ -65927,7 +65998,7 @@ paths:
                                 i_limit:
                                   type: integer
                                   format: int32
-                                  description: 'The number of visits every `i_period`. Minutes where `sid_limit_unit` counts time.'
+                                  description: 'The number of visits every `i_period`. Minutes where `id_limit_unit` counts time.'
                                 i_period:
                                   type: integer
                                   format: int32
@@ -65935,7 +66006,7 @@ paths:
                                 i_roll_over_cap:
                                   type: integer
                                   format: int32
-                                  description: 'The limit of the rolled-over visits. Minutes where `sid_limit_unit` counts time.'
+                                  description: 'The limit of the rolled-over visits. Minutes where `id_limit_unit` counts time.'
                                 i_roll_over_expire:
                                   type: integer
                                   format: int32
@@ -65943,6 +66014,13 @@ paths:
                                 id_limit_cycle:
                                   $ref: '#/components/schemas/Wl.Promotion.Edit.Limit.Cycle.Sid'
                                   description: 'The type of the cycle of the restriction. One of [Sid](#/components/schemas/Wl.Promotion.Edit.Limit.Cycle.Sid) constants.'
+                                id_limit_unit:
+                                  $ref: '#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum'
+                                  description: |-
+                                    The unit of the restriction (WL-97026), one of [LimitUnitEnum](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) constants:
+                                    [LimitUnitEnum::VISIT](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where it counts visits, [LimitUnitEnum::MINUTE](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) or
+                                    [LimitUnitEnum::HOUR](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where it counts time (the unit in which its limit is set; `i_limit` and
+                                    `i_roll_over_cap` are minutes in both).
                                 id_period:
                                   $ref: '#/components/schemas/ADurationSid'
                                   description: 'The period of the restriction. One of [ADurationSid](#/components/schemas/ADurationSid) constants.'
@@ -65964,11 +66042,6 @@ paths:
                                 is_visit_conversion:
                                   type: boolean
                                   description: '`true` if the visits left can be used after the purchase option expires, `false` otherwise.'
-                                sid_limit_unit:
-                                  type: string
-                                  description: |-
-                                    The unit of the restriction (WL-97026): `sessions` where it counts visits, `minutes` or `hours` where it
-                                    counts time (the unit in which its limit is set; `i_limit` and `i_roll_over_cap` are minutes in both).
                               required:
                                 - dt_from
                                 - i_limit
@@ -65976,6 +66049,7 @@ paths:
                                 - i_roll_over_cap
                                 - i_roll_over_expire
                                 - id_limit_cycle
+                                - id_limit_unit
                                 - id_period
                                 - id_roll_over_expire
                                 - is_reconcile_visit
@@ -65983,7 +66057,6 @@ paths:
                                 - is_roll_over_renew
                                 - is_rollup
                                 - is_visit_conversion
-                                - sid_limit_unit
                             a_tickets:
                               type: object
                               description: |-
@@ -66772,7 +66845,7 @@ paths:
                           i_limit:
                             type: integer
                             format: int32
-                            description: 'The number of visits every `i_period`. Minutes where `sid_limit_unit` counts time.'
+                            description: 'The number of visits every `i_period`. Minutes where `id_limit_unit` counts time.'
                           i_period:
                             type: integer
                             format: int32
@@ -66780,7 +66853,7 @@ paths:
                           i_roll_over_cap:
                             type: integer
                             format: int32
-                            description: 'The limit of the rolled-over visits. Minutes where `sid_limit_unit` counts time.'
+                            description: 'The limit of the rolled-over visits. Minutes where `id_limit_unit` counts time.'
                           i_roll_over_expire:
                             type: integer
                             format: int32
@@ -66788,6 +66861,13 @@ paths:
                           id_limit_cycle:
                             $ref: '#/components/schemas/Wl.Promotion.Edit.Limit.Cycle.Sid'
                             description: 'The type of the cycle of the restriction. One of [Sid](#/components/schemas/Wl.Promotion.Edit.Limit.Cycle.Sid) constants.'
+                          id_limit_unit:
+                            $ref: '#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum'
+                            description: |-
+                              The unit of the restriction (WL-97026), one of [LimitUnitEnum](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) constants:
+                              [LimitUnitEnum::VISIT](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where it counts visits, [LimitUnitEnum::MINUTE](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) or
+                              [LimitUnitEnum::HOUR](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where it counts time (the unit in which its limit is set; `i_limit` and
+                              `i_roll_over_cap` are minutes in both).
                           id_period:
                             $ref: '#/components/schemas/ADurationSid'
                             description: 'The period of the restriction. One of [ADurationSid](#/components/schemas/ADurationSid) constants.'
@@ -66809,11 +66889,6 @@ paths:
                           is_visit_conversion:
                             type: boolean
                             description: '`true` if the visits left can be used after the purchase option expires, `false` otherwise.'
-                          sid_limit_unit:
-                            type: string
-                            description: |-
-                              The unit of the restriction (WL-97026): `sessions` where it counts visits, `minutes` or `hours` where it
-                              counts time (the unit in which its limit is set; `i_limit` and `i_roll_over_cap` are minutes in both).
                         required:
                           - dt_from
                           - i_limit
@@ -66821,6 +66896,7 @@ paths:
                           - i_roll_over_cap
                           - i_roll_over_expire
                           - id_limit_cycle
+                          - id_limit_unit
                           - id_period
                           - id_roll_over_expire
                           - is_reconcile_visit
@@ -66828,7 +66904,6 @@ paths:
                           - is_roll_over_renew
                           - is_rollup
                           - is_visit_conversion
-                          - sid_limit_unit
                       a_tickets:
                         type: object
                         description: |-
@@ -67138,7 +67213,7 @@ paths:
                                 i_limit:
                                   type: integer
                                   format: int32
-                                  description: 'The number of visits every `i_period`. Minutes where `sid_limit_unit` counts time.'
+                                  description: 'The number of visits every `i_period`. Minutes where `id_limit_unit` counts time.'
                                 i_period:
                                   type: integer
                                   format: int32
@@ -67146,7 +67221,7 @@ paths:
                                 i_roll_over_cap:
                                   type: integer
                                   format: int32
-                                  description: 'The limit of the rolled-over visits. Minutes where `sid_limit_unit` counts time.'
+                                  description: 'The limit of the rolled-over visits. Minutes where `id_limit_unit` counts time.'
                                 i_roll_over_expire:
                                   type: integer
                                   format: int32
@@ -67154,6 +67229,13 @@ paths:
                                 id_limit_cycle:
                                   $ref: '#/components/schemas/Wl.Promotion.Edit.Limit.Cycle.Sid'
                                   description: 'The type of the cycle of the restriction. One of [Sid](#/components/schemas/Wl.Promotion.Edit.Limit.Cycle.Sid) constants.'
+                                id_limit_unit:
+                                  $ref: '#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum'
+                                  description: |-
+                                    The unit of the restriction (WL-97026), one of [LimitUnitEnum](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) constants:
+                                    [LimitUnitEnum::VISIT](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where it counts visits, [LimitUnitEnum::MINUTE](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) or
+                                    [LimitUnitEnum::HOUR](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where it counts time (the unit in which its limit is set; `i_limit` and
+                                    `i_roll_over_cap` are minutes in both).
                                 id_period:
                                   $ref: '#/components/schemas/ADurationSid'
                                   description: 'The period of the restriction. One of [ADurationSid](#/components/schemas/ADurationSid) constants.'
@@ -67175,11 +67257,6 @@ paths:
                                 is_visit_conversion:
                                   type: boolean
                                   description: '`true` if the visits left can be used after the purchase option expires, `false` otherwise.'
-                                sid_limit_unit:
-                                  type: string
-                                  description: |-
-                                    The unit of the restriction (WL-97026): `sessions` where it counts visits, `minutes` or `hours` where it
-                                    counts time (the unit in which its limit is set; `i_limit` and `i_roll_over_cap` are minutes in both).
                               required:
                                 - dt_from
                                 - i_limit
@@ -67187,6 +67264,7 @@ paths:
                                 - i_roll_over_cap
                                 - i_roll_over_expire
                                 - id_limit_cycle
+                                - id_limit_unit
                                 - id_period
                                 - id_roll_over_expire
                                 - is_reconcile_visit
@@ -67194,7 +67272,6 @@ paths:
                                 - is_roll_over_renew
                                 - is_rollup
                                 - is_visit_conversion
-                                - sid_limit_unit
                             a_tickets:
                               type: object
                               description: |-
@@ -76299,7 +76376,7 @@ paths:
                             i_limit:
                               type: integer
                               format: int32
-                              description: 'The quantity of sessions every `i_period`. Minutes where `sid_limit_unit` counts time.'
+                              description: 'The quantity of sessions every `i_period`. Minutes where `id_limit_unit` counts time.'
                             i_period:
                               type: integer
                               format: int32
@@ -76307,7 +76384,7 @@ paths:
                             i_roll_over_cap:
                               type: integer
                               format: int32
-                              description: 'The limit number of rollover sessions. Minutes where `sid_limit_unit` counts time.'
+                              description: 'The limit number of rollover sessions. Minutes where `id_limit_unit` counts time.'
                             i_roll_over_expire:
                               type: integer
                               format: int32
@@ -76326,6 +76403,13 @@ paths:
                             id_limit_cycle:
                               $ref: '#/components/schemas/Wl.Promotion.Edit.Limit.Cycle.Sid'
                               description: 'The type of the limit cycle [Sid](#/components/schemas/Wl.Promotion.Edit.Limit.Cycle.Sid).'
+                            id_limit_unit:
+                              $ref: '#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum'
+                              description: |-
+                                The unit of the restriction (WL-97026), one of [LimitUnitEnum](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) constants:
+                                [LimitUnitEnum::VISIT](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where it counts visits, [LimitUnitEnum::MINUTE](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) or
+                                [LimitUnitEnum::HOUR](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where it counts time (the unit in which its limit is set; `i_limit` and
+                                `i_roll_over_cap` are minutes in both).
                             is_reconcile_visit:
                               type: boolean
                               description: 'Determines whether to reconcile unpaid sessions on restrictions reset.'
@@ -76341,11 +76425,6 @@ paths:
                             is_visit_conversion:
                               type: boolean
                               description: 'Determines whether to convert remaining visits.'
-                            sid_limit_unit:
-                              type: string
-                              description: |-
-                                The unit of the restriction (WL-97026): `sessions` where it counts visits, `minutes` or `hours` where it
-                                counts time (the unit in which its limit is set; `i_limit` and `i_roll_over_cap` are minutes in both).
                           required:
                             - i_limit
                             - i_period
@@ -76353,12 +76432,12 @@ paths:
                             - i_roll_over_expire
                             - id_roll_over_expire
                             - id_limit_cycle
+                            - id_limit_unit
                             - is_reconcile_visit
                             - is_roll_over_expire
                             - is_roll_over_renew
                             - is_rollup
                             - is_visit_conversion
-                            - sid_limit_unit
                         dl_expire:
                           type: string
                           description: |-
@@ -77161,7 +77240,9 @@ paths:
                           description: 'The name of the supplier, in the language of the request or in the nearest language that has it.'
                         url_site:
                           type: string
-                          description: 'The URL of the website of the supplier. An empty string when there is none.'
+                          description: |-
+                            The URL of the website of the supplier, as it was typed: a full link (`https://example.com/shop`) or a bare
+                              domain (`example.com`). An empty string when there is none.
                       required:
                         - a_contact
                         - is_active
@@ -77220,13 +77301,15 @@ paths:
           required: true
           schema:
             type: string
+            maxLength: 128
           description: |-
             The text to search for. An empty string for no search.
 
             A supplier passes when the text is contained, capitals ignored, in its name, or in the name or the email of a
             contact person, or when it is contained in the phone number of a contact person: for a phone number the dashes
             and the spaces of the text and of the saved number are ignored. The spaces at the start and at the end of the text
-            are ignored. The search narrows the suppliers that the status lets through.
+            are ignored. The search narrows the suppliers that the status lets through. At most 128 characters, counted
+            after the spaces at its start and at its end are removed.
       x-instance-get-key: k_business
       x-rate-limit:
         -
@@ -77284,6 +77367,8 @@ paths:
                     not named, such as the ones that a filter hides, keep their places. When the filter is off, the list shows the
                     named suppliers in the order they were sent, among the others, who stand where they stood. A supplier that has
                     no place yet gets one. A key can be named once. A list of at most one supplier changes nothing.
+
+                    Every item must have the form of a key: digits only, the first one not a zero.
                   items:
                     type: string
               required:
@@ -106692,17 +106777,18 @@ paths:
                               i_limit:
                                 type: integer
                                 format: int32
-                                description: 'The count of possible visits. Minutes where `sid_limit_unit` counts time.'
+                                description: 'The count of possible visits. Minutes where `id_limit_unit` counts time.'
                               i_remain:
                                 type: integer
                                 format: int32
-                                description: 'The count of remaining visits. Minutes where `sid_limit_unit` counts time.'
-                              sid_limit_unit:
-                                type: string
+                                description: 'The count of remaining visits. Minutes where `id_limit_unit` counts time.'
+                              id_limit_unit:
+                                $ref: '#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum'
                                 description: |-
-                                  The unit of `i_limit` and `i_remain`: `sessions` where the restriction counts visits, `minutes` or
-                                  `hours` where it counts time (the unit in which its limit is set; `i_limit` and `i_remain` are minutes
-                                  in both).
+                                  The unit of `i_limit` and `i_remain`, one of [LimitUnitEnum](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) constants:
+                                  [LimitUnitEnum::VISIT](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where the restriction counts visits, [LimitUnitEnum::MINUTE](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) or
+                                  [LimitUnitEnum::HOUR](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where it counts time (the unit in which its limit is set; `i_limit` and
+                                  `i_remain` are minutes in both).
                               i_remain_minute:
                                 type:
                                   - integer
@@ -106717,7 +106803,7 @@ paths:
                             required:
                               - i_limit
                               - i_remain
-                              - sid_limit_unit
+                              - id_limit_unit
                               - i_remain_minute
                               - s_date
                           has_visit_past:
@@ -121425,8 +121511,9 @@ paths:
                       Sender address on the email domain of the business: the part before `@`, for example `info` for
                       `info@example.com`.
 
-                      In a POST request: the new part before `@`. The email domain of the business must be verified. An empty string
-                      removes the sender address. `null` if it is not sent: the sender address is kept.
+                      In a POST request: the new part before `@`, at most 64 characters, and at most 255 characters together with `@`
+                      and the email domain. The email domain of the business must be verified. An empty string removes the sender
+                      address. `null` if it is not sent: the sender address is kept.
 
                       In the result: the saved part before `@`. `null` if the business has no email domain, or no sender address
                       on it.
@@ -121524,8 +121611,9 @@ paths:
                       Sender address on the email domain of the business: the part before `@`, for example `info` for
                       `info@example.com`.
 
-                      In a POST request: the new part before `@`. The email domain of the business must be verified. An empty string
-                      removes the sender address. `null` if it is not sent: the sender address is kept.
+                      In a POST request: the new part before `@`, at most 64 characters, and at most 255 characters together with `@`
+                      and the email domain. The email domain of the business must be verified. An empty string removes the sender
+                      address. `null` if it is not sent: the sender address is kept.
 
                       In the result: the saved part before `@`. `null` if the business has no email domain, or no sender address
                       on it.
@@ -121578,10 +121666,10 @@ paths:
           $ref: '#/components/responses/500'
       summary: 'Saves the email settings of a business.'
       description: |-
-        Saves only the fields that are sent: a field that is not sent keeps its value. Nothing is saved if any of the
-        sent fields is invalid. If the reply-to email address was verified, or was being verified, a new address ends
-        that verification, and the new address has to be verified again. Returns the saved values, as the GET request
-        does.
+        Saves only the properties that are sent: a property that is not sent keeps its value. Nothing is saved if any
+        of the sent properties is invalid. If the reply-to email address was verified, or was being verified, a new
+        address ends that verification, and the new address has to be verified again. Returns the saved values, as the
+        GET request does.
       tags:
         - Business
       parameters:
@@ -121609,8 +121697,9 @@ paths:
                     Sender address on the email domain of the business: the part before `@`, for example `info` for
                     `info@example.com`.
 
-                    In a POST request: the new part before `@`. The email domain of the business must be verified. An empty string
-                    removes the sender address. `null` if it is not sent: the sender address is kept.
+                    In a POST request: the new part before `@`, at most 64 characters, and at most 255 characters together with `@`
+                    and the email domain. The email domain of the business must be verified. An empty string removes the sender
+                    address. `null` if it is not sent: the sender address is kept.
 
                     In the result: the saved part before `@`. `null` if the business has no email domain, or no sender address
                     on it.
@@ -125676,12 +125765,13 @@ paths:
                             is_limit_time:
                               type: boolean
                               description: '`true` if the restriction counts time.'
-                            sid_limit_unit:
-                              type: string
+                            id_limit_unit:
+                              $ref: '#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum'
                               description: |-
-                                The unit of `i_limit` and `i_remain`: `sessions` where the restriction counts visits, `minutes` or
-                                `hours` where it counts time (the unit in which its limit is set; `i_limit` and `i_remain` are minutes
-                                in both).
+                                The unit of `i_limit` and `i_remain`, one of [LimitUnitEnum](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) constants:
+                                [LimitUnitEnum::VISIT](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where the restriction counts visits, [LimitUnitEnum::MINUTE](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) or
+                                [LimitUnitEnum::HOUR](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where it counts time (the unit in which its limit is set; `i_limit` and
+                                `i_remain` are minutes in both).
                             i_remain_minute:
                               type:
                                 - integer
@@ -125708,7 +125798,7 @@ paths:
                             - i_limit
                             - i_remain
                             - is_limit_time
-                            - sid_limit_unit
+                            - id_limit_unit
                             - i_remain_minute
                             - text_limit
                             - text_remain
@@ -125743,12 +125833,13 @@ paths:
                             is_limit_time:
                               type: boolean
                               description: '`true` if the restriction counts time.'
-                            sid_limit_unit:
-                              type: string
+                            id_limit_unit:
+                              $ref: '#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum'
                               description: |-
-                                The unit of `i_limit` and `i_remain`: `sessions` where the restriction counts visits, `minutes` or
-                                `hours` where it counts time (the unit in which its limit is set; `i_limit` and `i_remain` are minutes
-                                in both).
+                                The unit of `i_limit` and `i_remain`, one of [LimitUnitEnum](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) constants:
+                                [LimitUnitEnum::VISIT](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where the restriction counts visits, [LimitUnitEnum::MINUTE](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) or
+                                [LimitUnitEnum::HOUR](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where it counts time (the unit in which its limit is set; `i_limit` and
+                                `i_remain` are minutes in both).
                             i_remain_minute:
                               type:
                                 - integer
@@ -125778,7 +125869,7 @@ paths:
                             - i_use
                             - i_visit_past
                             - is_limit_time
-                            - sid_limit_unit
+                            - id_limit_unit
                             - i_remain_minute
                             - text_limit
                             - text_remain
@@ -126395,12 +126486,13 @@ paths:
                             is_limit_time:
                               type: boolean
                               description: '`true` if the restriction counts time.'
-                            sid_limit_unit:
-                              type: string
+                            id_limit_unit:
+                              $ref: '#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum'
                               description: |-
-                                The unit of `i_limit` and `i_remain`: `sessions` where the restriction counts visits, `minutes` or
-                                `hours` where it counts time (the unit in which its limit is set; `i_limit` and `i_remain` are minutes
-                                in both).
+                                The unit of `i_limit` and `i_remain`, one of [LimitUnitEnum](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) constants:
+                                [LimitUnitEnum::VISIT](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where the restriction counts visits, [LimitUnitEnum::MINUTE](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) or
+                                [LimitUnitEnum::HOUR](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where it counts time (the unit in which its limit is set; `i_limit` and
+                                `i_remain` are minutes in both).
                             i_remain_minute:
                               type:
                                 - integer
@@ -126427,7 +126519,7 @@ paths:
                             - i_limit
                             - i_remain
                             - is_limit_time
-                            - sid_limit_unit
+                            - id_limit_unit
                             - i_remain_minute
                             - text_limit
                             - text_remain
@@ -126462,12 +126554,13 @@ paths:
                             is_limit_time:
                               type: boolean
                               description: '`true` if the restriction counts time.'
-                            sid_limit_unit:
-                              type: string
+                            id_limit_unit:
+                              $ref: '#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum'
                               description: |-
-                                The unit of `i_limit` and `i_remain`: `sessions` where the restriction counts visits, `minutes` or
-                                `hours` where it counts time (the unit in which its limit is set; `i_limit` and `i_remain` are minutes
-                                in both).
+                                The unit of `i_limit` and `i_remain`, one of [LimitUnitEnum](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) constants:
+                                [LimitUnitEnum::VISIT](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where the restriction counts visits, [LimitUnitEnum::MINUTE](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) or
+                                [LimitUnitEnum::HOUR](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where it counts time (the unit in which its limit is set; `i_limit` and
+                                `i_remain` are minutes in both).
                             i_remain_minute:
                               type:
                                 - integer
@@ -126497,7 +126590,7 @@ paths:
                             - i_use
                             - i_visit_past
                             - is_limit_time
-                            - sid_limit_unit
+                            - id_limit_unit
                             - i_remain_minute
                             - text_limit
                             - text_remain
@@ -133771,7 +133864,6 @@ paths:
                     - is_inform_mail_staff
                     - is_inform_sms_staff
                     - is_cancel_resource
-                    - is_remove
                     - show_canceled_class
               required:
                 - a_set
@@ -135927,8 +136019,9 @@ paths:
                     type:
                       - string
                       - 'null'
+                    maxLength: 255
                     description: |-
-                      The address of the supplier, at most 512 characters.
+                      The address of the supplier, at most 255 characters.
 
                       `null` keeps the stored address of an edited supplier, and gives a new supplier an empty one.
                   text_city:
@@ -135945,6 +136038,7 @@ paths:
                     type:
                       - string
                       - 'null'
+                    maxLength: 10240
                     description: |-
                       The note about the supplier, in the language of the request, at most 10240 characters.
 
@@ -135953,6 +136047,7 @@ paths:
                     type:
                       - string
                       - 'null'
+                    maxLength: 128
                     description: |-
                       The postal code of the supplier, at most 128 characters.
 
@@ -135966,6 +136061,7 @@ paths:
                     type:
                       - string
                       - 'null'
+                    maxLength: 1024
                     description: |-
                       The name of the supplier, in the language of the request. The spaces at its start and at its end are removed,
                       and the rest is at most 1024 characters.
@@ -135975,6 +136071,7 @@ paths:
                     type:
                       - string
                       - 'null'
+                    maxLength: 1024
                     description: |-
                       The URL of the website of the supplier, at most 1024 characters, for example `https://example.com/`.
 
@@ -136164,14 +136261,16 @@ paths:
                   type:
                     - string
                     - 'null'
+                  maxLength: 255
                   description: |-
-                    The address of the supplier, at most 512 characters.
+                    The address of the supplier, at most 255 characters.
 
                     `null` keeps the stored address of an edited supplier, and gives a new supplier an empty one.
                 text_note:
                   type:
                     - string
                     - 'null'
+                  maxLength: 10240
                   description: |-
                     The note about the supplier, in the language of the request, at most 10240 characters.
 
@@ -136180,6 +136279,7 @@ paths:
                   type:
                     - string
                     - 'null'
+                  maxLength: 128
                   description: |-
                     The postal code of the supplier, at most 128 characters.
 
@@ -136188,6 +136288,7 @@ paths:
                   type:
                     - string
                     - 'null'
+                  maxLength: 1024
                   description: |-
                     The name of the supplier, in the language of the request. The spaces at its start and at its end are removed,
                     and the rest is at most 1024 characters.
@@ -136197,6 +136298,7 @@ paths:
                   type:
                     - string
                     - 'null'
+                  maxLength: 1024
                   description: |-
                     The URL of the website of the supplier, at most 1024 characters, for example `https://example.com/`.
 
@@ -144070,12 +144172,13 @@ paths:
                             is_limit_time:
                               type: boolean
                               description: '`true` if the restriction counts time.'
-                            sid_limit_unit:
-                              type: string
+                            id_limit_unit:
+                              $ref: '#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum'
                               description: |-
-                                The unit of `i_limit` and `i_remain`: `sessions` where the restriction counts visits, `minutes` or
-                                `hours` where it counts time (the unit in which its limit is set; `i_limit` and `i_remain` are minutes
-                                in both).
+                                The unit of `i_limit` and `i_remain`, one of [LimitUnitEnum](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) constants:
+                                [LimitUnitEnum::VISIT](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where the restriction counts visits, [LimitUnitEnum::MINUTE](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) or
+                                [LimitUnitEnum::HOUR](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where it counts time (the unit in which its limit is set; `i_limit` and
+                                `i_remain` are minutes in both).
                             i_remain_minute:
                               type:
                                 - integer
@@ -144102,7 +144205,7 @@ paths:
                             - i_limit
                             - i_remain
                             - is_limit_time
-                            - sid_limit_unit
+                            - id_limit_unit
                             - i_remain_minute
                             - text_restriction
                             - text_limit
@@ -144137,12 +144240,13 @@ paths:
                             is_limit_time:
                               type: boolean
                               description: '`true` if the restriction counts time.'
-                            sid_limit_unit:
-                              type: string
+                            id_limit_unit:
+                              $ref: '#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum'
                               description: |-
-                                The unit of `i_limit` and `i_remain`: `sessions` where the restriction counts visits, `minutes` or
-                                `hours` where it counts time (the unit in which its limit is set; `i_limit` and `i_remain` are minutes
-                                in both).
+                                The unit of `i_limit` and `i_remain`, one of [LimitUnitEnum](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) constants:
+                                [LimitUnitEnum::VISIT](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where the restriction counts visits, [LimitUnitEnum::MINUTE](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) or
+                                [LimitUnitEnum::HOUR](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where it counts time (the unit in which its limit is set; `i_limit` and
+                                `i_remain` are minutes in both).
                             i_remain_minute:
                               type:
                                 - integer
@@ -144172,7 +144276,7 @@ paths:
                             - i_use
                             - i_visit_past
                             - is_limit_time
-                            - sid_limit_unit
+                            - id_limit_unit
                             - i_remain_minute
                             - text_restriction
                             - text_limit
@@ -144844,12 +144948,13 @@ paths:
                             is_limit_time:
                               type: boolean
                               description: '`true` if the restriction counts time.'
-                            sid_limit_unit:
-                              type: string
+                            id_limit_unit:
+                              $ref: '#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum'
                               description: |-
-                                The unit of `i_limit` and `i_remain`: `sessions` where the restriction counts visits, `minutes` or
-                                `hours` where it counts time (the unit in which its limit is set; `i_limit` and `i_remain` are minutes
-                                in both).
+                                The unit of `i_limit` and `i_remain`, one of [LimitUnitEnum](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) constants:
+                                [LimitUnitEnum::VISIT](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where the restriction counts visits, [LimitUnitEnum::MINUTE](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) or
+                                [LimitUnitEnum::HOUR](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where it counts time (the unit in which its limit is set; `i_limit` and
+                                `i_remain` are minutes in both).
                             i_remain_minute:
                               type:
                                 - integer
@@ -144876,7 +144981,7 @@ paths:
                             - i_limit
                             - i_remain
                             - is_limit_time
-                            - sid_limit_unit
+                            - id_limit_unit
                             - i_remain_minute
                             - text_restriction
                             - text_limit
@@ -144911,12 +145016,13 @@ paths:
                             is_limit_time:
                               type: boolean
                               description: '`true` if the restriction counts time.'
-                            sid_limit_unit:
-                              type: string
+                            id_limit_unit:
+                              $ref: '#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum'
                               description: |-
-                                The unit of `i_limit` and `i_remain`: `sessions` where the restriction counts visits, `minutes` or
-                                `hours` where it counts time (the unit in which its limit is set; `i_limit` and `i_remain` are minutes
-                                in both).
+                                The unit of `i_limit` and `i_remain`, one of [LimitUnitEnum](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) constants:
+                                [LimitUnitEnum::VISIT](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where the restriction counts visits, [LimitUnitEnum::MINUTE](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) or
+                                [LimitUnitEnum::HOUR](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where it counts time (the unit in which its limit is set; `i_limit` and
+                                `i_remain` are minutes in both).
                             i_remain_minute:
                               type:
                                 - integer
@@ -144946,7 +145052,7 @@ paths:
                             - i_use
                             - i_visit_past
                             - is_limit_time
-                            - sid_limit_unit
+                            - id_limit_unit
                             - i_remain_minute
                             - text_restriction
                             - text_limit
@@ -145628,12 +145734,13 @@ paths:
                             is_limit_time:
                               type: boolean
                               description: '`true` if the restriction counts time.'
-                            sid_limit_unit:
-                              type: string
+                            id_limit_unit:
+                              $ref: '#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum'
                               description: |-
-                                The unit of `i_limit` and `i_remain`: `sessions` where the restriction counts visits, `minutes` or
-                                `hours` where it counts time (the unit in which its limit is set; `i_limit` and `i_remain` are minutes
-                                in both).
+                                The unit of `i_limit` and `i_remain`, one of [LimitUnitEnum](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) constants:
+                                [LimitUnitEnum::VISIT](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where the restriction counts visits, [LimitUnitEnum::MINUTE](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) or
+                                [LimitUnitEnum::HOUR](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where it counts time (the unit in which its limit is set; `i_limit` and
+                                `i_remain` are minutes in both).
                             i_remain_minute:
                               type:
                                 - integer
@@ -145660,7 +145767,7 @@ paths:
                             - i_limit
                             - i_remain
                             - is_limit_time
-                            - sid_limit_unit
+                            - id_limit_unit
                             - i_remain_minute
                             - text_restriction
                             - text_limit
@@ -145695,12 +145802,13 @@ paths:
                             is_limit_time:
                               type: boolean
                               description: '`true` if the restriction counts time.'
-                            sid_limit_unit:
-                              type: string
+                            id_limit_unit:
+                              $ref: '#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum'
                               description: |-
-                                The unit of `i_limit` and `i_remain`: `sessions` where the restriction counts visits, `minutes` or
-                                `hours` where it counts time (the unit in which its limit is set; `i_limit` and `i_remain` are minutes
-                                in both).
+                                The unit of `i_limit` and `i_remain`, one of [LimitUnitEnum](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) constants:
+                                [LimitUnitEnum::VISIT](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where the restriction counts visits, [LimitUnitEnum::MINUTE](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) or
+                                [LimitUnitEnum::HOUR](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum) where it counts time (the unit in which its limit is set; `i_limit` and
+                                `i_remain` are minutes in both).
                             i_remain_minute:
                               type:
                                 - integer
@@ -145730,7 +145838,7 @@ paths:
                             - i_use
                             - i_visit_past
                             - is_limit_time
-                            - sid_limit_unit
+                            - id_limit_unit
                             - i_remain_minute
                             - text_restriction
                             - text_limit
@@ -159474,9 +159582,8 @@ paths:
                         $ref: '#/components/schemas/ADurationSid'
                         description: 'Hours|days|months from [ADurationSid](#/components/schemas/ADurationSid).'
                       id_cancel_attendance_check:
-                        type: integer
-                        format: int32
-                        description: 'The unit of `i_cancel_attendance_check`: [ADurationSid::HOUR](#/components/schemas/ADurationSid) or [ADurationSid::DAY](#/components/schemas/ADurationSid).'
+                        $ref: '#/components/schemas/ADurationSid'
+                        description: 'The unit of `i_cancel_attendance_check`, from [ADurationSid](#/components/schemas/ADurationSid): hours or days.'
                       id_promote:
                         $ref: '#/components/schemas/ADurationSid'
                         description: 'Hours|days|months from [ADurationSid](#/components/schemas/ADurationSid).'
@@ -176336,6 +176443,28 @@ components:
       x-enum-descriptions:
         - 'Blind carbon copy.'
         - 'Carbon copy.'
+    Wl.Classes.Cancel.CancelReasonEnum:
+      type: integer
+      format: int32
+      description: |-
+        Why the system cancelled a class session by itself. 
+
+        A cancel by staff has no reason, so it has no case here.
+
+        The reason is given to the clients of [SendMailApi](/Wl/Mail/SendMail.json) in the data of the notification of a cancel, so
+        the enumeration is in the SDK.
+
+        Values:
+        - 1 (`LOW_ATTENDANCE`): Fewer clients were booked into the session than the minimum of the rule of the business or of the class, when
+          the system checked the session before its start.
+      enum:
+        - 1
+      x-enum-varnames:
+        - LOW_ATTENDANCE
+      x-enum-descriptions:
+        - |-
+          Fewer clients were booked into the session than the minimum of the rule of the business or of the class, when
+          the system checked the session before its start.
     Thoth.WlPay.Dispute.Finance.MailFailEnum:
       type: integer
       format: int32
@@ -177998,7 +178127,7 @@ components:
 
         Pay attention that all `\MailPrioritySid` must start with backslash.
 
-        Last used ID: 239.
+        Last used ID: 240.
 
         Values:
         - 220 (`ABANDONED_CHECKOUT`): Sent when a client abandons a checkout (used in automations).
@@ -178025,6 +178154,8 @@ components:
           appointment were canceled.
         - 131 (`APPOINTMENT_REPEAT_CANCEL_USER`): Sends one email to a client when several sessions of one or several appointments or single session of recurring
           appointment were canceled by a client.
+        - 240 (`APPOINTMENT_REPEAT_ENDING_STAFF`): Sends one email to a staff member with the recurring appointment series of clients whose last session comes within the
+          number of days set in Email Send Rules, once a day at 8:00 in the time zone of the business.
         - 239 (`APPOINTMENT_REPEAT_SKIP_STAFF`): Sends one email to a staff member with the dates of recurring appointments that could not be booked and the series that
           stopped booking, once a day at 8:00 in the time zone of the business.
         - 200 (`APPOINTMENT_REQUEST_AI`): Sent to staff when the AI Agent receives an appointment request.
@@ -178504,6 +178635,7 @@ components:
         - 103
         - 105
         - 131
+        - 240
         - 239
         - 200
         - 88
@@ -178718,6 +178850,7 @@ components:
         - APPOINTMENT_REPEAT_CANCEL_CLIENT
         - APPOINTMENT_REPEAT_CANCEL_STAFF
         - APPOINTMENT_REPEAT_CANCEL_USER
+        - APPOINTMENT_REPEAT_ENDING_STAFF
         - APPOINTMENT_REPEAT_SKIP_STAFF
         - APPOINTMENT_REQUEST_AI
         - APPOINTMENT_REQUEST_DENY
@@ -178938,6 +179071,9 @@ components:
         - |-
           Sends one email to a client when several sessions of one or several appointments or single session of recurring
           appointment were canceled by a client.
+        - |-
+          Sends one email to a staff member with the recurring appointment series of clients whose last session comes within the
+          number of days set in Email Send Rules, once a day at 8:00 in the time zone of the business.
         - |-
           Sends one email to a staff member with the dates of recurring appointments that could not be booked and the series that
           stopped booking, once a day at 8:00 in the time zone of the business.
@@ -180248,6 +180384,34 @@ components:
         - 'All records.'
         - 'Records with the flag turned off.'
         - 'Records with the flag turned on.'
+    Wl.Promotion.Restriction.LimitUnitEnum:
+      type: integer
+      format: int32
+      description: |-
+        The unit that an attendance limit of a Purchase Option counts in (WL-97026).
+
+        The unit is the key `id_limit_unit` of a row of the packed visit limits of a Purchase Option (`z_visit_limit`, see
+        [LimitUnitEnum::fromRow()](#/components/schemas/Wl.Promotion.Restriction.LimitUnitEnum)). A row without the key counts visits. A row that counts time keeps `i_limit` and
+        `i_roll_over_cap` in minutes, whatever the unit that staff see on the page.
+
+        Last used ID: 3.
+
+        Values:
+        - 3 (`HOUR`): The limit counts hours. The row keeps minutes, the page shows hours.
+        - 2 (`MINUTE`): The limit counts minutes.
+        - 1 (`VISIT`): The limit counts visits. The unit of a row that has no unit.
+      enum:
+        - 3
+        - 2
+        - 1
+      x-enum-varnames:
+        - HOUR
+        - MINUTE
+        - VISIT
+      x-enum-descriptions:
+        - 'The limit counts hours. The row keeps minutes, the page shows hours.'
+        - 'The limit counts minutes.'
+        - 'The limit counts visits. The unit of a row that has no unit.'
     Wl.Promotion.AfterExpireSid:
       type: integer
       format: int32
