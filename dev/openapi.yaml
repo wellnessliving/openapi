@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261217193748
+  version: 1.1.20261218041442
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -14006,9 +14006,66 @@ paths:
                           description: 'A list of login types linked with this promotion.'
                           items:
                             type: string
+                        a_package_item:
+                          type: object
+                          description: |-
+                            The items of the package: its Purchase Options, events and products. A deactivated Purchase Option is
+                            listed too, a removed one is not. An event is listed only when the events are turned on in the business.
+                            Present only for a user with access to the backend of the business and only for a package or a deal
+                            (`id_program` is [RsProgramSid::PACKAGE](#/components/schemas/RsProgramSid) or [RsProgramSid::DEAL](#/components/schemas/RsProgramSid)). Not saved by the POST
+                            method.
+                          properties:
+                            f_discount:
+                              type: string
+                              description: 'The discount of the item within the package: an amount, or a percentage if `is_percent` is `true`.'
+                            i_quantity:
+                              type: integer
+                              format: int32
+                              description: 'The quantity of the item in the package.'
+                            id_purchase_item:
+                              $ref: '#/components/schemas/RsPurchaseItemSid'
+                              description: |-
+                                The kind of the item, one of [RsPurchaseItemSid](#/components/schemas/RsPurchaseItemSid) constants:
+                                [RsPurchaseItemSid::PROMOTION](#/components/schemas/RsPurchaseItemSid) for a Purchase Option, [RsPurchaseItemSid::ENROLLMENT](#/components/schemas/RsPurchaseItemSid) for
+                                an event, [RsPurchaseItemSid::PRODUCT](#/components/schemas/RsPurchaseItemSid) for a product.
+                            is_active:
+                              type: boolean
+                              description: |-
+                                `true` if the Purchase Option is active, `false` if it is deactivated.
+                                Present only for a Purchase Option (`id_purchase_item` is [RsPurchaseItemSid::PROMOTION](#/components/schemas/RsPurchaseItemSid)).
+                            is_percent:
+                              type: boolean
+                              description: '`true` if `f_discount` is a percentage, `false` if it is an amount.'
+                            k_id:
+                              type: string
+                              description: 'The key of the item: of the Purchase Option, of the event or of the product option.'
+                            m_price:
+                              type: string
+                              description: 'The price of one item within the package, after the discount of the package.'
+                            text_title:
+                              type: string
+                              description: |-
+                                The title of the item. For a product, the title of the product followed by the title of its option in
+                                parentheses.
+                          required:
+                            - f_discount
+                            - i_quantity
+                            - id_purchase_item
+                            - is_percent
+                            - k_id
+                            - m_price
+                            - text_title
                         a_tag:
                           type: array
                           description: 'List of selected tags.'
+                          items:
+                            type: string
+                        a_video_category:
+                          type: array
+                          description: |-
+                            The video categories that the Purchase Option gives access to.
+                            Present only for a user with access to the backend of the business and only for a video program (the
+                            category of `id_program` is [RsProgramCategorySid::VIDEO](#/components/schemas/RsProgramCategorySid)). Not saved by the POST method.
                           items:
                             type: string
                         dl_expire:
@@ -14082,6 +14139,15 @@ paths:
                         id_restriction:
                           $ref: '#/components/schemas/Wl.Promotion.PurchaseRestrictionSid'
                           description: 'Purchase restriction for this product, one of [PurchaseRestrictionSid](#/components/schemas/Wl.Promotion.PurchaseRestrictionSid) constants.'
+                        id_video_category_access:
+                          $ref: '#/components/schemas/AFlagSid'
+                          description: |-
+                            Video category access flag, one of [AFlagSid](#/components/schemas/AFlagSid) constants.
+                            [AFlagSid::ALL](#/components/schemas/AFlagSid) if `a_video_category` holds every video category of the business: when staff choose
+                            all the categories, each category of the business is saved.
+                            [AFlagSid::ON](#/components/schemas/AFlagSid) if only the categories in `a_video_category` are available.
+                            Present only for a user with access to the backend of the business and only for a video program (the
+                            category of `id_program` is [RsProgramCategorySid::VIDEO](#/components/schemas/RsProgramCategorySid)). Not saved by the POST method.
                         is_active:
                           type: boolean
                           description: 'Whether this promotion is active.'
@@ -14126,6 +14192,11 @@ paths:
                         is_use:
                           type: boolean
                           description: 'Whether promotion can be used for booking. `null` if there is no termination.'
+                        is_visit:
+                          type: boolean
+                          description: |-
+                            `true` if the Purchase Option gives access to gym visits, `false` otherwise.
+                            Present only for a user with access to the backend of the business. Not saved by the POST method.
                         k_promotion:
                           type: string
                           description: 'The key of the promotion.'
@@ -14435,9 +14506,66 @@ paths:
                         description: 'A list of login types linked with this promotion.'
                         items:
                           type: string
+                      a_package_item:
+                        type: object
+                        description: |-
+                          The items of the package: its Purchase Options, events and products. A deactivated Purchase Option is
+                          listed too, a removed one is not. An event is listed only when the events are turned on in the business.
+                          Present only for a user with access to the backend of the business and only for a package or a deal
+                          (`id_program` is [RsProgramSid::PACKAGE](#/components/schemas/RsProgramSid) or [RsProgramSid::DEAL](#/components/schemas/RsProgramSid)). Not saved by the POST
+                          method.
+                        properties:
+                          f_discount:
+                            type: string
+                            description: 'The discount of the item within the package: an amount, or a percentage if `is_percent` is `true`.'
+                          i_quantity:
+                            type: integer
+                            format: int32
+                            description: 'The quantity of the item in the package.'
+                          id_purchase_item:
+                            $ref: '#/components/schemas/RsPurchaseItemSid'
+                            description: |-
+                              The kind of the item, one of [RsPurchaseItemSid](#/components/schemas/RsPurchaseItemSid) constants:
+                              [RsPurchaseItemSid::PROMOTION](#/components/schemas/RsPurchaseItemSid) for a Purchase Option, [RsPurchaseItemSid::ENROLLMENT](#/components/schemas/RsPurchaseItemSid) for
+                              an event, [RsPurchaseItemSid::PRODUCT](#/components/schemas/RsPurchaseItemSid) for a product.
+                          is_active:
+                            type: boolean
+                            description: |-
+                              `true` if the Purchase Option is active, `false` if it is deactivated.
+                              Present only for a Purchase Option (`id_purchase_item` is [RsPurchaseItemSid::PROMOTION](#/components/schemas/RsPurchaseItemSid)).
+                          is_percent:
+                            type: boolean
+                            description: '`true` if `f_discount` is a percentage, `false` if it is an amount.'
+                          k_id:
+                            type: string
+                            description: 'The key of the item: of the Purchase Option, of the event or of the product option.'
+                          m_price:
+                            type: string
+                            description: 'The price of one item within the package, after the discount of the package.'
+                          text_title:
+                            type: string
+                            description: |-
+                              The title of the item. For a product, the title of the product followed by the title of its option in
+                              parentheses.
+                        required:
+                          - f_discount
+                          - i_quantity
+                          - id_purchase_item
+                          - is_percent
+                          - k_id
+                          - m_price
+                          - text_title
                       a_tag:
                         type: array
                         description: 'List of selected tags.'
+                        items:
+                          type: string
+                      a_video_category:
+                        type: array
+                        description: |-
+                          The video categories that the Purchase Option gives access to.
+                          Present only for a user with access to the backend of the business and only for a video program (the
+                          category of `id_program` is [RsProgramCategorySid::VIDEO](#/components/schemas/RsProgramCategorySid)). Not saved by the POST method.
                         items:
                           type: string
                       dl_expire:
@@ -14511,6 +14639,15 @@ paths:
                       id_restriction:
                         $ref: '#/components/schemas/Wl.Promotion.PurchaseRestrictionSid'
                         description: 'Purchase restriction for this product, one of [PurchaseRestrictionSid](#/components/schemas/Wl.Promotion.PurchaseRestrictionSid) constants.'
+                      id_video_category_access:
+                        $ref: '#/components/schemas/AFlagSid'
+                        description: |-
+                          Video category access flag, one of [AFlagSid](#/components/schemas/AFlagSid) constants.
+                          [AFlagSid::ALL](#/components/schemas/AFlagSid) if `a_video_category` holds every video category of the business: when staff choose
+                          all the categories, each category of the business is saved.
+                          [AFlagSid::ON](#/components/schemas/AFlagSid) if only the categories in `a_video_category` are available.
+                          Present only for a user with access to the backend of the business and only for a video program (the
+                          category of `id_program` is [RsProgramCategorySid::VIDEO](#/components/schemas/RsProgramCategorySid)). Not saved by the POST method.
                       is_active:
                         type: boolean
                         description: 'Whether this promotion is active.'
@@ -14555,6 +14692,11 @@ paths:
                       is_use:
                         type: boolean
                         description: 'Whether promotion can be used for booking. `null` if there is no termination.'
+                      is_visit:
+                        type: boolean
+                        description: |-
+                          `true` if the Purchase Option gives access to gym visits, `false` otherwise.
+                          Present only for a user with access to the backend of the business. Not saved by the POST method.
                       k_promotion:
                         type: string
                         description: 'The key of the promotion.'
@@ -41354,8 +41496,8 @@ paths:
           $ref: '#/components/responses/500'
       summary: |-
         Returns promotion payment pause data: all hold periods when [PromotionPayPauseApi::$is_list](/Wl/Login/Promotion/PromotionPayPause.json) is `true`,
-         the specified hold period when [PromotionPayPauseApi::$k_promotion_pay_pause](/Wl/Login/Promotion/PromotionPayPause.json) is provided, or the currently
-         active hold period otherwise.
+        the specified hold period when [PromotionPayPauseApi::$k_promotion_pay_pause](/Wl/Login/Promotion/PromotionPayPause.json) is provided, or the currently
+        active hold period otherwise.
       description: |-
         Also returns notification settings (email, push, SMS flags and email pattern key) and the date the last
         notification was sent for the hold period, if a hold notification template is configured for the business.
@@ -48095,6 +48237,300 @@ paths:
           schema:
             type: string
           description: 'The gift card.'
+      x-instance-get-key: k_business
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Login/Coupon/CouponInfo.json:
+    get:
+      operationId: Wl.Login.Coupon.CouponInfo.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_item:
+                    type: array
+                    description: |-
+                      The items that the gift card holds, for a Product Gift Card or a Quick Gift Card. Empty for a Dollar Gift Card,
+                      and the items that do not exist any more are not listed.
+
+                      Every element has the following structure:
+                    items:
+                      type: object
+                      properties:
+                        i_count:
+                          type: integer
+                          format: int32
+                          description: 'How many of the item the gift card holds.'
+                        id_purchase_item:
+                          $ref: '#/components/schemas/RsPurchaseItemSid'
+                          description: 'The type of the item. One of the [RsPurchaseItemSid](#/components/schemas/RsPurchaseItemSid) constants.'
+                        k_id:
+                          type: string
+                          description: 'The key of the item in the table of its type.'
+                        text_title:
+                          type: string
+                          description: 'The title of the item.'
+                      required:
+                        - i_count
+                        - id_purchase_item
+                        - k_id
+                        - text_title
+                  a_payment:
+                    type: array
+                    description: |-
+                      The payments of the business made with the gift card, from the oldest to the newest.
+
+                      Every element has the following structure:
+                    items:
+                      type: object
+                      properties:
+                        dtl_date:
+                          type: string
+                          description: 'The date and time of the payment in the time zone of the business, in the MySQL format.'
+                        id_pay_transaction_status:
+                          $ref: '#/components/schemas/Thoth.WlPay.Transaction.Status.PayTransactionStatusSid'
+                          description: 'The status of the payment. One of the [PayTransactionStatusSid](#/components/schemas/Thoth.WlPay.Transaction.Status.PayTransactionStatusSid) constants.'
+                        k_pay_transaction:
+                          type: string
+                          description: 'The key of the payment.'
+                        k_purchase:
+                          type:
+                            - string
+                            - 'null'
+                          description: |-
+                            The key of the purchase that is paid. 
+                            `null` if the payment pays no purchase.
+                        m_amount:
+                          type: string
+                          description: 'The amount of the payment.'
+                      required:
+                        - dtl_date
+                        - id_pay_transaction_status
+                        - k_pay_transaction
+                        - k_purchase
+                        - m_amount
+                  a_redeem:
+                    type: array
+                    description: |-
+                      The uses of the gift card, from the first to the last. For a franchisee, the uses at every location of the
+                      franchise; otherwise, the uses at the business.
+
+                      Every element has the following structure:
+                    items:
+                      type: object
+                      properties:
+                        dtl_redeem:
+                          type: string
+                          description: 'The date and time of the use in the time zone of the business, in the MySQL format.'
+                        id_point:
+                          $ref: '#/components/schemas/Wl.Login.Coupon.PointOfRedemptionSid'
+                          description: 'Where the gift card was used. One of the [PointOfRedemptionSid](#/components/schemas/Wl.Login.Coupon.PointOfRedemptionSid) constants. `null` if it is not known.'
+                        k_business:
+                          type: string
+                          description: 'The business where the gift card was used.'
+                        m_amount:
+                          type: string
+                          description: 'The amount used.'
+                        uid:
+                          type:
+                            - string
+                            - 'null'
+                          description: |-
+                            The user who used the gift card.  `null` if it
+                            is not known.
+                      required:
+                        - dtl_redeem
+                        - id_point
+                        - k_business
+                        - m_amount
+                        - uid
+                  dl_end:
+                    type:
+                      - string
+                      - 'null'
+                    format: date
+                    description: |-
+                      The last day when the gift card can be used, a local date in the MySQL format. `null` if the gift card does
+                      not expire.
+                  dl_start:
+                    type:
+                      - string
+                      - 'null'
+                    format: date
+                    description: |-
+                      The first day when the gift card can be used, a local date in the MySQL format. `null` if the gift card can be
+                      used from the day it is sold.
+                  dtl_deactivate:
+                    type:
+                      - string
+                      - 'null'
+                    format: date-time
+                    description: |-
+                      The date and time when the gift card was deactivated, in the time zone of the business, in the MySQL format.
+                      `null` if the gift card was not deactivated.
+                  dtl_purchase:
+                    type: string
+                    format: date-time
+                    description: 'The date and time when the gift card was sold, in the time zone of the business, in the MySQL format.'
+                  dtl_redeem:
+                    type:
+                      - string
+                      - 'null'
+                    format: date-time
+                    description: |-
+                      The date and time when the gift card was used, in the time zone of the business, in the MySQL format. `null` if
+                      this date is not recorded on the gift card.
+                  id_point_of_redemption:
+                    $ref: '#/components/schemas/Wl.Login.Coupon.PointOfRedemptionSid'
+                    description: |-
+                      Where the gift card was used. One of the [PointOfRedemptionSid](#/components/schemas/Wl.Login.Coupon.PointOfRedemptionSid) constants. `null` if this is not recorded
+                      on the gift card.
+                  id_status:
+                    $ref: '#/components/schemas/Wl.Report.Filter.GiftCard.Redemption.CouponStatusSid'
+                    description: 'The status of the gift card. One of the [CouponStatusSid](#/components/schemas/Wl.Report.Filter.GiftCard.Redemption.CouponStatusSid) constants.'
+                  id_type:
+                    $ref: '#/components/schemas/Wl.Coupon.TypeSid'
+                    description: 'The type of the gift card. One of the [TypeSid](#/components/schemas/Wl.Coupon.TypeSid) constants.'
+                  is_active:
+                    type: boolean
+                    description: '`true` if the gift card is active; `false` if it is deactivated.'
+                  is_void:
+                    type: boolean
+                    description: |-
+                      `true` if the sale of the gift card is voided; `false` otherwise, also when the gift card was not sold in a
+                      purchase.
+                  k_coupon:
+                    type: string
+                    description: 'The key of the gift card in the setup of the business.'
+                  k_currency:
+                    type: string
+                    description: 'The key of the currency of the gift card.'
+                  k_login_coupon:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      The key of the sold gift card.
+
+
+
+                      In the request, send either this key or [CouponInfoApi::$s_code](/Wl/Login/Coupon/CouponInfo.json), not both. `null` if the gift card is
+                      found by its number.
+                  k_purchase:
+                    type:
+                      - string
+                      - 'null'
+                    description: 'The key of the purchase in which the gift card was sold. `null` if the gift card was not sold in a purchase.'
+                  m_amount:
+                    type:
+                      - string
+                      - 'null'
+                    description: 'The balance of the gift card. `null` if the gift card holds no money.'
+                  m_amount_initial:
+                    type: string
+                    description: 'The amount of the gift card when it was sold.'
+                  text_recipient:
+                    type: string
+                    description: 'The name of the recipient of the gift card. An empty string if it is not set.'
+                  text_title:
+                    type: string
+                    description: 'The title of the gift card.'
+                  uid:
+                    type:
+                      - string
+                      - 'null'
+                    description: 'The user who bought the gift card. `null` if it is not known, for example for a walk-in.'
+                  uid_deactivate:
+                    type:
+                      - string
+                      - 'null'
+                    description: 'The user who deactivated the gift card. `null` if the gift card is not deactivated or this is not known.'
+                  uid_recipient:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      The client of the business who received the gift card, found by the email of the recipient. `null` if the
+                      recipient has no email or is not a client of the business.
+                required:
+                  - a_item
+                  - a_payment
+                  - a_redeem
+                  - dtl_purchase
+                  - id_status
+                  - id_type
+                  - is_active
+                  - is_void
+                  - k_coupon
+                  - k_currency
+                  - m_amount_initial
+                  - text_recipient
+                  - text_title
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Retrieves the information about a sold gift card of the business.'
+      description: |-
+        Send either the number of the gift card or its key. The staff member needs the privilege to see the sales
+        report.
+
+        The status is "Redeemed" when the gift card was used at least once, otherwise "Deactivated" when the gift card
+        is deactivated, otherwise "Expired" when the last day of the gift card is in the past, otherwise "Not
+        redeemed".
+      tags:
+        - Discounts
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'The key of the business.'
+        -
+          name: k_login_coupon
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+          description: |-
+            The key of the sold gift card.
+
+
+
+            In the request, send either this key or [CouponInfoApi::$s_code](/Wl/Login/Coupon/CouponInfo.json), not both. `null` if the gift card is
+            found by its number.
+        -
+          name: s_code
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+          description: |-
+            The number of the gift card. At most 20 bytes.
+
+            Send either this number or [CouponInfoApi::$k_login_coupon](/Wl/Login/Coupon/CouponInfo.json), not both.
       x-instance-get-key: k_business
       x-rate-limit:
         -
@@ -56121,6 +56557,183 @@ paths:
           schema:
             type: string
           description: 'Key of the campaign whose recipients to list.'
+      x-instance-get-key: k_business
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Mail/Campaign/CampaignList.json:
+    get:
+      operationId: Wl.Mail.Campaign.CampaignList.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_campaign:
+                    type: array
+                    description: |-
+                      Campaigns created in the range of the dates, the newest first.
+
+                      A campaign sent by several channels is listed once for each channel. The campaigns of the same moment are
+                      ordered by the key of the campaign, and then by the channel.
+                    items:
+                      type: object
+                      properties:
+                        dtl_create:
+                          type: string
+                          description: 'Date and time when the campaign was created, in the time zone of the business.'
+                        dtl_send:
+                          type: string
+                          description: 'Date and time when the campaign was sent or is to be sent, in the time zone of the business.'
+                        i_bounced:
+                          type: integer
+                          format: int32
+                          description: 'Number of the bounced e-mails. `0` for an SMS or a push notification campaign.'
+                        i_click_total:
+                          type: integer
+                          format: int32
+                          description: |-
+                            Number of the clicks on the links of the e-mails, several clicks of one recipient included. `0` for an SMS
+                            or a push notification campaign.
+                        i_click_unique:
+                          type: integer
+                          format: int32
+                          description: |-
+                            Number of the recipients who clicked on a link of the e-mail. `0` for an SMS or a push notification
+                            campaign.
+                        i_delivered:
+                          type: integer
+                          format: int32
+                          description: 'Number of the delivered messages.'
+                        i_fail:
+                          type: integer
+                          format: int32
+                          description: 'Number of the messages that were not delivered.'
+                        i_open:
+                          type: integer
+                          format: int32
+                          description: 'Number of the opened e-mails. `0` for an SMS or a push notification campaign.'
+                        i_recipient:
+                          type: integer
+                          format: int32
+                          description: 'Number of the recipients of the campaign.'
+                        i_unsubscribe:
+                          type: integer
+                          format: int32
+                          description: |-
+                            Number of the recipients who unsubscribed by the link of the e-mail. `0` for an SMS or a push notification
+                            campaign.
+                        id_form:
+                          $ref: '#/components/schemas/RsMailFormSid'
+                          description: 'Channel of the campaign. One of [RsMailFormSid](#/components/schemas/RsMailFormSid) constants.'
+                        id_status:
+                          $ref: '#/components/schemas/Wl.Mail.Campaign.MailCampaignStatusSid'
+                          description: 'Status of the campaign. One of [MailCampaignStatusSid](#/components/schemas/Wl.Mail.Campaign.MailCampaignStatusSid) constants.'
+                        k_mail_pattern_live:
+                          type: string
+                          description: 'Key of the campaign.'
+                        text_subject:
+                          type: string
+                          description: |-
+                            Subject of the campaign as it is stored, the merge tags not replaced. It may be empty, above all for an SMS
+                            or a push notification campaign.
+                        text_title:
+                          type: string
+                          description: 'Name of the campaign.'
+                        uid_create:
+                          type:
+                            - string
+                            - 'null'
+                          description: |-
+                            Key of the user who created the campaign.
+
+                            `null` if the campaign was created by the system, or the user does not exist any more.
+                      required:
+                        - dtl_create
+                        - dtl_send
+                        - i_bounced
+                        - i_click_total
+                        - i_click_unique
+                        - i_delivered
+                        - i_fail
+                        - i_open
+                        - i_recipient
+                        - i_unsubscribe
+                        - id_form
+                        - id_status
+                        - k_mail_pattern_live
+                        - text_subject
+                        - text_title
+                        - uid_create
+                required:
+                  - a_campaign
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Lists the campaigns of the business created in the range of the dates.'
+      description: |-
+        Every campaign comes with its channel, status, dates, creator and counts of the messages, the same as the
+        "Marketing Campaigns" report shows. The counts are computed at the moment of the call. A campaign without a
+        name is not listed, and the SMS and push notification campaigns are listed only while the business has an
+        active "Marketing Suite" subscription. The current user must be an active staff member of the business with
+        the access to the reports of the campaigns.
+      tags:
+        - Notifications
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: dl_end
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+          description: |-
+            Last day of the range of the dates of creation of the campaigns, in the time zone of the business.
+
+            Required. A malformed date and a date before [CampaignListApi::$dl_start](/Wl/Mail/Campaign/CampaignList.json) are refused.
+        -
+          name: dl_start
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+          description: |-
+            First day of the range of the dates of creation of the campaigns, in the time zone of the business.
+
+            Required. A malformed date is refused.
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Key of the business whose campaigns to list.'
+        -
+          name: text_search
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            Part of the name of the campaign to search, the case ignored.
+
+            At most 64 bytes. An empty string to list the campaigns with any name.
       x-instance-get-key: k_business
       x-rate-limit:
         -
@@ -72985,6 +73598,26 @@ paths:
                             Returned only to staff members with backend access to the business, absent for other users.
                           additionalProperties:
                             type: string
+                        a_makeup_class:
+                          type: object
+                          description: |-
+                            The classes and events whose sessions a client can book as a make-up of this class or event.
+                            Inactive and removed classes and events are listed too.
+                            An empty array if make-ups are off.
+                            Returned only to staff members with backend access to the business, absent for other users.
+                            Each element has the next structure:
+                          properties:
+                            k_class:
+                              type: string
+                              description: 'The key of the class or event.'
+                            text_title:
+                              type:
+                                - string
+                                - 'null'
+                              description: 'The title of the class or event. `null` if the class or event has no title.'
+                          required:
+                            - k_class
+                            - text_title
                         a_member_group_restriction:
                           type: object
                           description: |-
@@ -72995,6 +73628,67 @@ paths:
                             Returned only to staff members with backend access to the business, absent for other users.
                           additionalProperties:
                             type: string
+                        a_notification_confirmation:
+                          type: object
+                          description: |-
+                            The custom confirmation of a booking of the class, as the notifications of the class setup show it.
+                            For an event it is the confirmation of an order of tickets for a ticketed event, the confirmation of a
+                            booking of a session for a non-block event, and the confirmation of a booking for a block event.
+                            Returned only to staff members with backend access to the business, absent for other users.
+                          properties:
+                            is_active:
+                              type: boolean
+                              description: '`true` if the class has its own active template of this notification, `false` otherwise.'
+                            is_mail:
+                              type: boolean
+                              description: |-
+                                `true` if the own template of the class is sent by email, `false` otherwise or if the class has no own
+                                template.
+                            is_push:
+                              type: boolean
+                              description: |-
+                                `true` if the own template of the class is sent as a push notification, `false` otherwise or if the class has
+                                no own template.
+                            is_sms:
+                              type: boolean
+                              description: |-
+                                `true` if the own template of the class is sent by SMS, `false` otherwise or if the class has no own
+                                template.
+                          required:
+                            - is_active
+                            - is_mail
+                            - is_push
+                            - is_sms
+                        a_notification_reminder:
+                          type: object
+                          description: |-
+                            The custom reminder of a visit to the class, as the notifications of the class setup show it.
+                            For an event it is the reminder of the event.
+                            Returned only to staff members with backend access to the business, absent for other users.
+                          properties:
+                            is_active:
+                              type: boolean
+                              description: '`true` if the class has its own active template of this notification, `false` otherwise.'
+                            is_mail:
+                              type: boolean
+                              description: |-
+                                `true` if the own template of the class is sent by email, `false` otherwise or if the class has no own
+                                template.
+                            is_push:
+                              type: boolean
+                              description: |-
+                                `true` if the own template of the class is sent as a push notification, `false` otherwise or if the class has
+                                no own template.
+                            is_sms:
+                              type: boolean
+                              description: |-
+                                `true` if the own template of the class is sent by SMS, `false` otherwise or if the class has no own
+                                template.
+                          required:
+                            - is_active
+                            - is_mail
+                            - is_push
+                            - is_sms
                         a_search_tag:
                           type: object
                           description: 'Tags for quick search.'
@@ -73070,17 +73764,50 @@ paths:
                           type: integer
                           format: int32
                           description: 'The maximum age restriction (years).'
+                        i_makeup_cap:
+                          type: integer
+                          format: int32
+                          description: |-
+                            The number of make-up sessions that a client may take, from `0` to `100`.
+
+                            While make-ups are on, `0` means as many make-up sessions as the client missed.
+                            `0` when make-ups are off.
+                            Returned only to staff members with backend access to the business, absent for other users.
                         id_bookable:
                           $ref: '#/components/schemas/Wl.Service.BookableSid'
                           description: |-
                             How the class can be booked online by clients. One of [BookableSid](#/components/schemas/Wl.Service.BookableSid) constants.
                             Returned only to staff members with backend access to the business, absent for other users.
+                        id_pay_require:
+                          $ref: '#/components/schemas/Wl.Classes.RequirePaySid'
+                          description: |-
+                            The purchase rule of the class or the event: how clients pay for a booking. One of [RequirePaySid](#/components/schemas/Wl.Classes.RequirePaySid)
+                            constants.
+                            This is the stored value. The class setup form offers the deposit only for events. When the business has no
+                            merchant for its currency, the class setup form shows only the payment at the visit, whatever is stored.
                         is_age_public:
                           type: boolean
                           description: 'Determines whether age restriction exist and should be taken into account prior to booking this class/event.'
                         is_bookable:
                           type: boolean
                           description: 'Determines whether clients can book the class or event online.'
+                        is_client_notification:
+                          type: boolean
+                          description: |-
+                            The client notification switch of the class: `true` if it is on, `false` if it is off, and then the reminders
+                            of the class are not sent to clients.
+                            Returned only to staff members with backend access to the business, absent for other users.
+                        is_deposit_percent:
+                          type: boolean
+                          description: |-
+                            `true` if the deposit in `m_deposit` is a percent of the price, `false` if it is an amount of money.
+                            This is the stored value, returned whatever the purchase rule in `id_pay_require` is.
+                        is_makeup:
+                          type: boolean
+                          description: |-
+                            `true` if make-up sessions are allowed for the class or event: it has at least one class or event in
+                            `a_makeup_class`. `false` otherwise.
+                            Returned only to staff members with backend access to the business, absent for other users.
                         is_online_private:
                           type: boolean
                           description: |-
@@ -73118,6 +73845,14 @@ paths:
                           description: |-
                             Promotion key of the default promotion to use when paying for the class.
                             `null` if no promotion is selected.
+                        m_deposit:
+                          type:
+                            - string
+                            - 'null'
+                          description: |-
+                            The deposit that clients leave to book the class or the event: a percent of the price or an amount of money,
+                            as `is_deposit_percent` says. This is the stored value; `0.00` if no deposit is stored.
+                            `null` if the purchase rule in `id_pay_require` is not [RequirePaySid::DEPOSIT](#/components/schemas/Wl.Classes.RequirePaySid).
                         m_price:
                           type: string
                           description: 'Drop In price, if the class allows payment for one visit.'
@@ -73149,8 +73884,10 @@ paths:
                         - i_age_to
                         - i_age_to_month
                         - i_age_to_year
+                        - id_pay_require
                         - is_age_public
                         - is_bookable
+                        - is_deposit_percent
                         - is_online_private
                         - is_promotion_client
                         - is_promotion_only
@@ -73160,6 +73897,7 @@ paths:
                         - is_event
                         - k_class
                         - k_promotion_default
+                        - m_deposit
                         - m_price
                         - show_special_instructions
                         - xml_description
@@ -160950,6 +161688,105 @@ paths:
         -
           limit: 200000
           period: 3600
+  /Wl/Integration/GoHighLevel/Location/LocationList.json:
+    get:
+      operationId: Wl.Integration.GoHighLevel.Location.LocationList.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_location:
+                    type: array
+                    description: |-
+                      The locations of the business, in the order of the setup page of the `GoHighLevel` integration: the connected
+                      locations first, then the others, each group in the descending order of the titles of the locations.
+                    items:
+                      type: object
+                      properties:
+                        dtu_connect:
+                          type:
+                            - string
+                            - 'null'
+                          description: |-
+                            Date and time in UTC when the location was connected to `GoHighLevel` for the first time.
+                            `null` if the location is not connected.
+                        dtu_refresh:
+                          type:
+                            - string
+                            - 'null'
+                          description: |-
+                            Date and time in UTC when the token of the location was changed for the last time.
+                            `null` if the location is not connected, or if its token was not changed since the connection.
+                        is_connected:
+                          type: boolean
+                          description: '`true` if the location is connected to `GoHighLevel`, `false` otherwise.'
+                        k_location:
+                          type: string
+                          description: 'Location key.'
+                        text_account:
+                          type:
+                            - string
+                            - 'null'
+                          description: 'Name of the `GoHighLevel` account of the location. `null` if the location is not connected.'
+                        text_location:
+                          type: string
+                          description: 'Title of the location.'
+                        text_location_id:
+                          type:
+                            - string
+                            - 'null'
+                          description: |-
+                            `GoHighLevel` location ID given when the location was connected. `null` if the location is not
+                            connected.
+                      required:
+                        - dtu_connect
+                        - dtu_refresh
+                        - is_connected
+                        - k_location
+                        - text_account
+                        - text_location
+                        - text_location_id
+                required:
+                  - a_location
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Gets the `GoHighLevel` connection of every location of the business.'
+      description: |-
+        Returns every active location of the business, or of the franchisees of a franchisor, with its connection
+        data: the dates of the connection and of the last change of the token, the name of the `GoHighLevel` account
+        and the `GoHighLevel` location ID. Neither a token nor the result of a synchronization is returned. The caller
+        must be allowed to manage the `GoHighLevel` integration of the business.
+      tags:
+        - Integrations
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_business
+          in: query
+          required: true
+          schema:
+            type: string
+          description: 'Business key.'
+      x-instance-get-key: k_business
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
   /Wl/Skin/Application/Resource/ApplicationResourceMaterial.json:
     post:
       operationId: Wl.Skin.Application.Resource.ApplicationResourceMaterial.post
@@ -181739,6 +182576,245 @@ components:
         - '`FitCircle`.'
         - '`FitPassport Discovery Pass`.'
         - 'Gym Pass.'
+    Thoth.WlPay.Transaction.Status.PayTransactionStatusSid:
+      type: integer
+      format: int32
+      description: |-
+        Payment transaction statuses.
+
+        Last used ID: 15.
+
+        Values:
+        - 8 (`AUTHORIZE_ACTIVE`): The authorization or store transaction is being performed now.
+        - 10 (`AUTHORIZE_ERROR`): Authorization or store transaction is completed with errors.
+        - 9 (`AUTHORIZE_OK`): Authorization or store transaction is completed successfully.
+        - 1 (`PURCHASE_ACTIVE`): The transaction is being performed now.
+        - 3 (`PURCHASE_ERROR`): Transaction is completed with errors.
+        - 15 (`PURCHASE_FAILED`): Transaction is completed successfully, but the purchase wasn't finished (failed by a temporary error).
+          The purchase was stuck in [RsPurchaseStatusSid::PAY](#/components/schemas/RsPurchaseStatusSid) state.
+
+          **Important note** Used only for indexation data for the reports.
+        - 2 (`PURCHASE_OK`): Transaction is completed successfully.
+        - 14 (`PURCHASE_OK_HIDDEN`): Transaction is completed successfully, but should be hidden from reports.
+
+          This status is set only in specific cases during import.
+        - 11 (`PURCHASE_WAIT`): We are waiting when financial institution (e.g. bank) will process our transaction. For example, cheques or bank
+          account transactions can be processed not immediately but after some time (e.g. 3-4 days).
+        - 5 (`REFUND_ACTIVE`): Transaction is being refunded now, and previous status was successful payment.
+        - 13 (`REFUND_ACTIVE_WAIT`): Transaction is being refunded now.
+
+          Exactly the same as [RsPayTransactionStatusSid::REFUND_ACTIVE](#/components/schemas/RsPayTransactionStatusSid), but set if previous status was
+          [RsPayTransactionStatusSid::PURCHASE_WAIT](#/components/schemas/RsPayTransactionStatusSid). In a case of error during refund, this status is changed to
+          [RsPayTransactionStatusSid::PURCHASE_WAIT](#/components/schemas/RsPayTransactionStatusSid).
+        - 6 (`REFUND_ERROR`): Refund operation has failed.
+
+          This status should be treated exactly like [RsPayTransactionStatusSid::PURCHASE_OK](#/components/schemas/RsPayTransactionStatusSid): we've received money
+          successfully, and did not refund or void transaction.
+
+          The difference is that we've tried to refund a successful transaction.
+
+          **Important note** If a transaction is refunded partially, it will stay in
+          [RsPayTransactionStatusSid::REFUND_PARTIAL](#/components/schemas/RsPayTransactionStatusSid) even after an unsuccessful attempt to refund more.
+        - 4 (`REFUND_FULL`): Transaction was refunded fully.
+
+          Note that in contrast to REFUND_PARTIAL, there are no items stored in `rs_pay_transaction_refund` table for
+          transactions in REFUND_FULL status.
+        - 7 (`REFUND_PARTIAL`): Transaction was refunded partially.
+
+          This status is set when there is an amount in a transaction that is not refunded.
+        - 12 (`VOID`): Transaction was refunded fully and purchase has been cancelled.
+
+          Void is a type of refund with set of limits. The main difference between refund and void is, that during refund we
+          can cancel transaction before it was settled or we can return money that we have already got. During void of the
+          transaction we cannot return money, we can only cancel transaction if it has not been settled yet.
+
+          This is important because returning of the money is connected to the bank commissions and cancelling the
+          transaction is a free option. That's why this is two different ways to cancel purchase.
+
+          The voided transaction is a transaction that never exists. This also means that purchase that is connected to the
+          voided transaction should be always erased.
+
+          Voiding transaction has sets of limits:<ul>
+            <li>transaction should not be settled;</li>
+            <li>transaction should not be from internal account balance;</li>
+            <li>transaction should be single in the purchase.</li>
+          </ul>
+      enum:
+        - 8
+        - 10
+        - 9
+        - 1
+        - 3
+        - 15
+        - 2
+        - 14
+        - 11
+        - 5
+        - 13
+        - 6
+        - 4
+        - 7
+        - 12
+      x-enum-varnames:
+        - AUTHORIZE_ACTIVE
+        - AUTHORIZE_ERROR
+        - AUTHORIZE_OK
+        - PURCHASE_ACTIVE
+        - PURCHASE_ERROR
+        - PURCHASE_FAILED
+        - PURCHASE_OK
+        - PURCHASE_OK_HIDDEN
+        - PURCHASE_WAIT
+        - REFUND_ACTIVE
+        - REFUND_ACTIVE_WAIT
+        - REFUND_ERROR
+        - REFUND_FULL
+        - REFUND_PARTIAL
+        - VOID
+      x-enum-descriptions:
+        - 'The authorization or store transaction is being performed now.'
+        - 'Authorization or store transaction is completed with errors.'
+        - 'Authorization or store transaction is completed successfully.'
+        - 'The transaction is being performed now.'
+        - 'Transaction is completed with errors.'
+        - |-
+          Transaction is completed successfully, but the purchase wasn't finished (failed by a temporary error).
+          The purchase was stuck in {@link \RsPurchaseStatusSid::PAY} state.
+
+          **Important note** Used only for indexation data for the reports.
+        - 'Transaction is completed successfully.'
+        - |-
+          Transaction is completed successfully, but should be hidden from reports.
+
+          This status is set only in specific cases during import.
+        - |-
+          We are waiting when financial institution (e.g. bank) will process our transaction. For example, cheques or bank
+          account transactions can be processed not immediately but after some time (e.g. 3-4 days).
+        - 'Transaction is being refunded now, and previous status was successful payment.'
+        - |-
+          Transaction is being refunded now.
+
+          Exactly the same as {@link \RsPayTransactionStatusSid::REFUND_ACTIVE}, but set if previous status was
+          {@link \RsPayTransactionStatusSid::PURCHASE_WAIT}. In a case of error during refund, this status is changed to
+          {@link \RsPayTransactionStatusSid::PURCHASE_WAIT}.
+        - |-
+          Refund operation has failed.
+
+          This status should be treated exactly like {@link \RsPayTransactionStatusSid::PURCHASE_OK}: we've received money
+          successfully, and did not refund or void transaction.
+
+          The difference is that we've tried to refund a successful transaction.
+
+          **Important note** If a transaction is refunded partially, it will stay in
+          {@link \RsPayTransactionStatusSid::REFUND_PARTIAL} even after an unsuccessful attempt to refund more.
+        - |-
+          Transaction was refunded fully.
+
+          Note that in contrast to REFUND_PARTIAL, there are no items stored in `rs_pay_transaction_refund` table for
+          transactions in REFUND_FULL status.
+        - |-
+          Transaction was refunded partially.
+
+          This status is set when there is an amount in a transaction that is not refunded.
+        - |-
+          Transaction was refunded fully and purchase has been cancelled.
+
+          Void is a type of refund with set of limits. The main difference between refund and void is, that during refund we
+          can cancel transaction before it was settled or we can return money that we have already got. During void of the
+          transaction we cannot return money, we can only cancel transaction if it has not been settled yet.
+
+          This is important because returning of the money is connected to the bank commissions and cancelling the
+          transaction is a free option. That's why this is two different ways to cancel purchase.
+
+          The voided transaction is a transaction that never exists. This also means that purchase that is connected to the
+          voided transaction should be always erased.
+
+          Voiding transaction has sets of limits:<ul>
+            <li>transaction should not be settled;</li>
+            <li>transaction should not be from internal account balance;</li>
+            <li>transaction should be single in the purchase.</li>
+          </ul>
+    Wl.Login.Coupon.PointOfRedemptionSid:
+      type:
+        - integer
+        - 'null'
+      format: int32
+      description: |-
+        List of point of redemptions.
+
+        Last ID: 3.
+
+        Values:
+        - 1 (`CLIENT_PROFILE`): If gift card got redeemed at the client's profile.
+        - 2 (`ONLINE_STORE`): If gift card got redeemed at the online store in the staff’s backend, Client Web App, Achieve App, or Elevate App.
+      enum:
+        - 1
+        - 2
+      x-enum-varnames:
+        - CLIENT_PROFILE
+        - ONLINE_STORE
+      x-enum-descriptions:
+        - "If gift card got redeemed at the client's profile."
+        - 'If gift card got redeemed at the online store in the staff’s backend, Client Web App, Achieve App, or Elevate App.'
+    Wl.Report.Filter.GiftCard.Redemption.CouponStatusSid:
+      type: integer
+      format: int32
+      description: |-
+        Redemption status of the gift card.
+
+        Values:
+        - 3 (`DEACTIVATED`): Redemption date is null and is not active.
+        - 4 (`EXPIRED`): Redemption date is null and end date is before today.
+        - 5 (`NOT_REDEEMED`): Redemption date is null and end date is today or after.
+        - 1 (`REDEEMED`): Redemption date is not null.
+      enum:
+        - 3
+        - 4
+        - 5
+        - 1
+      x-enum-varnames:
+        - DEACTIVATED
+        - EXPIRED
+        - NOT_REDEEMED
+        - REDEEMED
+      x-enum-descriptions:
+        - 'Redemption date is null and is not active.'
+        - 'Redemption date is null and end date is before today.'
+        - 'Redemption date is null and end date is today or after.'
+        - 'Redemption date is not null.'
+    Wl.Coupon.TypeSid:
+      type: integer
+      format: int32
+      description: |-
+        List of possible types of Gift Cards.
+
+        Values:
+        - 2 (`AMOUNT`): Amount Gift Card.
+          Only one card of this type can be created in one business.
+        - 1 (`COMPONENT`): Product Gift Card.
+          Many cards of this type can be created in one business.
+          Each card contains list of products.
+        - 3 (`QUICK`): Quick Gift Card.
+          Only one card of this type can be created in one business.
+      enum:
+        - 2
+        - 1
+        - 3
+      x-enum-varnames:
+        - AMOUNT
+        - COMPONENT
+        - QUICK
+      x-enum-descriptions:
+        - |-
+          Amount Gift Card.
+          Only one card of this type can be created in one business.
+        - |-
+          Product Gift Card.
+          Many cards of this type can be created in one business.
+          Each card contains list of products.
+        - |-
+          Quick Gift Card.
+          Only one card of this type can be created in one business.
     Wl.Login.Type.ClientTypeSid:
       type: integer
       format: int32
@@ -183077,6 +184153,66 @@ components:
         - 'SMS has been sent.'
         - 'SMS has been sent, but the carrier has reported that it was not delivered.'
         - 'Unknown status.'
+    RsMailFormSid:
+      type: integer
+      format: int32
+      description: |-
+        List of mail form modes.
+
+        Last used ID: 5
+
+        Values:
+        - 1 (`ALL`): Form with all mail models. Means that you can manage mail, sms, postcard on the one form.
+        - 2 (`MAIL`): Form with mail model. Only mail form will be shown.
+        - 4 (`POSTCARD`): Form with postcard model. Only postcard form will be shown.
+        - 5 (`PUSH`): Form with push notification model.
+        - 3 (`SMS`): Form with sms  model. Only sms form will be shown.
+      enum:
+        - 1
+        - 2
+        - 4
+        - 5
+        - 3
+      x-enum-varnames:
+        - ALL
+        - MAIL
+        - POSTCARD
+        - PUSH
+        - SMS
+      x-enum-descriptions:
+        - 'Form with all mail models. Means that you can manage mail, sms, postcard on the one form.'
+        - 'Form with mail model. Only mail form will be shown.'
+        - 'Form with postcard model. Only postcard form will be shown.'
+        - 'Form with push notification model.'
+        - 'Form with sms  model. Only sms form will be shown.'
+    Wl.Mail.Campaign.MailCampaignStatusSid:
+      type: integer
+      format: int32
+      description: |-
+        Possible statuses of the mail campaigns.
+
+        Last ID: 4
+
+        Values:
+        - 4 (`BOUNCED`): Email campaign is sent but has no successfully delivered emails.
+        - 3 (`FAIL`): Email campaign is sent but all emails are not delivered due to mail server errors.
+        - 2 (`FUTURE`): Email campaign will be sent in the future.
+        - 1 (`PAST`): Email campaign is sent.
+      enum:
+        - 4
+        - 3
+        - 2
+        - 1
+      x-enum-varnames:
+        - BOUNCED
+        - FAIL
+        - FUTURE
+        - PAST
+      x-enum-descriptions:
+        - 'Email campaign is sent but has no successfully delivered emails.'
+        - 'Email campaign is sent but all emails are not delivered due to mail server errors.'
+        - 'Email campaign will be sent in the future.'
+        - 'Email campaign is sent.'
     Wl.Business.Policy.BlameSid:
       type: integer
       format: int32
@@ -185676,39 +186812,6 @@ components:
         - 'Purchase option available for all clients.'
         - 'Purchase option introductory offer, available for new clients only.'
         - 'Purchase option available for clients with special login type or member group.'
-    Wl.Coupon.TypeSid:
-      type: integer
-      format: int32
-      description: |-
-        List of possible types of Gift Cards.
-
-        Values:
-        - 2 (`AMOUNT`): Amount Gift Card.
-          Only one card of this type can be created in one business.
-        - 1 (`COMPONENT`): Product Gift Card.
-          Many cards of this type can be created in one business.
-          Each card contains list of products.
-        - 3 (`QUICK`): Quick Gift Card.
-          Only one card of this type can be created in one business.
-      enum:
-        - 2
-        - 1
-        - 3
-      x-enum-varnames:
-        - AMOUNT
-        - COMPONENT
-        - QUICK
-      x-enum-descriptions:
-        - |-
-          Amount Gift Card.
-          Only one card of this type can be created in one business.
-        - |-
-          Product Gift Card.
-          Many cards of this type can be created in one business.
-          Each card contains list of products.
-        - |-
-          Quick Gift Card.
-          Only one card of this type can be created in one business.
     Wl.Shop.Product.PurchaseRestrictionSid:
       type:
         - integer
@@ -188786,34 +189889,6 @@ components:
         - Round.
         - Sector.
         - Rectangle.
-    RsMailFormSid:
-      type: integer
-      format: int32
-      description: |-
-        List of mail form modes.
-
-        Last used ID: 5
-
-        Values:
-        - 1 (`ALL`): Form with all mail models. Means that you can manage mail, sms, postcard on the one form.
-        - 2 (`MAIL`): Form with mail model. Only mail form will be shown.
-        - 5 (`PUSH`): Form with push notification model.
-        - 3 (`SMS`): Form with sms  model. Only sms form will be shown.
-      enum:
-        - 1
-        - 2
-        - 5
-        - 3
-      x-enum-varnames:
-        - ALL
-        - MAIL
-        - PUSH
-        - SMS
-      x-enum-descriptions:
-        - 'Form with all mail models. Means that you can manage mail, sms, postcard on the one form.'
-        - 'Form with mail model. Only mail form will be shown.'
-        - 'Form with push notification model.'
-        - 'Form with sms  model. Only sms form will be shown.'
     RsMailGroupSid:
       type: integer
       format: int32
