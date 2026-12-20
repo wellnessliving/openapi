@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261218072457
+  version: 1.1.20261220150011
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -42062,7 +42062,7 @@ paths:
                         type: string
                         description: |-
                           Name of the staff member. For a request from the back office of the business, the full first and last name,
-                            for example `Anne Smith`. Otherwise in the form that the business shows to clients (the setting of the
+                            for example `Alice Smith`. Otherwise in the form that the business shows to clients (the setting of the
                             business, one of [StaffNameSid](#/components/schemas/Wl.Schedule.Design.StaffNameSid) constants).
                           <p>Empty if no staff assigned.</p>
                     required:
@@ -42104,7 +42104,7 @@ paths:
                         type: string
                         description: |-
                           Name of the staff member. For a request from the back office of the business, the full first and last name,
-                            for example `Anne Smith`. Otherwise in the form that the business shows to clients (the setting of the
+                            for example `Alice Smith`. Otherwise in the form that the business shows to clients (the setting of the
                             business, one of [StaffNameSid](#/components/schemas/Wl.Schedule.Design.StaffNameSid) constants).
                           <p>Empty if no staff assigned.</p>
                     required:
@@ -100097,7 +100097,8 @@ paths:
         own confirmed bookings of the same service are excluded.
 
         With a list of assets (`a_resource`) instead of a service or an asset, `dt_next` is the first day, from
-        `dt_date`, when at least one listed asset can be booked, for `i_duration` when it is set.
+        `dt_date`, when at least one listed asset can be booked, for `i_duration` when it is set. For a client, the day
+        is inside the booking window of the listed assets.
       tags:
         - Appointments
       parameters:
@@ -101320,7 +101321,8 @@ paths:
         own confirmed bookings of the same service are excluded.
 
         With a list of assets (`a_resource`) instead of a service or an asset, `dt_next` is the first day, from
-        `dt_date`, when at least one listed asset can be booked, for `i_duration` when it is set.
+        `dt_date`, when at least one listed asset can be booked, for `i_duration` when it is set. For a client, the day
+        is inside the booking window of the listed assets.
       tags:
         - Appointments
       parameters:
@@ -101631,7 +101633,7 @@ paths:
                               of [StaffNameSid](#/components/schemas/Wl.Schedule.Design.StaffNameSid) constants).
                             <p>When [ListApi::$id_role](/Wl/Appointment/Book/Staff/List.json) is [LoginRoleSid::STAFF](#/components/schemas/Wl.Login.LoginRoleSid) and the current user has the access to the
                               back office of the business, the full first and last name of the staff member, for example
-                              `Anne Smith`.</p>
+                              `Alice Smith`.</p>
                         uid:
                           type: string
                           description: 'UID of the staff member.'
@@ -101682,14 +101684,14 @@ paths:
       summary: 'Retrieves an information about staff members for the current service.'
       description: |-
         Returns the list of staff members who can perform the specified service at the given location
-         on the specified date and time. Each entry includes the staff member's name, image, gender,
-         and availability. An 'any staff' option is included when the service allows random staff assignment.
+        on the specified date and time. Each entry includes the staff member's name, image, gender,
+        and availability. An 'any staff' option is included when the service allows random staff assignment.
 
         When [ListApi::$is_dt_next](/Wl/Appointment/Book/Staff/List.json) is `true` and [ListApi::$dt_date](/Wl/Appointment/Book/Staff/List.json) is passed, the list holds the staff
-         members who can perform the service at the location, whatever [ListApi::$is_unavailable](/Wl/Appointment/Book/Staff/List.json) says, and no
-         staff member is left out for being unavailable. Each entry then gets `dt_next`, the next time when the staff
-         member can be booked, found with the add-ons of [ListApi::$s_product](/Wl/Appointment/Book/Staff/List.json). That search ignores
-         [ListApi::$i_duration_custom](/Wl/Appointment/Book/Staff/List.json) and [ListApi::$k_appointment_ignore](/Wl/Appointment/Book/Staff/List.json).
+        members who can perform the service at the location, whatever [ListApi::$is_unavailable](/Wl/Appointment/Book/Staff/List.json) says, and no
+        staff member is left out for being unavailable. Each entry then gets `dt_next`, the next time when the staff
+        member can be booked, found with the add-ons of [ListApi::$s_product](/Wl/Appointment/Book/Staff/List.json). That search ignores
+        [ListApi::$i_duration_custom](/Wl/Appointment/Book/Staff/List.json) and [ListApi::$k_appointment_ignore](/Wl/Appointment/Book/Staff/List.json).
       tags:
         - Appointments
       parameters:
@@ -101737,8 +101739,8 @@ paths:
             Whether to find the next time when every staff member can be booked.
 
             `true` together with a non-empty [ListApi::$dt_date](/Wl/Appointment/Book/Staff/List.json) turns the search on. Then the list holds every staff
-              member who can conduct the service at the location, whatever [ListApi::$is_unavailable](/Wl/Appointment/Book/Staff/List.json) says, no staff
-              member is left out for being unavailable, and every element of [ListApi::$a_staff](/Wl/Appointment/Book/Staff/List.json) gets `dt_next`.
+            member who can conduct the service at the location, whatever [ListApi::$is_unavailable](/Wl/Appointment/Book/Staff/List.json) says, no staff
+            member is left out for being unavailable, and every element of [ListApi::$a_staff](/Wl/Appointment/Book/Staff/List.json) gets `dt_next`.
             `false` to return the list without this search. Without [ListApi::$dt_date](/Wl/Appointment/Book/Staff/List.json) this field changes nothing.
         -
           name: is_unavailable
@@ -101793,8 +101795,8 @@ paths:
             Add-ons of the service, as a JSON array of the keys of the add-on options, for example `["15","27"]`.
 
             Read only when [ListApi::$is_dt_next](/Wl/Appointment/Book/Staff/List.json) is `true` and [ListApi::$dt_date](/Wl/Appointment/Book/Staff/List.json) is passed: then the duration
-              of these add-ons counts in `dt_next`, `is_available`, `is_daily_limit` and `is_wait_list` of
-              [ListApi::$a_staff](/Wl/Appointment/Book/Staff/List.json). An empty string means no add-ons. At most 1000 characters.
+            of these add-ons counts in `dt_next`, `is_available`, `is_daily_limit` and `is_wait_list` of
+            [ListApi::$a_staff](/Wl/Appointment/Book/Staff/List.json). An empty string means no add-ons. At most 1000 characters.
         -
           name: uid
           in: query
@@ -101887,7 +101889,7 @@ paths:
                               of [StaffNameSid](#/components/schemas/Wl.Schedule.Design.StaffNameSid) constants).
                             <p>When [ListApi::$id_role](/Wl/Appointment/Book/Staff/List.json) is [LoginRoleSid::STAFF](#/components/schemas/Wl.Login.LoginRoleSid) and the current user has the access to the
                               back office of the business, the full first and last name of the staff member, for example
-                              `Anne Smith`.</p>
+                              `Alice Smith`.</p>
                         uid:
                           type: string
                           description: 'UID of the staff member.'
@@ -101938,14 +101940,14 @@ paths:
       summary: 'Retrieves an information about staff members for the current service.'
       description: |-
         Returns the list of staff members who can perform the specified service at the given location
-         on the specified date and time. Each entry includes the staff member's name, image, gender,
-         and availability. An 'any staff' option is included when the service allows random staff assignment.
+        on the specified date and time. Each entry includes the staff member's name, image, gender,
+        and availability. An 'any staff' option is included when the service allows random staff assignment.
 
         When [ListApi::$is_dt_next](/Wl/Appointment/Book/Staff/List.json) is `true` and [ListApi::$dt_date](/Wl/Appointment/Book/Staff/List.json) is passed, the list holds the staff
-         members who can perform the service at the location, whatever [ListApi::$is_unavailable](/Wl/Appointment/Book/Staff/List.json) says, and no
-         staff member is left out for being unavailable. Each entry then gets `dt_next`, the next time when the staff
-         member can be booked, found with the add-ons of [ListApi::$s_product](/Wl/Appointment/Book/Staff/List.json). That search ignores
-         [ListApi::$i_duration_custom](/Wl/Appointment/Book/Staff/List.json) and [ListApi::$k_appointment_ignore](/Wl/Appointment/Book/Staff/List.json).
+        members who can perform the service at the location, whatever [ListApi::$is_unavailable](/Wl/Appointment/Book/Staff/List.json) says, and no
+        staff member is left out for being unavailable. Each entry then gets `dt_next`, the next time when the staff
+        member can be booked, found with the add-ons of [ListApi::$s_product](/Wl/Appointment/Book/Staff/List.json). That search ignores
+        [ListApi::$i_duration_custom](/Wl/Appointment/Book/Staff/List.json) and [ListApi::$k_appointment_ignore](/Wl/Appointment/Book/Staff/List.json).
       tags:
         - Appointments
       parameters:
@@ -102005,8 +102007,8 @@ paths:
             Whether to find the next time when every staff member can be booked.
 
             `true` together with a non-empty [ListApi::$dt_date](/Wl/Appointment/Book/Staff/List.json) turns the search on. Then the list holds every staff
-              member who can conduct the service at the location, whatever [ListApi::$is_unavailable](/Wl/Appointment/Book/Staff/List.json) says, no staff
-              member is left out for being unavailable, and every element of [ListApi::$a_staff](/Wl/Appointment/Book/Staff/List.json) gets `dt_next`.
+            member who can conduct the service at the location, whatever [ListApi::$is_unavailable](/Wl/Appointment/Book/Staff/List.json) says, no staff
+            member is left out for being unavailable, and every element of [ListApi::$a_staff](/Wl/Appointment/Book/Staff/List.json) gets `dt_next`.
             `false` to return the list without this search. Without [ListApi::$dt_date](/Wl/Appointment/Book/Staff/List.json) this field changes nothing.
         -
           name: is_unavailable
@@ -102061,8 +102063,8 @@ paths:
             Add-ons of the service, as a JSON array of the keys of the add-on options, for example `["15","27"]`.
 
             Read only when [ListApi::$is_dt_next](/Wl/Appointment/Book/Staff/List.json) is `true` and [ListApi::$dt_date](/Wl/Appointment/Book/Staff/List.json) is passed: then the duration
-              of these add-ons counts in `dt_next`, `is_available`, `is_daily_limit` and `is_wait_list` of
-              [ListApi::$a_staff](/Wl/Appointment/Book/Staff/List.json). An empty string means no add-ons. At most 1000 characters.
+            of these add-ons counts in `dt_next`, `is_available`, `is_daily_limit` and `is_wait_list` of
+            [ListApi::$a_staff](/Wl/Appointment/Book/Staff/List.json). An empty string means no add-ons. At most 1000 characters.
         -
           name: uid
           in: query
@@ -102153,7 +102155,7 @@ paths:
                               of [StaffNameSid](#/components/schemas/Wl.Schedule.Design.StaffNameSid) constants).
                             <p>When [ListApi::$id_role](/Wl/Appointment/Book/Staff/List.json) is [LoginRoleSid::STAFF](#/components/schemas/Wl.Login.LoginRoleSid) and the current user has the access to the
                               back office of the business, the full first and last name of the staff member, for example
-                              `Anne Smith`.</p>
+                              `Alice Smith`.</p>
                         uid:
                           type: string
                           description: 'UID of the staff member.'
@@ -102204,14 +102206,14 @@ paths:
       summary: 'Retrieves an information about staff members for the current service.'
       description: |-
         Returns the list of staff members who can perform the specified service at the given location
-         on the specified date and time. Each entry includes the staff member's name, image, gender,
-         and availability. An 'any staff' option is included when the service allows random staff assignment.
+        on the specified date and time. Each entry includes the staff member's name, image, gender,
+        and availability. An 'any staff' option is included when the service allows random staff assignment.
 
         When [ListApi::$is_dt_next](/Wl/Appointment/Book/Staff/List.json) is `true` and [ListApi::$dt_date](/Wl/Appointment/Book/Staff/List.json) is passed, the list holds the staff
-         members who can perform the service at the location, whatever [ListApi::$is_unavailable](/Wl/Appointment/Book/Staff/List.json) says, and no
-         staff member is left out for being unavailable. Each entry then gets `dt_next`, the next time when the staff
-         member can be booked, found with the add-ons of [ListApi::$s_product](/Wl/Appointment/Book/Staff/List.json). That search ignores
-         [ListApi::$i_duration_custom](/Wl/Appointment/Book/Staff/List.json) and [ListApi::$k_appointment_ignore](/Wl/Appointment/Book/Staff/List.json).
+        members who can perform the service at the location, whatever [ListApi::$is_unavailable](/Wl/Appointment/Book/Staff/List.json) says, and no
+        staff member is left out for being unavailable. Each entry then gets `dt_next`, the next time when the staff
+        member can be booked, found with the add-ons of [ListApi::$s_product](/Wl/Appointment/Book/Staff/List.json). That search ignores
+        [ListApi::$i_duration_custom](/Wl/Appointment/Book/Staff/List.json) and [ListApi::$k_appointment_ignore](/Wl/Appointment/Book/Staff/List.json).
       tags:
         - Appointments
       parameters:
@@ -102271,8 +102273,8 @@ paths:
             Whether to find the next time when every staff member can be booked.
 
             `true` together with a non-empty [ListApi::$dt_date](/Wl/Appointment/Book/Staff/List.json) turns the search on. Then the list holds every staff
-              member who can conduct the service at the location, whatever [ListApi::$is_unavailable](/Wl/Appointment/Book/Staff/List.json) says, no staff
-              member is left out for being unavailable, and every element of [ListApi::$a_staff](/Wl/Appointment/Book/Staff/List.json) gets `dt_next`.
+            member who can conduct the service at the location, whatever [ListApi::$is_unavailable](/Wl/Appointment/Book/Staff/List.json) says, no staff
+            member is left out for being unavailable, and every element of [ListApi::$a_staff](/Wl/Appointment/Book/Staff/List.json) gets `dt_next`.
             `false` to return the list without this search. Without [ListApi::$dt_date](/Wl/Appointment/Book/Staff/List.json) this field changes nothing.
         -
           name: is_unavailable
@@ -102340,8 +102342,8 @@ paths:
             Add-ons of the service, as a JSON array of the keys of the add-on options, for example `["15","27"]`.
 
             Read only when [ListApi::$is_dt_next](/Wl/Appointment/Book/Staff/List.json) is `true` and [ListApi::$dt_date](/Wl/Appointment/Book/Staff/List.json) is passed: then the duration
-              of these add-ons counts in `dt_next`, `is_available`, `is_daily_limit` and `is_wait_list` of
-              [ListApi::$a_staff](/Wl/Appointment/Book/Staff/List.json). An empty string means no add-ons. At most 1000 characters.
+            of these add-ons counts in `dt_next`, `is_available`, `is_daily_limit` and `is_wait_list` of
+            [ListApi::$a_staff](/Wl/Appointment/Book/Staff/List.json). An empty string means no add-ons. At most 1000 characters.
         -
           name: uid
           in: query
@@ -143990,7 +143992,7 @@ components:
       type: integer
       format: int32
       description: |-
-        Why the system cancelled a class session by itself, see CancelReason.
+        Why the system cancelled a class session by itself. 
 
         A cancel by staff has no reason, so it has no case here.
 
