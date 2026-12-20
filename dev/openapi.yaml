@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261218180715
+  version: 1.1.20261220011144
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -49036,13 +49036,15 @@ paths:
                       - 'null'
                     format: date-time
                     description: |-
-                      The date and time when the gift card was used, in the time zone of the business, in the MySQL format. `null` if
-                      this date is not recorded on the gift card.
+                      The date and time when the gift card was redeemed completely, by the use that brought its balance to zero, in
+                      the time zone of the business, in the MySQL format. `null` if the gift card is not redeemed completely, or if
+                      this date is not recorded on the gift card. Every use of the gift card is in [CouponInfoApi::$a_redeem](/Wl/Login/Coupon/CouponInfo.json).
                   id_point_of_redemption:
                     $ref: '#/components/schemas/Wl.Login.Coupon.PointOfRedemptionSid'
                     description: |-
-                      Where the gift card was used. One of the [PointOfRedemptionSid](#/components/schemas/Wl.Login.Coupon.PointOfRedemptionSid) constants. `null` if this is not recorded
-                      on the gift card.
+                      Where the gift card was redeemed completely, by the use that brought its balance to zero. One of the
+                      [PointOfRedemptionSid](#/components/schemas/Wl.Login.Coupon.PointOfRedemptionSid) constants. `null` if the gift card is not redeemed completely, or if this is not
+                      recorded on the gift card.
                   id_status:
                     $ref: '#/components/schemas/Wl.Report.Filter.GiftCard.Redemption.CouponStatusSid'
                     description: 'The status of the gift card. One of the [CouponStatusSid](#/components/schemas/Wl.Report.Filter.GiftCard.Redemption.CouponStatusSid) constants.'
@@ -49072,8 +49074,8 @@ paths:
 
 
 
-                      In the request, send either this key or [CouponInfoApi::$s_code](/Wl/Login/Coupon/CouponInfo.json), not both. `null` if the gift card is
-                      found by its number.
+                      In the request, send either this key or [CouponInfoApi::$s_code](/Wl/Login/Coupon/CouponInfo.json), not both; `null` to find the gift card
+                      by its number. The result always holds the key of the found gift card.
                   k_purchase:
                     type:
                       - string
@@ -49169,8 +49171,8 @@ paths:
 
 
 
-            In the request, send either this key or [CouponInfoApi::$s_code](/Wl/Login/Coupon/CouponInfo.json), not both. `null` if the gift card is
-            found by its number.
+            In the request, send either this key or [CouponInfoApi::$s_code](/Wl/Login/Coupon/CouponInfo.json), not both; `null` to find the gift card
+            by its number. The result always holds the key of the found gift card.
         -
           name: s_code
           in: query
@@ -58160,6 +58162,8 @@ paths:
                       The account balance priority policy of the business for automatic payments, as it is now.
 
                       It is set in Setup > Business > Business Policies > Payments & Statements.
+
+
 
                       If `true`, a positive account balance of the client pays a scheduled automatic payment first: a balance that
                       covers the payment pays all of it, and a smaller balance pays a part while the saved card or ACH account pays the
@@ -71661,9 +71665,9 @@ paths:
         The API can be called:
         * by the signed-in user, to check their own privileges;
         * by a `WellnessLiving` administrator , to check
-        the privileges of any user;
+          the privileges of any user;
         * by a staff member with the [PrivilegeSid::STAFF_ROLE_EDIT](#/components/schemas/Wl.Privilege.PrivilegeSid) privilege in the business, to check the
-        privileges of another active staff member of the same business.
+          privileges of another active staff member of the same business.
 
         The named admin privileges are returned only when the user checks their own privileges, and are empty
         otherwise.
@@ -77332,15 +77336,15 @@ paths:
           required: true
           schema:
             type: string
-            maxLength: 128
+            maxLength: 255
           description: |-
             The text to search for. An empty string for no search.
 
             A supplier passes when the text is contained, capitals ignored, in its name, or in the name or the email of a
             contact person, or when it is contained in the phone number of a contact person: for a phone number the dashes
             and the spaces of the text and of the saved number are ignored. The spaces at the start and at the end of the text
-            are ignored. The search narrows the suppliers that the status lets through. At most 128 characters, counted
-            after the spaces at its start and at its end are removed.
+            are ignored. The search narrows the suppliers that the status lets through. At most 255 characters, counted
+            after the spaces at its start and at its end are removed, as much as the search field of the page takes.
       x-instance-get-key: k_business
       x-rate-limit:
         -
@@ -120285,6 +120289,8 @@ paths:
                           description: |-
                             Selected option of the list. Sid class depends on `id_term`
                             (e.g. for [CustomTermSid::CLIENT](#/components/schemas/Wl.Business.Custom.Terms.CustomTermSid), this is one of [ClientTermOptionSid](#/components/schemas/Wl.Business.Custom.Terms.ClientTermOptionSid) constants).
+
+                            `null` only where a post leaves it out; `get()` always gives it.
                       required:
                         - id_term
                   a_term_word:
@@ -120301,7 +120307,12 @@ paths:
                         id_term:
                           $ref: '#/components/schemas/Wl.Business.Custom.Terms.CustomTermSid'
                           description: 'Term. One of [CustomTermSid](#/components/schemas/Wl.Business.Custom.Terms.CustomTermSid) constants.'
-                        s_article:
+                        s_language:
+                          type: string
+                          description: |-
+                            The language of the word: `en`. Only English words are accepted now. Required in a save: an entry without its
+                            language is refused, not taken for English.
+                        text_article:
                           type:
                             - string
                             - 'null'
@@ -120310,10 +120321,7 @@ paths:
 
                             In a save it is optional: if it is not given, the article of the same word saved before is kept, and for a new
                             word it is suggested by the first letter of the word (`an` before a vowel letter).
-                        s_language:
-                          type: string
-                          description: 'The language of the word: `en`. Only English words are accepted now.'
-                        s_many:
+                        text_plural:
                           type:
                             - string
                             - 'null'
@@ -120322,7 +120330,7 @@ paths:
 
                             In a save it is optional for the word saved before, which keeps its plural, and required for a new word typed by
                             a person. 1 to 50 characters: letters, spaces, hyphens and apostrophes.
-                        s_one:
+                        text_singular:
                           type: string
                           description: |-
                             The singular of the word ("Athlete"). 1 to 50 characters: letters, spaces, hyphens and apostrophes; the spaces at
@@ -120331,7 +120339,7 @@ paths:
                       required:
                         - id_term
                         - s_language
-                        - s_one
+                        - text_singular
                   s_version:
                     type: string
                     description: |-
@@ -120450,6 +120458,8 @@ paths:
                         description: |-
                           Selected option of the list. Sid class depends on `id_term`
                           (e.g. for [CustomTermSid::CLIENT](#/components/schemas/Wl.Business.Custom.Terms.CustomTermSid), this is one of [ClientTermOptionSid](#/components/schemas/Wl.Business.Custom.Terms.ClientTermOptionSid) constants).
+
+                          `null` only where a post leaves it out; `get()` always gives it.
                     required:
                       - id_term
                 a_term_word:
@@ -120466,7 +120476,12 @@ paths:
                       id_term:
                         $ref: '#/components/schemas/Wl.Business.Custom.Terms.CustomTermSid'
                         description: 'Term. One of [CustomTermSid](#/components/schemas/Wl.Business.Custom.Terms.CustomTermSid) constants.'
-                      s_article:
+                      s_language:
+                        type: string
+                        description: |-
+                          The language of the word: `en`. Only English words are accepted now. Required in a save: an entry without its
+                          language is refused, not taken for English.
+                      text_article:
                         type:
                           - string
                           - 'null'
@@ -120475,10 +120490,7 @@ paths:
 
                           In a save it is optional: if it is not given, the article of the same word saved before is kept, and for a new
                           word it is suggested by the first letter of the word (`an` before a vowel letter).
-                      s_language:
-                        type: string
-                        description: 'The language of the word: `en`. Only English words are accepted now.'
-                      s_many:
+                      text_plural:
                         type:
                           - string
                           - 'null'
@@ -120487,7 +120499,7 @@ paths:
 
                           In a save it is optional for the word saved before, which keeps its plural, and required for a new word typed by
                           a person. 1 to 50 characters: letters, spaces, hyphens and apostrophes.
-                      s_one:
+                      text_singular:
                         type: string
                         description: |-
                           The singular of the word ("Athlete"). 1 to 50 characters: letters, spaces, hyphens and apostrophes; the spaces at
@@ -120496,7 +120508,7 @@ paths:
                     required:
                       - id_term
                       - s_language
-                      - s_one
+                      - text_singular
               required:
                 - a_term_option
                 - a_term_word
@@ -126260,15 +126272,15 @@ paths:
 
             Note:
             * It makes sense if for all clients the list is loaded within
-            the same pair [PurchaseApi::$dt_date_gmt](/Wl/Book/Process/Purchase/Purchase.json) and [PurchaseApi::$k_class_period](/Wl/Book/Process/Purchase/Purchase.json).
+              the same pair [PurchaseApi::$dt_date_gmt](/Wl/Book/Process/Purchase/Purchase.json) and [PurchaseApi::$k_class_period](/Wl/Book/Process/Purchase/Purchase.json).
             * If promotions are shared, the system will try to determine if there are enough sessions left for the next
-            client who has the same promotion.
+              client who has the same promotion.
             * A very simple check is carried out based on a comparison of the remaining sessions for the promotion
-            with the number of times it was selected.
+              with the number of times it was selected.
             * Can affect the list of available login promotions [PurchaseApi::$a_login_promotion](/Wl/Book/Process/Purchase/Purchase.json).
-            If a given client is eligible for such a promotion, but the remaining sessions (minus those previously
-            selected) in it do not allow it to be applied to the selected session, then such promotion will simply
-            not be returned for the client.
+              If a given client is eligible for such a promotion, but the remaining sessions (minus those previously
+              selected) in it do not allow it to be applied to the selected session, then such promotion will simply
+              not be returned for the client.
             * The order of clients across all APIs must be the same to guarantee their results.
 
             Each element has the following structure:
@@ -126980,15 +126992,15 @@ paths:
 
             Note:
             * It makes sense if for all clients the list is loaded within
-            the same pair [PurchaseApi::$dt_date_gmt](/Wl/Book/Process/Purchase/Purchase.json) and [PurchaseApi::$k_class_period](/Wl/Book/Process/Purchase/Purchase.json).
+              the same pair [PurchaseApi::$dt_date_gmt](/Wl/Book/Process/Purchase/Purchase.json) and [PurchaseApi::$k_class_period](/Wl/Book/Process/Purchase/Purchase.json).
             * If promotions are shared, the system will try to determine if there are enough sessions left for the next
-            client who has the same promotion.
+              client who has the same promotion.
             * A very simple check is carried out based on a comparison of the remaining sessions for the promotion
-            with the number of times it was selected.
+              with the number of times it was selected.
             * Can affect the list of available login promotions [PurchaseApi::$a_login_promotion](/Wl/Book/Process/Purchase/Purchase.json).
-            If a given client is eligible for such a promotion, but the remaining sessions (minus those previously
-            selected) in it do not allow it to be applied to the selected session, then such promotion will simply
-            not be returned for the client.
+              If a given client is eligible for such a promotion, but the remaining sessions (minus those previously
+              selected) in it do not allow it to be applied to the selected session, then such promotion will simply
+              not be returned for the client.
             * The order of clients across all APIs must be the same to guarantee their results.
 
             Each element has the following structure:
@@ -136050,9 +136062,8 @@ paths:
                     type:
                       - string
                       - 'null'
-                    maxLength: 255
                     description: |-
-                      The address of the supplier, at most 255 characters.
+                      The address of the supplier, at most 255 bytes: a letter of several bytes counts as many.
 
                       `null` keeps the stored address of an edited supplier, and gives a new supplier an empty one.
                   text_city:
@@ -136069,18 +136080,17 @@ paths:
                     type:
                       - string
                       - 'null'
-                    maxLength: 10240
                     description: |-
-                      The note about the supplier, in the language of the request, at most 10240 characters.
+                      The note about the supplier, in the language of the request, at most 4098 bytes: a letter of several bytes counts
+                      as many.
 
                       `null` keeps the stored note of an edited supplier, and gives a new supplier an empty one.
                   text_postal:
                     type:
                       - string
                       - 'null'
-                    maxLength: 128
                     description: |-
-                      The postal code of the supplier, at most 128 characters.
+                      The postal code of the supplier, at most 128 bytes: a letter of several bytes counts as many.
 
                       `null` keeps the stored postal code of an edited supplier, and gives a new supplier an empty one.
                   text_region:
@@ -136092,19 +136102,17 @@ paths:
                     type:
                       - string
                       - 'null'
-                    maxLength: 1024
                     description: |-
                       The name of the supplier, in the language of the request. The spaces at its start and at its end are removed,
-                      and the rest is at most 1024 characters.
+                      and the rest is at most 255 bytes: a letter of several bytes counts as many.
 
                       Required for a new supplier. `null` keeps the stored name of an edited supplier.
                   url_site:
                     type:
                       - string
                       - 'null'
-                    maxLength: 1024
                     description: |-
-                      The URL of the website of the supplier, at most 1024 characters, for example `https://example.com/`.
+                      The URL of the website of the supplier, at most 255 bytes, for example `https://example.com/`.
 
                       `null` keeps the stored URL of an edited supplier, and gives a new supplier an empty one.
                 required:
@@ -136292,46 +136300,42 @@ paths:
                   type:
                     - string
                     - 'null'
-                  maxLength: 255
                   description: |-
-                    The address of the supplier, at most 255 characters.
+                    The address of the supplier, at most 255 bytes: a letter of several bytes counts as many.
 
                     `null` keeps the stored address of an edited supplier, and gives a new supplier an empty one.
                 text_note:
                   type:
                     - string
                     - 'null'
-                  maxLength: 10240
                   description: |-
-                    The note about the supplier, in the language of the request, at most 10240 characters.
+                    The note about the supplier, in the language of the request, at most 4098 bytes: a letter of several bytes counts
+                    as many.
 
                     `null` keeps the stored note of an edited supplier, and gives a new supplier an empty one.
                 text_postal:
                   type:
                     - string
                     - 'null'
-                  maxLength: 128
                   description: |-
-                    The postal code of the supplier, at most 128 characters.
+                    The postal code of the supplier, at most 128 bytes: a letter of several bytes counts as many.
 
                     `null` keeps the stored postal code of an edited supplier, and gives a new supplier an empty one.
                 text_title:
                   type:
                     - string
                     - 'null'
-                  maxLength: 1024
                   description: |-
                     The name of the supplier, in the language of the request. The spaces at its start and at its end are removed,
-                    and the rest is at most 1024 characters.
+                    and the rest is at most 255 bytes: a letter of several bytes counts as many.
 
                     Required for a new supplier. `null` keeps the stored name of an edited supplier.
                 url_site:
                   type:
                     - string
                     - 'null'
-                  maxLength: 1024
                   description: |-
-                    The URL of the website of the supplier, at most 1024 characters, for example `https://example.com/`.
+                    The URL of the website of the supplier, at most 255 bytes, for example `https://example.com/`.
 
                     `null` keeps the stored URL of an edited supplier, and gives a new supplier an empty one.
       x-instance-get-key: k_business
@@ -152269,7 +152273,7 @@ paths:
 
                       * Keys are provider indexes from [PaymentMultipleApi::$a_book_data](/Wl/Appointment/Book/Payment/PaymentMultiple.json).
                       * Values are the tax in the amount of [PaymentMultipleApi::$a_due_visit](/Wl/Appointment/Book/Payment/PaymentMultiple.json), or `0.00` if nothing is due at
-                      the appointment.
+                        the appointment.
                     items:
                       type: string
                   a_due_visit_unknown:
@@ -152279,8 +152283,8 @@ paths:
 
                       * Keys are provider indexes from [PaymentMultipleApi::$a_book_data](/Wl/Appointment/Book/Payment/PaymentMultiple.json).
                       * Values are `true` if the price of the service is hidden or varies, so
-                      [PaymentMultipleApi::$a_due_visit](/Wl/Appointment/Book/Payment/PaymentMultiple.json) has only the add-ons, and the client pays the service at the visit
-                      as well. Otherwise, `false`.
+                        [PaymentMultipleApi::$a_due_visit](/Wl/Appointment/Book/Payment/PaymentMultiple.json) has only the add-ons, and the client pays the service at the visit
+                        as well. Otherwise, `false`.
                     items:
                       type: boolean
                   a_promotion_data:
@@ -152418,7 +152422,7 @@ paths:
 
                       * Keys are provider indexes from [PaymentMultipleApi::$a_book_data](/Wl/Appointment/Book/Payment/PaymentMultiple.json).
                       * Values are the total amount for the corresponding provider, or `0.00` if the provider has nothing to pay.
-                      The amount due at the appointment is in [PaymentMultipleApi::$a_due_visit](/Wl/Appointment/Book/Payment/PaymentMultiple.json).
+                        The amount due at the appointment is in [PaymentMultipleApi::$a_due_visit](/Wl/Appointment/Book/Payment/PaymentMultiple.json).
                     items:
                       type: string
                   is_due_visit_unknown:
@@ -173989,7 +173993,7 @@ components:
         - 81 (`INSTALLMENT_DATE_EMPTY`): Installment date is not specified.
         - 82 (`INSTALLMENT_DATE_FORMAT`): Installment date format is invalid.
         - 84 (`INSTALLMENT_DATE_FUTURE`): Installment date is too deep in the future.
-        - 83 (`INSTALLMENT_DATE_PAST`): Installment date is in the past (minimum is today).
+        - 83 (`INSTALLMENT_DATE_PAST`): Installment date is in the past (minimum is today), or the day has changed since the payment form was opened.
         - 91 (`INSTALLMENT_DURATION_DISABLE`): Installment plan: Duration of a period is not allowed.
         - 92 (`INSTALLMENT_DURATION_MAX`): Installment plan: Maximum total duration of installment plan is 100 years.
         - 90 (`INSTALLMENT_DURATION_NX`): Installment plan: Duration of a period does not exist.
@@ -174990,7 +174994,7 @@ components:
         - 'Installment date is not specified.'
         - 'Installment date format is invalid.'
         - 'Installment date is too deep in the future.'
-        - 'Installment date is in the past (minimum is today).'
+        - 'Installment date is in the past (minimum is today), or the day has changed since the payment form was opened.'
         - 'Installment plan: Duration of a period is not allowed.'
         - 'Installment plan: Maximum total duration of installment plan is 100 years.'
         - 'Installment plan: Duration of a period does not exist.'
@@ -176795,7 +176799,7 @@ components:
         - 81 (`INSTALLMENT_DATE_EMPTY`): Installment date is not specified.
         - 82 (`INSTALLMENT_DATE_FORMAT`): Installment date format is invalid.
         - 84 (`INSTALLMENT_DATE_FUTURE`): Installment date is too deep in the future.
-        - 83 (`INSTALLMENT_DATE_PAST`): Installment date is in the past (minimum is today).
+        - 83 (`INSTALLMENT_DATE_PAST`): Installment date is in the past (minimum is today), or the day has changed since the payment form was opened.
         - 91 (`INSTALLMENT_DURATION_DISABLE`): Installment plan: Duration of a period is not allowed.
         - 92 (`INSTALLMENT_DURATION_MAX`): Installment plan: Maximum total duration of installment plan is 100 years.
         - 90 (`INSTALLMENT_DURATION_NX`): Installment plan: Duration of a period does not exist.
@@ -177796,7 +177800,7 @@ components:
         - 'Installment date is not specified.'
         - 'Installment date format is invalid.'
         - 'Installment date is too deep in the future.'
-        - 'Installment date is in the past (minimum is today).'
+        - 'Installment date is in the past (minimum is today), or the day has changed since the payment form was opened.'
         - 'Installment plan: Duration of a period is not allowed.'
         - 'Installment plan: Maximum total duration of installment plan is 100 years.'
         - 'Installment plan: Duration of a period does not exist.'
