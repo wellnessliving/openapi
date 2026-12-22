@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261221200946
+  version: 1.1.20261222145050
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -266,6 +266,9 @@ tags:
   -
     name: 'SMS Chat'
     description: 'Two-way SMS conversation and message history endpoints.'
+  -
+    name: 'SQL Reports'
+    description: 'Endpoints for customizing SQL query reports.'
   -
     name: Schedule
     description: 'Class schedule listing and management endpoints.'
@@ -1450,7 +1453,7 @@ paths:
                           description: |-
                             Amount refunded for the tickets of the order, with the currency [TicketListApi::$k_currency](/Wl/Ticket/TicketList.json).
                             The refunds include their taxes, see `m_tax_refund`. A refunded surcharge and a refunded tip are not
-                            included. Decimal string.
+                            included: the refunded surcharge is `m_surcharge_refund`. Decimal string.
                         m_subtotal:
                           type: string
                           description: |-
@@ -1464,8 +1467,15 @@ paths:
                           type: string
                           description: |-
                             Surcharge taken for the purchase of the order. `0` if there is none. Decimal string. It is the surcharge
-                            taken at the sale, and a refund of the surcharge does not change it: whether it is left to refund is told by
-                            `is_refundable`.
+                            taken at the sale, and a refund of the surcharge does not change it: the refunded surcharge is told by
+                            `m_surcharge_refund`, and whether anything is left to refund is told by `is_refundable`.
+                        m_surcharge_refund:
+                          type: string
+                          description: |-
+                            Surcharge refunded so far for the purchase of the order, the card and the ACH surcharge together: the sum
+                            of all refunds of the purchase, with the currency [TicketListApi::$k_currency](/Wl/Ticket/TicketList.json). `0.00` if none. Never
+                            more than `m_surcharge`, because a refund does not allow refunding more surcharge than is left. A refunded
+                            tip is not included. Decimal string.
                         m_tax:
                           type: string
                           description: 'Taxes of the tickets of the order, with the currency [TicketListApi::$k_currency](/Wl/Ticket/TicketList.json). Decimal string.'
@@ -1549,6 +1559,7 @@ paths:
                         - m_refund
                         - m_subtotal
                         - m_surcharge
+                        - m_surcharge_refund
                         - m_tax
                         - m_tax_refund
                         - m_total
@@ -35070,6 +35081,15 @@ paths:
                                 required:
                                   - a_terminal_elevate
                                   - a_terminal_web
+                              s_account:
+                                type:
+                                  - string
+                                  - 'null'
+                                description: |-
+                                  The connected account of `stripe.com` of the merchant of this location, which the Tap to Pay of the
+                                  Elevate Staff app connects to, for example `acct_1AbCdEfGhIjKlMnO`. The locations of one business may have
+                                  merchants of different accounts. `null` only for a merchant that has lost its connected account after
+                                  the location was synchronized: it is broken data, and an entry of the error log names it.
                               s_location_id:
                                 type: string
                                 description: 'Stripe location ID assigned by the gateway.'
@@ -35078,6 +35098,7 @@ paths:
                                 description: 'Display name of the location.'
                             required:
                               - a_terminal
+                              - s_account
                               - s_location_id
                               - text_location_name
                           has_expire_date:
@@ -35650,6 +35671,15 @@ paths:
                                 required:
                                   - a_terminal_elevate
                                   - a_terminal_web
+                              s_account:
+                                type:
+                                  - string
+                                  - 'null'
+                                description: |-
+                                  The connected account of `stripe.com` of the merchant of this location, which the Tap to Pay of the
+                                  Elevate Staff app connects to, for example `acct_1AbCdEfGhIjKlMnO`. The locations of one business may have
+                                  merchants of different accounts. `null` only for a merchant that has lost its connected account after
+                                  the location was synchronized: it is broken data, and an entry of the error log names it.
                               s_location_id:
                                 type: string
                                 description: 'Stripe location ID assigned by the gateway.'
@@ -35658,6 +35688,7 @@ paths:
                                 description: 'Display name of the location.'
                             required:
                               - a_terminal
+                              - s_account
                               - s_location_id
                               - text_location_name
                           has_expire_date:
@@ -37456,6 +37487,14 @@ paths:
                 is_stripe_elements:
                   type: boolean
                   description: '`true` if Stripe Payment Element form (@link https://stripe.com/docs/payments/elements) is used, `false` otherwise.'
+                is_tap_to_pay:
+                  type: boolean
+                  description: |-
+                    `true` if the payment is taken by Tap to Pay on the phone of the staff, `false` otherwise.
+
+                    Sent only by the Elevate Staff app, together with `is_pos`: Tap to Pay is a payment of a card reader in which the
+                    phone is the reader. A request with this flag is refused without `is_pos`, and from an actor other than
+                    [RsPayActorSid::STAFF](#/components/schemas/RsPayActorSid).
                 k_business:
                   type:
                     - string
@@ -37529,6 +37568,7 @@ paths:
                 - is_checkout_session
                 - is_pos
                 - is_stripe_elements
+                - is_tap_to_pay
       x-rate-limit:
         -
           limit: 200000
@@ -61601,6 +61641,28 @@ paths:
                             Installment plan status.
 
                             `null` if tuition paid in full without installment.
+                        id_payer_relation:
+                          type:
+                            - integer
+                            - 'null'
+                          format: int32
+                          description: |-
+                            Relationship between the payer and the user who purchased the tuition.
+
+                            The role of `uid_payer` relative to
+                            `uid_purchase`, one of [RsFamilyRelationSid](#/components/schemas/RsFamilyRelationSid) constants: for example
+                            [RsFamilyRelationSid::PARENT](#/components/schemas/RsFamilyRelationSid) if the payer is the parent of the purchaser.
+
+                            `null` if the purchaser pays himself, or if the payer is not a relative of the purchaser.
+                        is_payer_default:
+                          type: boolean
+                          description: |-
+                            Whether the payer is the default payer of the user who purchased the tuition.
+
+                            `true` if `uid_payer` is the user who pays for the account of
+                            `uid_purchase` by default: the purchaser himself, or the relative who pays for the
+                            purchaser by default. `false` if the payer is another user: for example, the installment plan or the purchase option
+                            has its own payer.
                         k_purchase_item_tuition:
                           type: string
                           description: 'Key of the tuition purchase item. This is enrollment key, which can be used to modify and cancel the enrollment.'
@@ -61632,15 +61694,23 @@ paths:
                             Payer for this enrollment.
 
                             This user can be enrolled or not, but he pays for the entire enrollment.
+                        uid_purchase:
+                          type: string
+                          description: |-
+                            User who purchased the tuition.
+
+                            The payer of the enrollment may be another user, see `uid_payer`.
                       required:
                         - a_events
                         - dtl_enrollment
                         - i_payments_done
                         - i_payments_total
+                        - is_payer_default
                         - k_purchase_item_tuition
                         - m_paid
                         - m_payment
                         - uid_payer
+                        - uid_purchase
                   a_enrollment_fee:
                     type: object
                     description: |-
@@ -61989,9 +62059,9 @@ paths:
                       Number of the messages of the campaign, the page not applied.
 
                       A client knows by it how many pages the list has, see `PAGE_SIZE`. `0` while
-                      the campaign sent no message. The history of one channel is read up to `i_limit`
-                      messages, the newest first, so a longer history is cut: the count is the number of the messages read, and the
-                      older messages of that channel are not listed.
+                      the campaign sent no message. The history of one channel is read up to 40000 messages, the newest first, so a
+                      longer history is cut: the count is the number of the messages read, and the older messages of that channel are
+                      not listed.
                 required:
                   - a_recipient
                   - i_count
@@ -67429,6 +67499,11 @@ paths:
                         is_flag:
                           type: boolean
                           description: 'This will be `true` if the client is flagged. Otherwise, this will be `false`.'
+                        is_icon:
+                          type: boolean
+                          description: |-
+                            `true` if the note is shown when hovering over the note icon or the appointment on the schedule, `false`
+                            otherwise.
                         is_purchase_restricted:
                           type: boolean
                           description: '`true` means that client is restricted to make purchases. Otherwise, this will be `false`.'
@@ -67450,6 +67525,7 @@ paths:
                         - dt_date
                         - is_book_restricted
                         - is_flag
+                        - is_icon
                         - is_purchase_restricted
                         - is_today
                         - s_text
@@ -90401,9 +90477,15 @@ paths:
                 type: object
                 properties:
                   a_amount:
-                    type:
-                      - array
-                      - 'null'
+                    oneOf:
+                      -
+                        type: array
+                        items:
+                          type: string
+                      -
+                        type: string
+                      -
+                        type: 'null'
                     description: |-
                       The amounts that a client chooses from when buying the Gift Card, in the currency of the business, for example
                       `25.00`.
@@ -90412,11 +90494,10 @@ paths:
                       refused when sent for them.
 
                       `null` if it is not sent: the saved amounts are kept.
-                    items:
-                      $ref: '#/components/schemas/Wl.Coupon.TypeSid'
+                      An empty string is an empty list: the post of a form of a page drops an empty array.
                   a_component:
                     type:
-                      - array
+                      - object
                       - 'null'
                     description: |-
                       The items included in the Gift Card. Each item has the following structure: 
@@ -90425,40 +90506,78 @@ paths:
                       refused when sent for them.
 
                       `null` if it is not sent: the saved items are kept.
+                      An empty string is an empty list: the post of a form of a page drops an empty array.
+                    properties:
+                      f_discount:
+                        type: string
+                        description: |-
+                          The discount for the item: an amount in the currency of the business, or percents when `is_percent` is
+                          `true`.
+                      i_quantity:
+                        type: integer
+                        format: int32
+                        description: 'How many of the item the Gift Card includes.'
+                      id_purchase_item:
+                        $ref: '#/components/schemas/RsPurchaseItemSid'
+                        description: |-
+                          The kind of the item. One of [RsPurchaseItemSid](#/components/schemas/RsPurchaseItemSid) constants: an event
+                          ([RsPurchaseItemSid::ENROLLMENT](#/components/schemas/RsPurchaseItemSid)), a product ([RsPurchaseItemSid::PRODUCT](#/components/schemas/RsPurchaseItemSid)) or a purchase
+                          option ([RsPurchaseItemSid::PROMOTION](#/components/schemas/RsPurchaseItemSid)).
+                      is_percent:
+                        type: boolean
+                        description: '`true` if `f_discount` is in percents, `false` if it is an amount.'
+                      k_id:
+                        type: string
+                        description: 'The key of the item: the key of the event, of the option of the product, or of the purchase option.'
+                    required:
+                      - f_discount
+                      - i_quantity
+                      - id_purchase_item
+                      - is_percent
+                      - k_id
+                  a_component_list:
+                    type: array
+                    description: |-
+                      The items that may be included in a Gift Card of the type [TypeSid::COMPONENT](#/components/schemas/Wl.Coupon.TypeSid), to pick from: the events,
+                      the products and the purchase options of the business that the old page offers, and the items of the Gift Card
+                      among them. An empty list for the other types. Each item has the following structure:
                     items:
                       type: object
                       properties:
-                        f_discount:
-                          type: string
-                          description: |-
-                            The discount for the item: an amount in the currency of the business, or percents when `is_percent` is
-                            `true`.
-                        i_quantity:
-                          type: integer
-                          format: int32
-                          description: 'How many of the item the Gift Card includes.'
                         id_purchase_item:
                           $ref: '#/components/schemas/RsPurchaseItemSid'
                           description: |-
                             The kind of the item. One of [RsPurchaseItemSid](#/components/schemas/RsPurchaseItemSid) constants: an event
                             ([RsPurchaseItemSid::ENROLLMENT](#/components/schemas/RsPurchaseItemSid)), a product ([RsPurchaseItemSid::PRODUCT](#/components/schemas/RsPurchaseItemSid)) or a purchase
                             option ([RsPurchaseItemSid::PROMOTION](#/components/schemas/RsPurchaseItemSid)).
-                        is_percent:
+                        is_active:
                           type: boolean
-                          description: '`true` if `f_discount` is in percents, `false` if it is an amount.'
+                          description: '`true` if the item is active, `false` if it is an inactive item of the Gift Card.'
                         k_id:
                           type: string
-                          description: 'The key of the item: the key of the event, of the option of the product, or of the purchase option.'
+                          description: 'The key of the item, as in [CouponEditorApi::$a_component](/Wl/Coupon/Editor/CouponEditor.json).'
+                        m_price:
+                          type: string
+                          description: 'The price of one item in the currency of the business, for example `25.00`.'
+                        text_title:
+                          type: string
+                          description: 'The title of the item, plain text: an event has its dates in it.'
                       required:
-                        - f_discount
-                        - i_quantity
                         - id_purchase_item
-                        - is_percent
+                        - is_active
                         - k_id
+                        - m_price
+                        - text_title
                   a_franchise_region:
-                    type:
-                      - array
-                      - 'null'
+                    oneOf:
+                      -
+                        type: array
+                        items:
+                          type: string
+                      -
+                        type: string
+                      -
+                        type: 'null'
                     description: |-
                       Keys of the franchise regions where the Gift Card is sold.
 
@@ -90467,34 +90586,130 @@ paths:
                       Gift Card. A franchisee may not change them: a list that differs from the saved one is refused then.
 
                       `null` if it is not sent: the saved regions are kept.
+                      An empty string is an empty list: the post of a form of a page drops an empty array.
+                  a_image:
+                    type: array
+                    description: |-
+                      The images of the gallery of the Gift Cards of the business, in the order of their places.
+
+                      The gallery belongs to the business and is shared by all its Gift Cards, as on the old page; images of a Gift
+                      Card of its own are WL-68106. Each image has the following structure:
                     items:
-                      type: string
+                      type: object
+                      properties:
+                        i_index:
+                          type: integer
+                          format: int32
+                          description: 'The place of the image in the gallery, from `0`. The places may have gaps.'
+                        s_link:
+                          type: string
+                          description: 'The link of the image on the drive, which the image upload control of the page takes.'
+                        url_thumbnail:
+                          type: string
+                          description: 'The URL of the thumbnail of the image.'
+                      required:
+                        - i_index
+                        - s_link
+                        - url_thumbnail
                   a_login_type:
-                    type:
-                      - array
-                      - 'null'
+                    oneOf:
+                      -
+                        type: array
+                        items:
+                          type: string
+                      -
+                        type: string
+                      -
+                        type: 'null'
                     description: |-
                       Keys of the login types that may buy the Gift Card. An empty list if any login type may buy it.
 
 
                       `null` if it is not sent: the saved list is kept.
+                      An empty string is an empty list: the post of a form of a page drops an empty array.
+                  a_login_type_list:
+                    type: array
+                    description: |-
+                      The client types that may be picked to buy the Gift Card: the active types of the business, the ones of the
+                      clients, the members and the prospects together, in the order of their priority, from the highest. Each type has
+                      the following structure:
                     items:
-                      type: string
+                      type: object
+                      properties:
+                        id_client_type:
+                          $ref: '#/components/schemas/Wl.Login.Type.ClientTypeSid'
+                          description: 'The kind of the clients of the type. One of [ClientTypeSid](#/components/schemas/Wl.Login.Type.ClientTypeSid) constants.'
+                        k_login_type:
+                          type: string
+                          description: 'Key of the type.'
+                        text_title:
+                          type: string
+                          description: 'Title of the type, plain text.'
+                      required:
+                        - id_client_type
+                        - k_login_type
+                        - text_title
                   a_member_group:
-                    type:
-                      - array
-                      - 'null'
+                    oneOf:
+                      -
+                        type: array
+                        items:
+                          type: string
+                      -
+                        type: string
+                      -
+                        type: 'null'
                     description: |-
                       Keys of the client groups that may buy the Gift Card. An empty list if any client may buy it.
 
 
                       `null` if it is not sent: the saved list is kept.
+                      An empty string is an empty list: the post of a form of a page drops an empty array.
+                  a_member_group_list:
+                    type: array
+                    description: |-
+                      The client groups that may be picked to buy the Gift Card: the groups of the business. Each group has the
+                      following structure:
                     items:
-                      type: string
+                      type: object
+                      properties:
+                        k_member_group:
+                          type: string
+                          description: 'Key of the group.'
+                        text_title:
+                          type: string
+                          description: 'Title of the group, plain text.'
+                      required:
+                        - k_member_group
+                        - text_title
+                  a_region_list:
+                    type: array
+                    description: |-
+                      The franchise regions that the Gift Card may be sold in, to pick from, in the order of their titles; an empty
+                      list when the regions are not available for the Gift Card ([CouponEditorApi::$has_region](/Wl/Coupon/Editor/CouponEditor.json)). Each region
+                      has the following structure:
+                    items:
+                      type: object
+                      properties:
+                        k_franchise_region:
+                          type: string
+                          description: 'Key of the region.'
+                        text_title:
+                          type: string
+                          description: 'Title of the region, plain text.'
+                      required:
+                        - k_franchise_region
+                        - text_title
                   a_shop_category:
-                    type:
-                      - array
-                      - 'null'
+                    oneOf:
+                      -
+                        type: array
+                        items:
+                          type: string
+                      -
+                        type: string
+                      -
+                        type: 'null'
                     description: |-
                       Keys of the store categories where the Gift Card is shown.
 
@@ -90503,28 +90718,44 @@ paths:
                       sent for it.
 
                       `null` if it is not sent: the saved list is kept.
+                      An empty string is an empty list: the post of a form of a page drops an empty array.
+                  a_shop_category_list:
+                    type: array
+                    description: |-
+                      The store categories that the Gift Card may be shown in, to pick from, in the order of the store: the active
+                      categories of the business. An empty list for a Gift Card of the type [TypeSid::QUICK](#/components/schemas/Wl.Coupon.TypeSid), which is not sold in
+                      the store. Each category has the following structure:
                     items:
-                      $ref: '#/components/schemas/Wl.Coupon.TypeSid'
+                      type: object
+                      properties:
+                        k_shop_category:
+                          type: string
+                          description: 'Key of the category.'
+                        text_title:
+                          type: string
+                          description: 'Title of the category, plain text.'
+                      required:
+                        - k_shop_category
+                        - text_title
                   a_tag:
                     type:
-                      - array
+                      - object
                       - 'null'
                     description: |-
                       The revenue categories of the Gift Card. Each of them has the following structure: 
 
                       `null` if it is not sent: the saved list is kept.
-                    items:
-                      type: object
-                      properties:
-                        is_primary:
-                          type: boolean
-                          description: '`true` if this is the primary revenue category of the Gift Card. At most one of them is primary.'
-                        k_tag:
-                          type: string
-                          description: 'Key of the revenue category.'
-                      required:
-                        - is_primary
-                        - k_tag
+                      An empty string is an empty list: the post of a form of a page drops an empty array.
+                    properties:
+                      is_primary:
+                        type: boolean
+                        description: '`true` if this is the primary revenue category of the Gift Card. At most one of them is primary.'
+                      k_tag:
+                        type: string
+                        description: 'Key of the revenue category.'
+                    required:
+                      - is_primary
+                      - k_tag
                   dl_expire:
                     type:
                       - string
@@ -90550,6 +90781,11 @@ paths:
                       [CouponEditorApi::$id_activation](/Wl/Coupon/Editor/CouponEditor.json) or this date is sent, the Gift Card without the date is refused.
 
                       `null` if it is not sent: the saved date is kept.
+                  has_region:
+                    type: boolean
+                    description: |-
+                      `true` if the franchise regions are available for the Gift Card and the business: the business is in a
+                      franchise, and the page shows the regional access.
                   i_duration:
                     $ref: '#/components/schemas/Wl.Coupon.Edit.DurationTypeSid'
                     description: |-
@@ -90618,14 +90854,33 @@ paths:
                       `true` if clients may buy the Gift Card online, `false` if only the staff may sell it.
 
                       `null` if it is not sent: the saved value is kept.
+                  is_purchased:
+                    type: boolean
+                    description: |-
+                      `true` if the Gift Card was ever purchased: it cannot be removed, and the page hides its Delete. `false` for a
+                      new Gift Card.
+                  is_region_readonly:
+                    type: boolean
+                    description: '`true` if the business may not change the franchise regions of the Gift Card: a franchisee sees them only.'
+                    default: true
                   text_title:
                     type:
                       - string
                       - 'null'
                     description: |-
-                      The title of the Gift Card, at most 1024 characters. It must not be empty.
+                      The title of the Gift Card, at most 127 characters. It must not be empty.
 
                       `null` if it is not sent: the saved title is kept.
+                  url_details:
+                    type: string
+                    description: |-
+                      The link of the Gift Card in the online store (the product details link). An empty string for a new Gift Card
+                      and for a Gift Card of the type [TypeSid::QUICK](#/components/schemas/Wl.Coupon.TypeSid), which the page shows no link for.
+                  url_legacy:
+                    type: string
+                    description: |-
+                      The address of the old setup page of the Gift Card while the new one is switched off for the business: the new
+                      page sends staff there. An empty string while the new page is on.
                   xml_advertisement:
                     type:
                       - string
@@ -90648,6 +90903,18 @@ paths:
 
 
                       `null` if it is not sent: the saved description is kept.
+                required:
+                  - a_component_list
+                  - a_image
+                  - a_login_type_list
+                  - a_member_group_list
+                  - a_region_list
+                  - a_shop_category_list
+                  - has_region
+                  - is_purchased
+                  - is_region_readonly
+                  - url_details
+                  - url_legacy
         '400':
           $ref: '#/components/responses/400'
         '401':
@@ -90782,9 +91049,15 @@ paths:
               type: object
               properties:
                 a_amount:
-                  type:
-                    - array
-                    - 'null'
+                  oneOf:
+                    -
+                      type: array
+                      items:
+                        type: string
+                    -
+                      type: string
+                    -
+                      type: 'null'
                   description: |-
                     The amounts that a client chooses from when buying the Gift Card, in the currency of the business, for example
                     `25.00`.
@@ -90793,11 +91066,10 @@ paths:
                     refused when sent for them.
 
                     `null` if it is not sent: the saved amounts are kept.
-                  items:
-                    $ref: '#/components/schemas/Wl.Coupon.TypeSid'
+                    An empty string is an empty list: the post of a form of a page drops an empty array.
                 a_component:
                   type:
-                    - array
+                    - object
                     - 'null'
                   description: |-
                     The items included in the Gift Card. Each item has the following structure: 
@@ -90806,40 +91078,45 @@ paths:
                     refused when sent for them.
 
                     `null` if it is not sent: the saved items are kept.
-                  items:
-                    type: object
-                    properties:
-                      f_discount:
-                        type: string
-                        description: |-
-                          The discount for the item: an amount in the currency of the business, or percents when `is_percent` is
-                          `true`.
-                      i_quantity:
-                        type: integer
-                        format: int32
-                        description: 'How many of the item the Gift Card includes.'
-                      id_purchase_item:
-                        $ref: '#/components/schemas/RsPurchaseItemSid'
-                        description: |-
-                          The kind of the item. One of [RsPurchaseItemSid](#/components/schemas/RsPurchaseItemSid) constants: an event
-                          ([RsPurchaseItemSid::ENROLLMENT](#/components/schemas/RsPurchaseItemSid)), a product ([RsPurchaseItemSid::PRODUCT](#/components/schemas/RsPurchaseItemSid)) or a purchase
-                          option ([RsPurchaseItemSid::PROMOTION](#/components/schemas/RsPurchaseItemSid)).
-                      is_percent:
-                        type: boolean
-                        description: '`true` if `f_discount` is in percents, `false` if it is an amount.'
-                      k_id:
-                        type: string
-                        description: 'The key of the item: the key of the event, of the option of the product, or of the purchase option.'
-                    required:
-                      - f_discount
-                      - i_quantity
-                      - id_purchase_item
-                      - is_percent
-                      - k_id
+                    An empty string is an empty list: the post of a form of a page drops an empty array.
+                  properties:
+                    f_discount:
+                      type: string
+                      description: |-
+                        The discount for the item: an amount in the currency of the business, or percents when `is_percent` is
+                        `true`.
+                    i_quantity:
+                      type: integer
+                      format: int32
+                      description: 'How many of the item the Gift Card includes.'
+                    id_purchase_item:
+                      $ref: '#/components/schemas/RsPurchaseItemSid'
+                      description: |-
+                        The kind of the item. One of [RsPurchaseItemSid](#/components/schemas/RsPurchaseItemSid) constants: an event
+                        ([RsPurchaseItemSid::ENROLLMENT](#/components/schemas/RsPurchaseItemSid)), a product ([RsPurchaseItemSid::PRODUCT](#/components/schemas/RsPurchaseItemSid)) or a purchase
+                        option ([RsPurchaseItemSid::PROMOTION](#/components/schemas/RsPurchaseItemSid)).
+                    is_percent:
+                      type: boolean
+                      description: '`true` if `f_discount` is in percents, `false` if it is an amount.'
+                    k_id:
+                      type: string
+                      description: 'The key of the item: the key of the event, of the option of the product, or of the purchase option.'
+                  required:
+                    - f_discount
+                    - i_quantity
+                    - id_purchase_item
+                    - is_percent
+                    - k_id
                 a_franchise_region:
-                  type:
-                    - array
-                    - 'null'
+                  oneOf:
+                    -
+                      type: array
+                      items:
+                        type: string
+                    -
+                      type: string
+                    -
+                      type: 'null'
                   description: |-
                     Keys of the franchise regions where the Gift Card is sold.
 
@@ -90848,34 +91125,63 @@ paths:
                     Gift Card. A franchisee may not change them: a list that differs from the saved one is refused then.
 
                     `null` if it is not sent: the saved regions are kept.
-                  items:
-                    type: string
-                a_login_type:
+                    An empty string is an empty list: the post of a form of a page drops an empty array.
+                a_image_command:
                   type:
                     - array
                     - 'null'
+                  description: |-
+                    The commands of the image upload controls of the images of the gallery, applied after the Gift Card is saved.
+
+                    Keys are the places of the images in the gallery (`i_index` of [CouponEditorApi::$a_image](/Wl/Coupon/Editor/CouponEditor.json), or a new place
+                    after them), values are the commands of the image upload control (`delete`, `upload ...`). An empty command
+                    leaves the image as it is.
+
+                    `null` if it is not sent: the images stay as they are.
+                  items:
+                    type: string
+                a_login_type:
+                  oneOf:
+                    -
+                      type: array
+                      items:
+                        type: string
+                    -
+                      type: string
+                    -
+                      type: 'null'
                   description: |-
                     Keys of the login types that may buy the Gift Card. An empty list if any login type may buy it.
 
 
                     `null` if it is not sent: the saved list is kept.
-                  items:
-                    type: string
+                    An empty string is an empty list: the post of a form of a page drops an empty array.
                 a_member_group:
-                  type:
-                    - array
-                    - 'null'
+                  oneOf:
+                    -
+                      type: array
+                      items:
+                        type: string
+                    -
+                      type: string
+                    -
+                      type: 'null'
                   description: |-
                     Keys of the client groups that may buy the Gift Card. An empty list if any client may buy it.
 
 
                     `null` if it is not sent: the saved list is kept.
-                  items:
-                    type: string
+                    An empty string is an empty list: the post of a form of a page drops an empty array.
                 a_shop_category:
-                  type:
-                    - array
-                    - 'null'
+                  oneOf:
+                    -
+                      type: array
+                      items:
+                        type: string
+                    -
+                      type: string
+                    -
+                      type: 'null'
                   description: |-
                     Keys of the store categories where the Gift Card is shown.
 
@@ -90884,28 +91190,26 @@ paths:
                     sent for it.
 
                     `null` if it is not sent: the saved list is kept.
-                  items:
-                    $ref: '#/components/schemas/Wl.Coupon.TypeSid'
+                    An empty string is an empty list: the post of a form of a page drops an empty array.
                 a_tag:
                   type:
-                    - array
+                    - object
                     - 'null'
                   description: |-
                     The revenue categories of the Gift Card. Each of them has the following structure: 
 
                     `null` if it is not sent: the saved list is kept.
-                  items:
-                    type: object
-                    properties:
-                      is_primary:
-                        type: boolean
-                        description: '`true` if this is the primary revenue category of the Gift Card. At most one of them is primary.'
-                      k_tag:
-                        type: string
-                        description: 'Key of the revenue category.'
-                    required:
-                      - is_primary
-                      - k_tag
+                    An empty string is an empty list: the post of a form of a page drops an empty array.
+                  properties:
+                    is_primary:
+                      type: boolean
+                      description: '`true` if this is the primary revenue category of the Gift Card. At most one of them is primary.'
+                    k_tag:
+                      type: string
+                      description: 'Key of the revenue category.'
+                  required:
+                    - is_primary
+                    - k_tag
                 dl_expire:
                   type:
                     - string
@@ -90997,7 +91301,7 @@ paths:
                     - string
                     - 'null'
                   description: |-
-                    The title of the Gift Card, at most 1024 characters. It must not be empty.
+                    The title of the Gift Card, at most 127 characters. It must not be empty.
 
                     `null` if it is not sent: the saved title is kept.
                 xml_advertisement:
@@ -101909,6 +102213,267 @@ paths:
           limit: 200000
           period: 3600
       security: []
+  /Wl/Explorer/Circle/CircleSearch.json:
+    get:
+      operationId: Wl.Explorer.Circle.CircleSearch.get
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_pod:
+                    type:
+                      - object
+                      - 'null'
+                    description: |-
+                      The pod of the signed-in member: the pod that is matched or booked, in which the member holds a seat, offered or
+                      booked. Of the other members of the pod only the first name, the initials and the warm-anchor flag are given.
+
+                      `null` if there is no such pod: without [CircleSearchApi::$k_circle_search](/Wl/Explorer/Circle/CircleSearch.json) the member holds no such seat;
+                      with it, the search of the key holds no such seat.
+
+
+
+                      The structure:
+                    properties:
+                      a_member:
+                        type: object
+                        description: 'The other members of the pod who hold a seat, offered or booked, the earlier offer first. Each:'
+                        properties:
+                          is_warm_anchor:
+                            type: boolean
+                            description: 'Whether the member is the warm-anchor of the pod: an existing member of the studio.'
+                          text_initials:
+                            type: string
+                            description: |-
+                              The initials of the member: the first letters of the first and of the last name. Empty if no name is
+                              known.
+                          text_name_first:
+                            type: string
+                            description: 'The first name of the member. Empty if it is not known.'
+                        required:
+                          - is_warm_anchor
+                          - text_initials
+                          - text_name_first
+                      a_seat:
+                        type: object
+                        description: 'The seat of the member:'
+                        properties:
+                          dtu_hold:
+                            type: string
+                            description: 'When the hold of an offered seat ends, in UTC, in MySQL format.'
+                          id_seat_status:
+                            $ref: '#/components/schemas/Wl.Explorer.Circle.CircleSeatStatusEnum'
+                            description: 'The status of the seat. One of [CircleSeatStatusEnum](#/components/schemas/Wl.Explorer.Circle.CircleSeatStatusEnum): offered or booked.'
+                          is_warm_anchor:
+                            type: boolean
+                            description: 'Whether the member is the warm-anchor of the pod, who books with the own membership.'
+                          k_circle_seat:
+                            type: string
+                            description: 'Key of the seat.'
+                        required:
+                          - dtu_hold
+                          - id_seat_status
+                          - is_warm_anchor
+                          - k_circle_seat
+                      a_session:
+                        type: object
+                        description: 'The class session of the pod:'
+                        properties:
+                          dtu_session:
+                            type: string
+                            description: 'The start, in UTC, in MySQL format.'
+                          f_distance_km:
+                            type: number
+                            format: float
+                            description: 'The distance from the point of the search of the member to the location, in kilometers, to 0.1.'
+                          i_duration:
+                            type: integer
+                            format: int32
+                            description: 'The duration of the class, in minutes.'
+                          k_business:
+                            type: string
+                            description: 'Key of the business of the class.'
+                          k_class:
+                            type: string
+                            description: 'Key of the class.'
+                          k_class_period:
+                            type: string
+                            description: 'Key of the schedule.'
+                          k_location:
+                            type: string
+                            description: 'Key of the location.'
+                          text_area:
+                            type: string
+                            description: 'The area of the location: the name of its city. Empty if the location has no city.'
+                          text_class:
+                            type: string
+                            description: 'The name of the class.'
+                          text_location:
+                            type: string
+                            description: 'The name of the studio: the name of the location.'
+                        required:
+                          - dtu_session
+                          - f_distance_km
+                          - i_duration
+                          - k_business
+                          - k_class
+                          - k_class_period
+                          - k_location
+                          - text_area
+                          - text_class
+                          - text_location
+                      dtu_cancel:
+                        type: string
+                        description: |-
+                          The end of the cancellation window, in UTC, in MySQL format: a cancel after it is late. For a booked seat it
+                          is that of the booking; for an offered one, the one the booking would get now.
+                      id_pod_status:
+                        $ref: '#/components/schemas/Wl.Explorer.Circle.CirclePodStatusEnum'
+                        description: 'The status of the pod. One of [CirclePodStatusEnum](#/components/schemas/Wl.Explorer.Circle.CirclePodStatusEnum): matched or booked.'
+                      is_held_late:
+                        type:
+                          - boolean
+                          - 'null'
+                        description: |-
+                          Whether the system cancel of the booking held by "Match me again" would be late now. `null` if no booking is
+                          held.
+                      k_circle_pod:
+                        type: string
+                        description: 'Key of the pod.'
+                      text_reason:
+                        type: string
+                        description: 'The reason line: why these members are together.'
+                    required:
+                      - a_member
+                      - a_seat
+                      - a_session
+                      - dtu_cancel
+                      - id_pod_status
+                      - is_held_late
+                      - k_circle_pod
+                      - text_reason
+                  a_search:
+                    type:
+                      - object
+                      - 'null'
+                    description: |-
+                      The search of the signed-in member: its status and whether it ended with no pod ("No match yet").
+
+                      Without [CircleSearchApi::$k_circle_search](/Wl/Explorer/Circle/CircleSearch.json) it is the latest search of the member, `null` if the member
+                      never started one; with it, the search of the key.
+
+
+
+                      The structure:
+                    properties:
+                      dtu_expire:
+                        type: string
+                        description: 'When an open search expires, in UTC, in MySQL format.'
+                      id_search_status:
+                        $ref: '#/components/schemas/Wl.Explorer.Circle.CircleSearchStatusEnum'
+                        description: 'The status of the search. One of [CircleSearchStatusEnum](#/components/schemas/Wl.Explorer.Circle.CircleSearchStatusEnum).'
+                      is_no_match:
+                        type: boolean
+                        description: |-
+                          Whether the search ended with no pod: the state "No match yet", with "Search again"
+                          ([CircleSearchStatusEnum::EXPIRED](#/components/schemas/Wl.Explorer.Circle.CircleSearchStatusEnum)).
+                      k_circle_search:
+                        type: string
+                        description: 'Key of the search.'
+                    required:
+                      - dtu_expire
+                      - id_search_status
+                      - is_no_match
+                      - k_circle_search
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Gives a `FitCircle` search of the signed-in member and its pod.'
+      description: |-
+        Without [CircleSearchApi::$k_circle_search](/Wl/Explorer/Circle/CircleSearch.json) it gives the latest search of the member and the pod in which
+        the member holds a seat; so the application also finds a search that the system started by itself, whose key it
+        never got. With the key, it gives that search and the pod of the seat that this search got.
+      tags:
+        - Classes
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_circle_search
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+          description: |-
+            Key of a search of the signed-in member.
+
+            In GET, the search to read: `null` or empty for the latest search of the member. In POST, the key of the search
+            that is started.
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+    post:
+      operationId: Wl.Explorer.Circle.CircleSearch.post
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  k_circle_search:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      Key of a search of the signed-in member.
+
+                      In GET, the search to read: `null` or empty for the latest search of the member. In POST, the key of the search
+                      that is started.
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Starts a `FitCircle` search of the signed-in member.'
+      description: |-
+        The search is made from the saved profile of `FitCircle` of the member, its matching is queued, and its key is
+        returned in [CircleSearchApi::$k_circle_search](/Wl/Explorer/Circle/CircleSearch.json). A POST from a booked pod is "Match me again": it holds the
+        booked class until the member books the class of the new pod, and that booking cancels the held one with the
+        normal cancellation window. `a_pod.is_held_late` of GET tells whether that cancel would be late now.
+      tags:
+        - Classes
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
   /Wl/Explorer/Reservation/ReservationList.json:
     get:
       operationId: Wl.Explorer.Reservation.ReservationList.get
@@ -130692,9 +131257,9 @@ paths:
                       Number of the messages of the period, the page not applied.
 
                       A client knows by it how many pages the list has, see `PAGE_SIZE`. `0` while the client
-                      has no messages in the period. The history of one channel is read up to
-                      `i_limit` messages, the newest first, so a longer history is cut: the count is the
-                      number of the messages read, and the older messages of that channel are not listed.
+                      has no messages in the period. The history of one channel is read up to 40000 messages, the newest first, so a
+                      longer history is cut: the count is the number of the messages read, and the older messages of that channel are
+                      not listed.
                 required:
                   - a_message
                   - i_count
@@ -143916,8 +144481,10 @@ paths:
                             The answer "Book anyway" to a session that another client has already booked: the appointment of that
                             session that the conflict check returned. 
                             The client is booked as an active visit past the capacity of the session, even when the wait list of the
-                            appointment type is on. A client of the wait list who is offered a free spot and has not confirmed it yet
-                            keeps the offer. The staff member needs both the privilege to book unavailable staff members and the
+                            appointment type is on. When the appointment type promotes its wait list by the fastest response or with
+                            the confirmation of the client in the order of priority, every offer of a free spot that a client of the
+                            wait list has not confirmed yet is withdrawn: the client stays on the wait list and gets no
+                            notification. The staff member needs both the privilege to book unavailable staff members and the
                             privilege to book over the capacity, otherwise the booking is refused with the error `over-access`.
                             The booking is refused with the error `session-changed` when the appointment is no longer an appointment
                             of the session with an active visit: it was cancelled or moved, or it has another staff member,
@@ -144660,8 +145227,10 @@ paths:
                             The answer "Book anyway" to a session that another client has already booked: the appointment of that
                             session that the conflict check returned. 
                             The client is booked as an active visit past the capacity of the session, even when the wait list of the
-                            appointment type is on. A client of the wait list who is offered a free spot and has not confirmed it yet
-                            keeps the offer. The staff member needs both the privilege to book unavailable staff members and the
+                            appointment type is on. When the appointment type promotes its wait list by the fastest response or with
+                            the confirmation of the client in the order of priority, every offer of a free spot that a client of the
+                            wait list has not confirmed yet is withdrawn: the client stays on the wait list and gets no
+                            notification. The staff member needs both the privilege to book unavailable staff members and the
                             privilege to book over the capacity, otherwise the booking is refused with the error `over-access`.
                             The booking is refused with the error `session-changed` when the appointment is no longer an appointment
                             of the session with an active visit: it was cancelled or moved, or it has another staff member,
@@ -150856,6 +151425,18 @@ paths:
                       - k_session_pass
                       - id_purchase_item
                       - s_title
+                  i_visit:
+                    type: integer
+                    format: int32
+                    description: |-
+                      The number of visits of a Purchase Option that one booking of the requested service or asset takes: the Visit
+                      Session Value of the service or of the asset.
+
+                      The service is [PurchaseApi::$k_service](/Wl/Appointment/Book/Purchase/Purchase.json), or the last service of [PurchaseApi::$a_service](/Wl/Appointment/Book/Purchase/Purchase.json) if
+                      [PurchaseApi::$k_service](/Wl/Appointment/Book/Purchase/Purchase.json) is not set. The asset is [PurchaseApi::$k_resource](/Wl/Appointment/Book/Purchase/Purchase.json).
+
+                      `1` if the service or the asset has no custom value. `0` if the booking takes no visits.
+                    default: 1
                   is_single_default:
                     type: boolean
                     description: 'Indicates if drop-in rate should be the default purchase option.'
@@ -150883,6 +151464,7 @@ paths:
                   - a_purchase
                   - a_reward_prize
                   - a_session_pass
+                  - i_visit
                   - is_single_default
                   - k_location
                   - k_promotion_default
@@ -150902,9 +151484,10 @@ paths:
       summary: 'Retrieves a list of information about available purchase options.'
       description: |-
         Extends `get()` to also support rescheduling an existing appointment by
-         accepting an optional appointment key. When a key is provided, the existing appointment is
-         validated and its current Purchase Option usage is taken into account when calculating
-         eligibility for available options.
+        accepting an optional appointment key. When a key is provided, the existing appointment is
+        validated and its current Purchase Option usage is taken into account when calculating
+        eligibility for available options. Also returns the number of visits of a Purchase Option that one booking
+        of the requested service or asset takes.
       tags:
         - Appointments
       parameters:
@@ -151642,6 +152225,18 @@ paths:
                       - k_session_pass
                       - id_purchase_item
                       - s_title
+                  i_visit:
+                    type: integer
+                    format: int32
+                    description: |-
+                      The number of visits of a Purchase Option that one booking of the requested service or asset takes: the Visit
+                      Session Value of the service or of the asset.
+
+                      The service is [PurchaseApi::$k_service](/Wl/Appointment/Book/Purchase/Purchase.json), or the last service of [PurchaseApi::$a_service](/Wl/Appointment/Book/Purchase/Purchase.json) if
+                      [PurchaseApi::$k_service](/Wl/Appointment/Book/Purchase/Purchase.json) is not set. The asset is [PurchaseApi::$k_resource](/Wl/Appointment/Book/Purchase/Purchase.json).
+
+                      `1` if the service or the asset has no custom value. `0` if the booking takes no visits.
+                    default: 1
                   is_single_default:
                     type: boolean
                     description: 'Indicates if drop-in rate should be the default purchase option.'
@@ -151669,6 +152264,7 @@ paths:
                   - a_purchase
                   - a_reward_prize
                   - a_session_pass
+                  - i_visit
                   - is_single_default
                   - k_location
                   - k_promotion_default
@@ -165121,6 +165717,8 @@ paths:
       description: |-
         Populates [CustomizationFormApi::$a_customization_form](/Wl/Report/Customization/CustomizationForm.json) with the customization data of the requested
         report or report page, optionally converted to the reports listed in [CustomizationFormApi::$s_report](/Wl/Report/Customization/CustomizationForm.json).
+      tags:
+        - 'SQL Reports'
       parameters:
         -
           $ref: '#/components/parameters/X-Error-Rules'
@@ -165154,7 +165752,7 @@ paths:
               - string
               - 'null'
           description: |-
-            SQL query primary key. Primary key in ReportQuerySql.
+            SQL query primary key. 
 
             Scopes the customization record to a specific SQL query.
             `null` loads the generic shared row as a backward-compatible fallback.
@@ -165213,6 +165811,8 @@ paths:
       description: |-
         Stores the customization data supplied in [CustomizationFormApi::$a_customization_form](/Wl/Report/Customization/CustomizationForm.json) for the
         requested report or report page and resets the related report configuration cache.
+      tags:
+        - 'SQL Reports'
       parameters:
         -
           $ref: '#/components/parameters/X-Error-Rules'
@@ -165246,7 +165846,7 @@ paths:
               - string
               - 'null'
           description: |-
-            SQL query primary key. Primary key in ReportQuerySql.
+            SQL query primary key. 
 
             Scopes the customization record to a specific SQL query.
             `null` loads the generic shared row as a backward-compatible fallback.
@@ -168027,6 +168627,23 @@ paths:
                       In a POST request: the new value. `null` if it is not sent: the value is kept.
 
                       In the result: the saved value, `false` if the business has never saved it.
+                  is_tax_include:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the prices of the business include tax, the setting "Tax on prices" (WL-91296).
+
+                      In a POST request: the card the staff member picked, `true` for "Prices include tax", `false` for "Tax is added at
+                      checkout". It is saved only where it differs from the mode of the business and the setting is available
+                      ([StoreSettingApi::$is_tax_include_available](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json)), so a save that leaves the card as shown keeps the business
+                      on the locale of its country. `null` if it is not sent: the value is kept.
+
+                      In the result: whether the prices of the business include tax now: its saved value, or the mode of the locale of its
+                      country where it has never saved one or the setting is not available.
+                  is_tax_include_available:
+                    type: boolean
+                    description: 'Whether the setting "Tax on prices" is available to the business, so the page shows it.'
                   is_tax_product:
                     type:
                       - boolean
@@ -168203,6 +168820,7 @@ paths:
                   - a_pay_method_standard
                   - a_timezone
                   - is_batch_available
+                  - is_tax_include_available
                   - text_currency
                   - text_currency_sign
                   - text_date_current
@@ -168687,6 +169305,23 @@ paths:
                       In a POST request: the new value. `null` if it is not sent: the value is kept.
 
                       In the result: the saved value, `false` if the business has never saved it.
+                  is_tax_include:
+                    type:
+                      - boolean
+                      - 'null'
+                    description: |-
+                      Whether the prices of the business include tax, the setting "Tax on prices" (WL-91296).
+
+                      In a POST request: the card the staff member picked, `true` for "Prices include tax", `false` for "Tax is added at
+                      checkout". It is saved only where it differs from the mode of the business and the setting is available
+                      ([StoreSettingApi::$is_tax_include_available](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json)), so a save that leaves the card as shown keeps the business
+                      on the locale of its country. `null` if it is not sent: the value is kept.
+
+                      In the result: whether the prices of the business include tax now: its saved value, or the mode of the locale of its
+                      country where it has never saved one or the setting is not available.
+                  is_tax_include_available:
+                    type: boolean
+                    description: 'Whether the setting "Tax on prices" is available to the business, so the page shows it.'
                   is_tax_product:
                     type:
                       - boolean
@@ -168863,6 +169498,7 @@ paths:
                   - a_pay_method_standard
                   - a_timezone
                   - is_batch_available
+                  - is_tax_include_available
                   - text_currency
                   - text_currency_sign
                   - text_date_current
@@ -169290,6 +169926,20 @@ paths:
                     The same as an empty list of [StoreSettingApi::$a_tax](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json), which a form can not send. Must not be sent
                     together with a list of the taxes that is not empty. `false` or `null` if it is not sent: the taxes are saved by
                     [StoreSettingApi::$a_tax](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json).
+                is_tax_include:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the prices of the business include tax, the setting "Tax on prices" (WL-91296).
+
+                    In a POST request: the card the staff member picked, `true` for "Prices include tax", `false` for "Tax is added at
+                    checkout". It is saved only where it differs from the mode of the business and the setting is available
+                    ([StoreSettingApi::$is_tax_include_available](/Wl/Business/Config/Edit/StoreSetting/StoreSetting.json)), so a save that leaves the card as shown keeps the business
+                    on the locale of its country. `null` if it is not sent: the value is kept.
+
+                    In the result: whether the prices of the business include tax now: its saved value, or the mode of the locale of its
+                    country where it has never saved one or the setting is not available.
                 is_tax_product:
                   type:
                     - boolean
@@ -182949,6 +183599,10 @@ components:
         - 1 (`BBPOS_WISEPAD3`): The BBPOS Wise Pad 3 is a handheld reader for use with mobile applications.
         - 4 (`BBPOS_WISEPOS_E`): The BBPOS Wise POS E is a countertop reader for Stripe Terminal apps.
           It connects to the Stripe Terminal SDK over the internet.
+        - 11 (`MOBILE_PHONE_READER`): A phone of the staff that takes contactless payments itself by Tap to Pay of the Elevate Staff app.
+
+          `stripe.com` registers such a phone as a reader of the location, so it comes in the list of the readers of a
+          location. It is no hardware that staff register.
         - 9 (`SIMULATED_STRIPE_S700`): Simulated Stripe Reader S700, for tests without a device.
         - 10 (`SIMULATED_STRIPE_S710`): Simulated Stripe Reader S710, for tests without a device.
         - 6 (`SIMULATED_WISEPOS_E`): SIMULATED Wise POS E.
@@ -182962,6 +183616,7 @@ components:
       enum:
         - 1
         - 4
+        - 11
         - 9
         - 10
         - 6
@@ -182971,6 +183626,7 @@ components:
       x-enum-varnames:
         - BBPOS_WISEPAD3
         - BBPOS_WISEPOS_E
+        - MOBILE_PHONE_READER
         - SIMULATED_STRIPE_S700
         - SIMULATED_STRIPE_S710
         - SIMULATED_WISEPOS_E
@@ -182982,6 +183638,11 @@ components:
         - |-
           The BBPOS Wise POS E is a countertop reader for Stripe Terminal apps.
           It connects to the Stripe Terminal SDK over the internet.
+        - |-
+          A phone of the staff that takes contactless payments itself by Tap to Pay of the Elevate Staff app.
+
+          `stripe.com` registers such a phone as a reader of the location, so it comes in the list of the readers of a
+          location. It is no hardware that staff register.
         - 'Simulated Stripe Reader S700, for tests without a device.'
         - 'Simulated Stripe Reader S710, for tests without a device.'
         - 'SIMULATED Wise POS E.'
@@ -185511,7 +186172,7 @@ components:
       description: |-
         Manages identifiers of user activity.
 
-        Last ID: 71.
+        Last ID: 71. The IDs 6 and 9 belonged to the types "favorite staff" removed in wl-88041 and are not given again.
 
         Values:
         - 27 (`APPOINTMENT_BOOK`): Client books an appointment.
@@ -185542,10 +186203,8 @@ components:
         - 19 (`FACEBOOK_DISCONNECT`): Client disconnected his Facebook account.
         - 4 (`FAVORITE_ADD_CLASS`): Client added a class to favorites.
         - 5 (`FAVORITE_ADD_LOCATION`): Client added a location to favorites.
-        - 6 (`FAVORITE_ADD_STAFF`): Client added a staff member to favorites.
         - 7 (`FAVORITE_REMOVE_CLASS`): Client removed a class from favorites.
         - 8 (`FAVORITE_REMOVE_LOCATION`): Client removed a location from favorites.
-        - 9 (`FAVORITE_REMOVE_STAFF`): Client removed a staff member from favorites.
         - 10 (`FRIEND_ADD`): Client added a friend.
         - 70 (`GUEST_PASS_EXPIRE`): A guest pass invitation sent by the client expired: the guest did not claim it, or claimed it and did not visit
           before the expiration.
@@ -185626,10 +186285,8 @@ components:
         - 19
         - 4
         - 5
-        - 6
         - 7
         - 8
-        - 9
         - 10
         - 70
         - 69
@@ -185696,10 +186353,8 @@ components:
         - FACEBOOK_DISCONNECT
         - FAVORITE_ADD_CLASS
         - FAVORITE_ADD_LOCATION
-        - FAVORITE_ADD_STAFF
         - FAVORITE_REMOVE_CLASS
         - FAVORITE_REMOVE_LOCATION
-        - FAVORITE_REMOVE_STAFF
         - FRIEND_ADD
         - GUEST_PASS_EXPIRE
         - GUEST_PASS_REDEEM_GUEST
@@ -185766,10 +186421,8 @@ components:
         - 'Client disconnected his Facebook account.'
         - 'Client added a class to favorites.'
         - 'Client added a location to favorites.'
-        - 'Client added a staff member to favorites.'
         - 'Client removed a class from favorites.'
         - 'Client removed a location from favorites.'
-        - 'Client removed a staff member from favorites.'
         - 'Client added a friend.'
         - |-
           A guest pass invitation sent by the client expired: the guest did not claim it, or claimed it and did not visit
@@ -189104,6 +189757,238 @@ components:
 
           This promotion allows a location to offer a free class to new clients who come through Explorer.
           It can be on only while {@link \Wl\Business\Promote\PromoteEnum::EXPLORER} is on for the location.
+    Wl.Explorer.Circle.CircleSeatStatusEnum:
+      type: integer
+      format: int32
+      description: |-
+        A status of a seat of a pod of `FitCircle`.
+
+        A released seat becomes a new row for the next member; the old row stays as the history, which the count of the
+        repeat members reads.
+
+        Last used ID: 6.
+
+        Values:
+        - 2 (`BOOKED`): The member booked the class of the pod.
+
+          Moves:
+          - into [CircleSeatStatusEnum::LEFT](#/components/schemas/Wl.Explorer.Circle.CircleSeatStatusEnum), when the booking is cancelled
+            .
+        - 3 (`DECLINED`): The member declined the seat, or used the re-roll.
+
+          Moves: none, the status is final.
+        - 4 (`EXPIRED`): The hold of the seat ran out before the member booked.
+
+          Moves: none, the status is final.
+        - 5 (`FAILED`): The booking failed: the class was full, or the member reached the cap of the classes of `FitCircle` at the
+          location .
+
+          Moves: none, the status is final.
+        - 6 (`LEFT`): The member cancelled the booking and left the pod.
+
+          Moves: none, the status is final.
+        - 1 (`OFFERED`): The seat is offered to the member, who may book it while the hold lasts.
+
+          Moves:
+          - into [CircleSeatStatusEnum::BOOKED](#/components/schemas/Wl.Explorer.Circle.CircleSeatStatusEnum), when the member books the class
+            ;
+          - into [CircleSeatStatusEnum::DECLINED](#/components/schemas/Wl.Explorer.Circle.CircleSeatStatusEnum), when the member declines the seat or uses the re-roll
+            ;
+          - into [CircleSeatStatusEnum::EXPIRED](#/components/schemas/Wl.Explorer.Circle.CircleSeatStatusEnum), when the hold runs out , the
+            pod closes , or the user is merged into another one
+            ;
+          - into [CircleSeatStatusEnum::FAILED](#/components/schemas/Wl.Explorer.Circle.CircleSeatStatusEnum), when the booking fails .
+      enum:
+        - 2
+        - 3
+        - 4
+        - 5
+        - 6
+        - 1
+      x-enum-varnames:
+        - BOOKED
+        - DECLINED
+        - EXPIRED
+        - FAILED
+        - LEFT
+        - OFFERED
+      x-enum-descriptions:
+        - |-
+          The member booked the class of the pod.
+
+          Moves:
+          - into {@link \Wl\Explorer\Circle\CircleSeatStatusEnum::LEFT}, when the booking is cancelled
+            .
+        - |-
+          The member declined the seat, or used the re-roll.
+
+          Moves: none, the status is final.
+        - |-
+          The hold of the seat ran out before the member booked.
+
+          Moves: none, the status is final.
+        - |-
+          The booking failed: the class was full, or the member reached the cap of the classes of `FitCircle` at the
+          location .
+
+          Moves: none, the status is final.
+        - |-
+          The member cancelled the booking and left the pod.
+
+          Moves: none, the status is final.
+        - |-
+          The seat is offered to the member, who may book it while the hold lasts.
+
+          Moves:
+          - into {@link \Wl\Explorer\Circle\CircleSeatStatusEnum::BOOKED}, when the member books the class
+            ;
+          - into {@link \Wl\Explorer\Circle\CircleSeatStatusEnum::DECLINED}, when the member declines the seat or uses the re-roll
+            ;
+          - into {@link \Wl\Explorer\Circle\CircleSeatStatusEnum::EXPIRED}, when the hold runs out , the
+            pod closes , or the user is merged into another one
+            ;
+          - into {@link \Wl\Explorer\Circle\CircleSeatStatusEnum::FAILED}, when the booking fails .
+    Wl.Explorer.Circle.CirclePodStatusEnum:
+      type: integer
+      format: int32
+      description: |-
+        A status of a pod of `FitCircle`: a small group of members for one class session
+        .
+
+        Last used ID: 4.
+
+        Values:
+        - 2 (`BOOKED`): The group runs: the least number of members for a pod  or more booked the
+          class. Set at the booking that reaches that number before the close of the online booking, or by the close
+          itself, and kept after the close whoever leaves, so a pod that runs may have fewer booked seats then. The free
+          seats are still offered up to the greatest number of members for a pod .
+
+          Moves:
+          - into [CirclePodStatusEnum::MATCHED](#/components/schemas/Wl.Explorer.Circle.CirclePodStatusEnum), when a cancel before the close of the online booking leaves fewer
+            booked seats than the least number of members for a pod ;
+          - into [CirclePodStatusEnum::COMPLETED](#/components/schemas/Wl.Explorer.Circle.CirclePodStatusEnum), when the class has taken place
+            .
+        - 4 (`CANCELLED`): Fewer than the least number of members for a pod  booked when the online
+          booking of the class closed.
+
+          Moves: none, the status is final.
+        - 3 (`COMPLETED`): The class took place.
+
+          Moves: none, the status is final.
+        - 1 (`MATCHED`): The pod is made and its seats are offered.
+
+          Moves:
+          - into [CirclePodStatusEnum::BOOKED](#/components/schemas/Wl.Explorer.Circle.CirclePodStatusEnum), at the booking that reaches the least number of members for a pod
+             before the close of the online booking
+            , or at the close with that many booked seats
+            ;
+          - into [CirclePodStatusEnum::CANCELLED](#/components/schemas/Wl.Explorer.Circle.CirclePodStatusEnum), at the close with fewer booked seats
+            .
+      enum:
+        - 2
+        - 4
+        - 3
+        - 1
+      x-enum-varnames:
+        - BOOKED
+        - CANCELLED
+        - COMPLETED
+        - MATCHED
+      x-enum-descriptions:
+        - |-
+          The group runs: the least number of members for a pod  or more booked the
+          class. Set at the booking that reaches that number before the close of the online booking, or by the close
+          itself, and kept after the close whoever leaves, so a pod that runs may have fewer booked seats then. The free
+          seats are still offered up to the greatest number of members for a pod .
+
+          Moves:
+          - into {@link \Wl\Explorer\Circle\CirclePodStatusEnum::MATCHED}, when a cancel before the close of the online booking leaves fewer
+            booked seats than the least number of members for a pod ;
+          - into {@link \Wl\Explorer\Circle\CirclePodStatusEnum::COMPLETED}, when the class has taken place
+            .
+        - |-
+          Fewer than the least number of members for a pod  booked when the online
+          booking of the class closed.
+
+          Moves: none, the status is final.
+        - |-
+          The class took place.
+
+          Moves: none, the status is final.
+        - |-
+          The pod is made and its seats are offered.
+
+          Moves:
+          - into {@link \Wl\Explorer\Circle\CirclePodStatusEnum::BOOKED}, at the booking that reaches the least number of members for a pod
+             before the close of the online booking
+            , or at the close with that many booked seats
+            ;
+          - into {@link \Wl\Explorer\Circle\CirclePodStatusEnum::CANCELLED}, at the close with fewer booked seats
+            .
+    Wl.Explorer.Circle.CircleSearchStatusEnum:
+      type: integer
+      format: int32
+      description: |-
+        A status of a search of `FitCircle`: a record "this member wants a pod".
+
+        Last used ID: 4.
+
+        Values:
+        - 3 (`EXPIRED`): The search ran out: its time passed , or no fitting class is
+          left. The member gets "No match yet".
+
+          Moves: none, the status is final.
+        - 2 (`MATCHED`): The member was put into a pod.
+
+          Moves: none, the status is final: a member who leaves the pod gets a new search
+          .
+        - 1 (`OPEN`): The search waits for a pod.
+
+          Moves:
+          - into [CircleSearchStatusEnum::EXPIRED](#/components/schemas/Wl.Explorer.Circle.CircleSearchStatusEnum), when it runs out ;
+          - into [CircleSearchStatusEnum::MATCHED](#/components/schemas/Wl.Explorer.Circle.CircleSearchStatusEnum), when the matching or the backfill puts the member into a pod
+            ;
+          - into [CircleSearchStatusEnum::STOPPED](#/components/schemas/Wl.Explorer.Circle.CircleSearchStatusEnum), when the member stops it
+            , or the user is merged into another one
+            .
+        - 4 (`STOPPED`): The member stopped the search.
+
+          Moves: none, the status is final.
+      enum:
+        - 3
+        - 2
+        - 1
+        - 4
+      x-enum-varnames:
+        - EXPIRED
+        - MATCHED
+        - OPEN
+        - STOPPED
+      x-enum-descriptions:
+        - |-
+          The search ran out: its time passed , or no fitting class is
+          left. The member gets "No match yet".
+
+          Moves: none, the status is final.
+        - |-
+          The member was put into a pod.
+
+          Moves: none, the status is final: a member who leaves the pod gets a new search
+          .
+        - |-
+          The search waits for a pod.
+
+          Moves:
+          - into {@link \Wl\Explorer\Circle\CircleSearchStatusEnum::EXPIRED}, when it runs out ;
+          - into {@link \Wl\Explorer\Circle\CircleSearchStatusEnum::MATCHED}, when the matching or the backfill puts the member into a pod
+            ;
+          - into {@link \Wl\Explorer\Circle\CircleSearchStatusEnum::STOPPED}, when the member stops it
+            , or the user is merged into another one
+            .
+        - |-
+          The member stopped the search.
+
+          Moves: none, the status is final.
     Wl.Explorer.Reservation.ReservationSourceEnum:
       type: integer
       format: int32
