@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261222061603
+  version: 1.1.20261222094015
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -47996,6 +47996,28 @@ paths:
                             Installment plan status.
 
                             `null` if tuition paid in full without installment.
+                        id_payer_relation:
+                          type:
+                            - integer
+                            - 'null'
+                          format: int32
+                          description: |-
+                            Relationship between the payer and the user who purchased the tuition.
+
+                            The role of `uid_payer` relative to
+                            `uid_purchase`, one of [RsFamilyRelationSid](#/components/schemas/RsFamilyRelationSid) constants: for example
+                            [RsFamilyRelationSid::PARENT](#/components/schemas/RsFamilyRelationSid) if the payer is the parent of the purchaser.
+
+                            `null` if the purchaser pays himself, or if the payer is not a relative of the purchaser.
+                        is_payer_default:
+                          type: boolean
+                          description: |-
+                            Whether the payer is the default payer of the user who purchased the tuition.
+
+                            `true` if `uid_payer` is the user who pays for the account of
+                            `uid_purchase` by default: the purchaser himself, or the relative who pays for the
+                            purchaser by default. `false` if the payer is another user: for example, the installment plan or the purchase option
+                            has its own payer.
                         k_purchase_item_tuition:
                           type: string
                           description: 'Key of the tuition purchase item. This is enrollment key, which can be used to modify and cancel the enrollment.'
@@ -48027,15 +48049,23 @@ paths:
                             Payer for this enrollment.
 
                             This user can be enrolled or not, but he pays for the entire enrollment.
+                        uid_purchase:
+                          type: string
+                          description: |-
+                            User who purchased the tuition.
+
+                            The payer of the enrollment may be another user, see `uid_payer`.
                       required:
                         - a_events
                         - dtl_enrollment
                         - i_payments_done
                         - i_payments_total
+                        - is_payer_default
                         - k_purchase_item_tuition
                         - m_paid
                         - m_payment
                         - uid_payer
+                        - uid_purchase
                   a_enrollment_fee:
                     type: object
                     description: |-
@@ -68707,6 +68737,11 @@ paths:
                         is_flag:
                           type: boolean
                           description: 'This will be `true` if the client is flagged. Otherwise, this will be `false`.'
+                        is_icon:
+                          type: boolean
+                          description: |-
+                            `true` if the note is shown when hovering over the note icon or the appointment on the schedule, `false`
+                            otherwise.
                         is_purchase_restricted:
                           type: boolean
                           description: '`true` means that client is restricted to make purchases. Otherwise, this will be `false`.'
@@ -68728,6 +68763,7 @@ paths:
                         - dt_date
                         - is_book_restricted
                         - is_flag
+                        - is_icon
                         - is_purchase_restricted
                         - is_today
                         - s_text
@@ -120566,6 +120602,18 @@ paths:
                       - k_session_pass
                       - id_purchase_item
                       - s_title
+                  i_visit:
+                    type: integer
+                    format: int32
+                    description: |-
+                      The number of visits of a Purchase Option that one booking of the requested service or asset takes: the Visit
+                      Session Value of the service or of the asset.
+
+                      The service is [PurchaseApi::$k_service](/Wl/Appointment/Book/Purchase/Purchase.json), or the last service of [PurchaseApi::$a_service](/Wl/Appointment/Book/Purchase/Purchase.json) if
+                      [PurchaseApi::$k_service](/Wl/Appointment/Book/Purchase/Purchase.json) is not set. The asset is [PurchaseApi::$k_resource](/Wl/Appointment/Book/Purchase/Purchase.json).
+
+                      `1` if the service or the asset has no custom value. `0` if the booking takes no visits.
+                    default: 1
                   is_single_default:
                     type: boolean
                     description: 'Indicates if drop-in rate should be the default purchase option.'
@@ -120593,6 +120641,7 @@ paths:
                   - a_purchase
                   - a_reward_prize
                   - a_session_pass
+                  - i_visit
                   - is_single_default
                   - k_location
                   - k_promotion_default
@@ -122002,6 +122051,18 @@ paths:
                       - k_session_pass
                       - id_purchase_item
                       - s_title
+                  i_visit:
+                    type: integer
+                    format: int32
+                    description: |-
+                      The number of visits of a Purchase Option that one booking of the requested service or asset takes: the Visit
+                      Session Value of the service or of the asset.
+
+                      The service is [PurchaseApi::$k_service](/Wl/Appointment/Book/Purchase/Purchase.json), or the last service of [PurchaseApi::$a_service](/Wl/Appointment/Book/Purchase/Purchase.json) if
+                      [PurchaseApi::$k_service](/Wl/Appointment/Book/Purchase/Purchase.json) is not set. The asset is [PurchaseApi::$k_resource](/Wl/Appointment/Book/Purchase/Purchase.json).
+
+                      `1` if the service or the asset has no custom value. `0` if the booking takes no visits.
+                    default: 1
                   is_single_default:
                     type: boolean
                     description: 'Indicates if drop-in rate should be the default purchase option.'
@@ -122029,6 +122090,7 @@ paths:
                   - a_purchase
                   - a_reward_prize
                   - a_session_pass
+                  - i_visit
                   - is_single_default
                   - k_location
                   - k_promotion_default
@@ -122048,9 +122110,10 @@ paths:
       summary: 'Retrieves a list of information about available purchase options.'
       description: |-
         Extends `get()` to also support rescheduling an existing appointment by
-         accepting an optional appointment key. When a key is provided, the existing appointment is
-         validated and its current Purchase Option usage is taken into account when calculating
-         eligibility for available options.
+        accepting an optional appointment key. When a key is provided, the existing appointment is
+        validated and its current Purchase Option usage is taken into account when calculating
+        eligibility for available options. Also returns the number of visits of a Purchase Option that one booking
+        of the requested service or asset takes.
       tags:
         - Appointments
       parameters:
