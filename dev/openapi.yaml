@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261222145050
+  version: 1.1.20261223104910
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -3369,8 +3369,9 @@ paths:
                           type: array
                           description: |-
                             Keys of the series to list.  Required, the list is not
-                            empty and every value is a key of a series of the business. A series that is cancelled or has no session is left out.
-                            If no series is left, the e-mail is not formed and `false` is returned.
+                            empty and every value is a key of a series of the business. The 20 series that end first are
+                            read and listed, the others are only counted. A series among the read ones that is cancelled or has no session
+                            is left out. If none of the read ones is left, the e-mail is not formed and `false` is returned.
                           items:
                             type: string
                         a_dl_last:
@@ -3382,6 +3383,12 @@ paths:
                             subject counts.
                           items:
                             type: string
+                        i_day:
+                          type: integer
+                          format: int32
+                          description: |-
+                            The number of days that the task counted with, from 1 to 365. Required. The setting of the business is
+                            not read again: it may have changed since the task ran.
                         k_business:
                           type: string
                           description: 'Business key.  Required.'
@@ -3393,6 +3400,7 @@ paths:
                       required:
                         - a_appointment_repeat
                         - a_dl_last
+                        - i_day
                         - k_business
                         - uid_staff
                     -
@@ -9284,7 +9292,14 @@ paths:
                           properties:
                             a_class:
                               type: object
-                              description: 'A list of available classes.'
+                              description: |-
+                                A list of available classes.
+                                For a package (`id_program` is [RsProgramSid::PACKAGE](#/components/schemas/RsProgramSid)), the POST method saves only events that
+                                are not removed. A removed event is refused with the error `class-remove`, a class that is not an event
+                                with the error `class-event-wrong`, and a class that does not exist with the error `class-nx`.
+                                An edit replaces the whole list of the events of the package: an empty list removes all of them.
+                                An old package may still store a class that is not an event. Such a class is never sold with the package,
+                                and any edit of the package removes it.
                               properties:
                                 k_class:
                                   type: string
@@ -9929,7 +9944,14 @@ paths:
                         properties:
                           a_class:
                             type: object
-                            description: 'A list of available classes.'
+                            description: |-
+                              A list of available classes.
+                              For a package (`id_program` is [RsProgramSid::PACKAGE](#/components/schemas/RsProgramSid)), the POST method saves only events that
+                              are not removed. A removed event is refused with the error `class-remove`, a class that is not an event
+                              with the error `class-event-wrong`, and a class that does not exist with the error `class-nx`.
+                              An edit replaces the whole list of the events of the package: an empty list removes all of them.
+                              An old package may still store a class that is not an event. Such a class is never sold with the package,
+                              and any edit of the package removes it.
                             properties:
                               k_class:
                                 type: string
@@ -15073,6 +15095,588 @@ paths:
           schema:
             type: string
           description: 'The user key of the staff member.'
+      x-instance-get-key: 'k_business,uid_staff'
+      x-rate-limit:
+        -
+          limit: 200000
+          period: 3600
+  /Wl/Staff/StaffElement79.json:
+    post:
+      operationId: Wl.Staff.StaffElement79.post
+      responses:
+        '200':
+          description: 'Successful response.'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  a_service_remove:
+                    type: array
+                    description: |-
+                      The appointment types that this call removed from the staff member in the business, because
+                      [StaffElementApi::$is_appointment](/Wl/Staff/StaffElement.json) was `false`.
+
+                      Empty if [StaffElementApi::$is_appointment](/Wl/Staff/StaffElement.json) was not `false`, or if the staff member had no appointment
+                      types in the business. Every element is one removed appointment type:
+                    items:
+                      type: object
+                      properties:
+                        a_staff_period:
+                          type: object
+                          description: |-
+                            The periods of the working hours of the staff member from which the appointment type was removed. Empty if
+                            no period of the working hours named the appointment type. Every element is one period, as it is stored:
+                          properties:
+                            dl_end:
+                              type:
+                                - string
+                                - 'null'
+                              description: 'The last date of the period, for example `2026-12-31`. `null` if the period has no end date.'
+                            dl_start:
+                              type:
+                                - string
+                                - 'null'
+                              description: 'The first date of the period, for example `2026-01-01`. `null` if the period has no start date.'
+                            dt_end_time:
+                              type: string
+                              description: 'The end time of the period on its day, for example `18:00:00`.'
+                            dt_start_time:
+                              type: string
+                              description: 'The start time of the period on its day, for example `09:00:00`.'
+                            i_day:
+                              type: integer
+                              format: int32
+                              description: 'The day of the week of the period: `1` is Monday, `7` is Sunday.'
+                            k_location:
+                              type:
+                                - string
+                                - 'null'
+                              description: 'The key of the location of the period. `null` if the period has no location.'
+                            k_staff_period:
+                              type: string
+                              description: 'The key of the period of the working hours.'
+                          required:
+                            - dl_end
+                            - dl_start
+                            - dt_end_time
+                            - dt_start_time
+                            - i_day
+                            - k_location
+                            - k_staff_period
+                        k_service:
+                          type: string
+                          description: 'The key of the appointment type.'
+                        k_staff_pay:
+                          type:
+                            - string
+                            - 'null'
+                          description: |-
+                            The key of the pay rate that the staff member had for the appointment type. `null` if the staff member had
+                            no pay rate for it.
+                      required:
+                        - a_staff_period
+                        - k_service
+                        - k_staff_pay
+                  k_staff:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      The key of the staff member resolved and used internally by this API.
+
+                      This property is populated from [StaffElementApi::$uid_staff](/Wl/Staff/StaffElement.json) in `post()` and
+                      returned in API result for compatibility.
+
+                      Passing `k_staff` in request payload is not supported and causes an error.
+                  uid_staff:
+                    type:
+                      - string
+                      - 'null'
+                    description: |-
+                      User key of a staff member.
+
+
+                      In the request: the staff member to update. `null` to create a new staff member.
+                      In the result: the user key of the saved staff member. It is returned after every successful save, for a
+                      new staff member too.
+
+                      The value of the request is normalized into [StaffElementApi::$k_staff](/Wl/Staff/StaffElement.json) in
+                      `post()`.
+                required:
+                  - a_service_remove
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+        '500':
+          $ref: '#/components/responses/500'
+      summary: 'Update or create staff.'
+      description: |-
+        Creates a new staff member or updates an existing one in the business. When creating,
+        a new user account is provisioned if no matching email exists. When updating, the target
+        staff member must already belong to the business. Role, location, contact details,
+        employment dates, and custom profile fields can all be set in a single call.
+      tags:
+        - Staff
+      parameters:
+        -
+          $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: k_staff
+          in: query
+          required: false
+          schema:
+            type:
+              - string
+              - 'null'
+          description: |-
+            The key of the staff member resolved and used internally by this API.
+
+            This property is populated from [StaffElementApi::$uid_staff](/Wl/Staff/StaffElement.json) in `post()` and
+            returned in API result for compatibility.
+
+            Passing `k_staff` in request payload is not supported and causes an error.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              properties:
+                a_attendance_location:
+                  type:
+                    - array
+                    - 'null'
+                  description: |-
+                    The keys of the locations of the business whose classes are in the class attendance report email.
+
+
+                    Not used when the report covers all locations ([StaffElementApi::$is_attendance_location_all](/Wl/Staff/StaffElement.json)) or only
+                    the own classes of the staff member ([StaffElementApi::$is_attendance_own](/Wl/Staff/StaffElement.json)). Otherwise at least one
+                    location is required while the report is sent.
+
+                    `null` means to not change the current value of the field. A new staff member has no locations then.
+                  items:
+                    type: string
+                a_location:
+                  type:
+                    - array
+                    - 'null'
+                  description: |-
+                    The list of locations where the staff member works.
+
+                    `null` means to not change the current value of the field.
+
+                    Unlike [StaffElementApi](/Wl/Staff/StaffElement.json), a new staff member added by a user who is limited to their own locations needs
+                    at least one location where that user works in this list: the request is refused otherwise. In a business with
+                    one location, and for a user who may work in every location, who works in no location, or who may not edit
+                    locations, the list is not checked.
+                  items:
+                    type: string
+                dl_end:
+                  type:
+                    - string
+                    - 'null'
+                  format: date
+                  description: |-
+                    Employment end date.
+
+                    `null` means to not change the current value of the field.
+                dl_start:
+                  type:
+                    - string
+                    - 'null'
+                  format: date
+                  description: |-
+                    Employment start date.
+
+                    `null` means to not change the current value of the field.
+                id_gender:
+                  $ref: '#/components/schemas/AGenderSid'
+                  description: |-
+                    Gender of staff member. One of [AGenderSid](#/components/schemas/AGenderSid) constants.
+
+                    `null` means to not change the current value of the field or set gender by default for new staff.
+                id_role:
+                  $ref: '#/components/schemas/RsPrivilegeRoleSid'
+                  description: |-
+                    ID of the default system role. One of [RsPrivilegeRoleSid](#/components/schemas/RsPrivilegeRoleSid).
+
+                    `null` means to not change the current value of the field.
+                is_active:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the staff member is active in the business.
+
+                    `false` deactivates the staff member in the business, the same way as the profile page of the staff member does:
+                    this is how a staff member is removed from the business. The end date of the employment becomes today, unless
+                    [StaffElementApi::$dl_end](/Wl/Staff/StaffElement.json) or the saved end date names a date. Unless the staff member is active in another
+                    business, the staff member is also removed from the videos of the business. The deactivation is refused while the
+                    staff member has upcoming events, classes, bookings of the classes or appointments in the business.
+
+                    `true` activates an inactive staff member again. The end date of the employment is cleared, whatever
+                    [StaffElementApi::$dl_end](/Wl/Staff/StaffElement.json) is. The activation is refused when the plan of the business allows no more
+                    staff members.
+
+                    A change of the state is refused while the staff members of the business are imported. A refused change saves
+                    nothing of the request. A new staff member is always active, so `false` is refused when a staff member is
+                    created. A value equal to the current state changes nothing.
+
+                    `null` means to not change the current value of the field.
+                is_appointment:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the staff member conducts appointments.
+
+                    `false` also removes the appointment types of the staff member in the business: their pay rates for these
+                    appointment types, and these appointment types in the working hours of the staff member. The removed
+                    appointment types are returned in [StaffElementApi::$a_service_remove](/Wl/Staff/StaffElement.json).
+
+                    If `null`, the current value of the field shouldn't be changed. A new staff member does not conduct
+                    appointments then.
+                is_attendance_location_all:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the class attendance report email covers the classes of all locations of the business.
+
+                    `false` limits the report to [StaffElementApi::$a_attendance_location](/Wl/Staff/StaffElement.json).
+
+                    `null` means to not change the current value of the field. A new staff member has `true` then.
+                is_attendance_mail:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the class attendance report email is sent to the staff member in the business.
+
+                    `true` requires the time [StaffElementApi::$tl_attendance](/Wl/Staff/StaffElement.json), sent now or stored before. `false` removes
+                    the report of the business; the other fields of the report are not stored then.
+
+                    `null` means to not change the current value of the field. A new staff member gets no report then.
+                is_attendance_next:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the class attendance report email is about the classes of the next day. `false` if it is about the
+                    classes of the day when it is sent.
+
+                    `null` means to not change the current value of the field. A new staff member has `false` then.
+                is_attendance_own:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the class attendance report email covers only the classes that the staff member conducts.
+
+                    `null` means to not change the current value of the field. A new staff member has `false` then.
+                is_book_mail:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the staff member gets an email when a client books a session.
+
+                    The setting is the same in all businesses of the staff member. A staff member who works in another business
+                    too may be changed only by this staff member or by an administrator of `WellnessLiving`.
+
+                    `null` means to not change the current value of the field. A new staff member has `false` then.
+                is_book_own:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the booking email is sent only for the sessions that the staff member conducts.
+
+                    The setting is the same in all businesses of the staff member. A staff member who works in another business
+                    too may be changed only by this staff member or by an administrator of `WellnessLiving`.
+
+                    `null` means to not change the current value of the field. A new staff member has `false` then.
+                is_cancel_mail:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the staff member gets an email when a client cancels a session.
+
+                    The setting is the same in all businesses of the staff member. A staff member who works in another business
+                    too may be changed only by this staff member or by an administrator of `WellnessLiving`.
+
+                    `null` means to not change the current value of the field. A new staff member has `false` then.
+                is_cancel_own:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the cancellation email is sent only for the sessions that the staff member conducts.
+
+                    The setting is the same in all businesses of the staff member. A staff member who works in another business
+                    too may be changed only by this staff member or by an administrator of `WellnessLiving`.
+
+                    `null` means to not change the current value of the field. A new staff member has `false` then.
+                is_class:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the staff member conducts classes.
+
+                    `false` is refused while the staff member has upcoming classes in the business.
+
+                    If `null`, the current value of the field shouldn't be changed. A new staff member does not conduct classes
+                    then.
+                is_employ:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the staff is currently employed.
+
+                    `null` means to not change the current value of the field.
+                is_event:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the staff member conducts events.
+
+                    `false` is refused while the staff member has upcoming events in the business.
+
+                    If `null`, the current value of the field shouldn't be changed. A new staff member does not conduct events
+                    then.
+                is_microsite:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Determines whether the staff member be shown on the directory site of the business.
+
+                    If `null`, the current value of the field shouldn't be changed.
+                is_notification_custom:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the staff member has own settings of the notification emails.
+
+                    The setting is the same in all businesses of the staff member. A staff member who works in another business
+                    too may be changed only by this staff member or by an administrator of `WellnessLiving`.
+
+                    `null` means to not change the current value of the field. A new staff member has `false` then.
+                is_password_set_disable:
+                  type: boolean
+                  description: |-
+                    Whether password set is disabled. `true` - if the email is associated to a client profile which has a password set,
+                    `false` - otherwise.
+                is_review_mail:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the staff member gets an email when a client leaves a review.
+
+                    The setting is the same in all businesses of the staff member. A staff member who works in another business
+                    too may be changed only by this staff member or by an administrator of `WellnessLiving`.
+
+                    `null` means to not change the current value of the field. A new staff member has `false` then.
+                is_sale_mail:
+                  type:
+                    - boolean
+                    - 'null'
+                  description: |-
+                    Whether the staff member gets an email about a sale.
+
+                    The setting is the same in all businesses of the staff member. A staff member who works in another business
+                    too may be changed only by this staff member or by an administrator of `WellnessLiving`.
+
+                    `null` means to not change the current value of the field. A new staff member has `false` then.
+                is_uid:
+                  type: boolean
+                  description: 'Whether the staff member can to sign in.'
+                  default: true
+                k_business:
+                  type: string
+                  description: |-
+                    The key of the business in which the staff member is being created or edited.
+                    This field is required.
+                k_business_role:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Business role key.
+
+                    `null` if not set.
+                k_city:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    City key.
+
+                    `null` means to not change the current value of the field.
+                k_location:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Home location key.
+
+                    `null` if not set.
+                text_address:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Address.
+
+                    `null` means to not change the current value of the field.
+                text_biography:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Staff biography.
+
+                    `null` means to not change the current value of the field.
+                text_city:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Custom city title.
+
+                    `null` means to not change the current value of the field or `k_city` is specified.
+                text_email:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    The staff member's email address.
+                    This field is required when creating a new staff member.
+
+                    If `null`, the current value of the field shouldn't be changed.
+                text_first_name:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    The staff member's first name.
+                    This field is required when creating a new staff member.
+
+                    If `null`, the current value of the field shouldn't be changed.
+                text_last_name:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    The staff member's last name.
+
+                    If `null`, the current value of the field shouldn't be changed.
+                text_password:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    The password.
+
+                    A sent password must be equal to [StaffElementApi::$text_password_confirm](/Wl/Staff/StaffElement.json) and follow the password rules
+                    (the length and the required characters).
+
+                    `null` if neither this field nor [StaffElementApi::$text_password_confirm](/Wl/Staff/StaffElement.json) is sent. When a staff member
+                    is created with a new email, the staff member is created without a password: a staff member who can sign in
+                    ([StaffElementApi::$is_uid](/Wl/Staff/StaffElement.json)) sets the password later through the password reset. Otherwise the current
+                    password isn't changed.
+                text_password_confirm:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Confirmation of the password.
+
+                    Must be equal to [StaffElementApi::$text_password](/Wl/Staff/StaffElement.json).
+
+                    `null` if neither this field nor [StaffElementApi::$text_password](/Wl/Staff/StaffElement.json) is sent. When a staff member is
+                    created with a new email, the staff member is created without a password: a staff member who can sign in
+                    ([StaffElementApi::$is_uid](/Wl/Staff/StaffElement.json)) sets the password later through the password reset. Otherwise the current
+                    password isn't changed.
+                text_phone_home:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Home phone.
+
+                    `null` means to not change the current value of the field.
+                text_phone_mobile:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Cell phone.
+
+                    `null` means to not change the current value of the field of an existing staff member.
+
+                    Unlike [StaffElementApi](/Wl/Staff/StaffElement.json), it is required when a staff member is added (no
+                    [StaffElement79Api::$uid_staff](/Wl/Staff/StaffElement79.json)): the request is refused otherwise.
+                text_position:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    The staff member's job title.
+
+                    If `null`, the current value of the field shouldn't be changed.
+                text_postal:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    The staff member's job title.
+
+                    If `null`, the current value of the field shouldn't be changed.
+                tl_attendance:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    The time of the day when the class attendance report email is sent, local in the business, in the form
+                    `HH:MM:SS`, for example `18:30:00`.
+
+                    A time from `12:00:00` sends the next report on the day of the save, an earlier time on the next day.
+
+                    `null` means to not change the current value of the field.
+                uid_staff:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    User key of a staff member.
+
+
+                    In the request: the staff member to update. `null` to create a new staff member.
+                    In the result: the user key of the saved staff member. It is returned after every successful save, for a
+                    new staff member too.
+
+                    The value of the request is normalized into [StaffElementApi::$k_staff](/Wl/Staff/StaffElement.json) in
+                    `post()`.
+              required:
+                - is_password_set_disable
+                - is_uid
+                - k_business
       x-instance-get-key: 'k_business,uid_staff'
       x-rate-limit:
         -
@@ -35088,8 +35692,7 @@ paths:
                                 description: |-
                                   The connected account of `stripe.com` of the merchant of this location, which the Tap to Pay of the
                                   Elevate Staff app connects to, for example `acct_1AbCdEfGhIjKlMnO`. The locations of one business may have
-                                  merchants of different accounts. `null` only for a merchant that has lost its connected account after
-                                  the location was synchronized: it is broken data, and an entry of the error log names it.
+                                  merchants of different accounts. `null` when the merchant has no connected account.
                               s_location_id:
                                 type: string
                                 description: 'Stripe location ID assigned by the gateway.'
@@ -35678,8 +36281,7 @@ paths:
                                 description: |-
                                   The connected account of `stripe.com` of the merchant of this location, which the Tap to Pay of the
                                   Elevate Staff app connects to, for example `acct_1AbCdEfGhIjKlMnO`. The locations of one business may have
-                                  merchants of different accounts. `null` only for a merchant that has lost its connected account after
-                                  the location was synchronized: it is broken data, and an entry of the error log names it.
+                                  merchants of different accounts. `null` when the merchant has no connected account.
                               s_location_id:
                                 type: string
                                 description: 'Stripe location ID assigned by the gateway.'
@@ -37484,6 +38086,15 @@ paths:
                 is_pos:
                   type: boolean
                   description: '`true` if card swiper is used, `false` otherwise.'
+                is_save:
+                  type: boolean
+                  description: |-
+                    `true` if the card of a payment at a card reader must be saved to the account of the client, `false` otherwise
+                    .
+
+                    Only a staff member can ask for it, for a client with a profile, when the client agreed. Stripe makes a card for the
+                    later payments then. While it is `false`, nothing is saved at Stripe. Used only together with
+                    [StripeComPayInitApi::$is_pos](/Thoth/PayProcessor/StripeCom/StripeComPayInit.json).
                 is_stripe_elements:
                   type: boolean
                   description: '`true` if Stripe Payment Element form (@link https://stripe.com/docs/payments/elements) is used, `false` otherwise.'
@@ -37492,8 +38103,9 @@ paths:
                   description: |-
                     `true` if the payment is taken by Tap to Pay on the phone of the staff, `false` otherwise.
 
-                    Sent only by the Elevate Staff app, together with `is_pos`: Tap to Pay is a payment of a card reader in which the
-                    phone is the reader. A request with this flag is refused without `is_pos`, and from an actor other than
+                    Sent only by the Elevate Staff app, together with [StripeComPayInitApi::$is_pos](/Thoth/PayProcessor/StripeCom/StripeComPayInit.json): Tap to Pay is a payment of
+                    a card reader in which the phone is the reader. A request with this flag is refused without
+                    [StripeComPayInitApi::$is_pos](/Thoth/PayProcessor/StripeCom/StripeComPayInit.json), and from an actor other than
                     [RsPayActorSid::STAFF](#/components/schemas/RsPayActorSid).
                 k_business:
                   type:
@@ -37567,6 +38179,7 @@ paths:
                 - is_authorize
                 - is_checkout_session
                 - is_pos
+                - is_save
                 - is_stripe_elements
                 - is_tap_to_pay
       x-rate-limit:
@@ -40323,9 +40936,9 @@ paths:
       summary: 'Promotes a visit.'
       description: |-
         Confirms a client's booking for a class or event, or marks it as promoted when no explicit
-         confirmation is required. The visit must belong to the given business and must be a class
-         or event booking - appointments are not supported by this endpoint. Returns a message that
-         describes the outcome: confirmed, promoted, or promoted with a confirmation email pending.
+        confirmation is required. The visit must belong to the given business and must be a class
+        or event booking - appointments are not supported by this endpoint. Returns a message that
+        describes the outcome: confirmed, promoted, or promoted with a confirmation email pending.
       tags:
         - Booking
       parameters:
@@ -192219,10 +192832,10 @@ components:
         Last used ID: 4.
 
         Values:
-        - 4 (`GUEST_PASS`): A guest pass: lets members bring a guest.
-        - 1 (`MEMBERSHIP`): A membership: recurring access, billed on a schedule.
+        - 4 (`GUEST_PASS`): A guest pass: a pass that lets a client bring a guest.
+        - 1 (`MEMBERSHIP`): A membership: recurring access, billed on a set schedule, such as monthly.
         - 2 (`PACKAGE`): A package: Purchase Options and products sold together. It has no service category.
-        - 3 (`SESSION_PASS`): A session pass: a set number of visits or sessions.
+        - 3 (`SESSION_PASS`): A session pass: a set number of visits.
       enum:
         - 4
         - 1
@@ -192234,10 +192847,10 @@ components:
         - PACKAGE
         - SESSION_PASS
       x-enum-descriptions:
-        - 'A guest pass: lets members bring a guest.'
-        - 'A membership: recurring access, billed on a schedule.'
+        - 'A guest pass: a pass that lets a client bring a guest.'
+        - 'A membership: recurring access, billed on a set schedule, such as monthly.'
         - 'A package: Purchase Options and products sold together. It has no service category.'
-        - 'A session pass: a set number of visits or sessions.'
+        - 'A session pass: a set number of visits.'
     Wl.Promotion.Editor.List.ListColumnEnum:
       type: integer
       format: int32
