@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261223062846
+  version: 1.1.20261224034307
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -9096,8 +9096,8 @@ paths:
                           type: string
                           description: 'Key of the business to which the business account belongs.'
                         o_pay_amount:
-                          type: object
-                          description: 'Purchase amount object.'
+                          type: string
+                          description: 'Purchase amount.'
                         s_message:
                           type: string
                           description: 'Optional. Error message. If empty or not set, an empty string is used.'
@@ -9125,8 +9125,8 @@ paths:
                           type: string
                           description: 'Key of the business to which the business account belongs.'
                         o_pay_amount:
-                          type: object
-                          description: 'Purchase amount object.'
+                          type: string
+                          description: 'Purchase amount.'
                         text_payment:
                           type: string
                           description: 'Title of the payment (the account).'
@@ -9150,8 +9150,8 @@ paths:
                           type: string
                           description: 'Key of the business to which the business account belongs.'
                         o_pay_amount:
-                          type: object
-                          description: 'Purchase amount object.'
+                          type: string
+                          description: 'Purchase amount.'
                         s_message:
                           type: string
                           description: 'Optional. Error message. If empty or not set, an empty string is used.'
@@ -10261,12 +10261,28 @@ paths:
                             type: string
                         a_reason:
                           type:
-                            - array
+                            - object
                             - 'null'
                           description: |-
-                            The reason of a cancel that the system made by itself, the result of CancelReason::toArray(); it
-                            gives the variable `[CancelReason]`. Not given or `null` for a cancel by staff, which has no reason: then the
-                            variable is empty.
+                            The reason of a cancel that the system made by itself, the result of
+                            ; it gives the variable `[CancelReason]`. Not given or `null` for a
+                            cancel by staff, which has no reason: then the variable is empty.
+                          properties:
+                            i_booked:
+                              type: integer
+                              format: int32
+                              description: 'The number of the clients that were booked into the session when the system checked it.'
+                            i_minimum:
+                              type: integer
+                              format: int32
+                              description: 'The minimum number of the booked clients of the rule.'
+                            id_reason:
+                              $ref: '#/components/schemas/Wl.Classes.Cancel.CancelReasonEnum'
+                              description: 'The kind of the reason. One of [CancelReasonEnum](#/components/schemas/Wl.Classes.Cancel.CancelReasonEnum) cases.'
+                          required:
+                            - i_booked
+                            - i_minimum
+                            - id_reason
                         dl_end:
                           type:
                             - string
@@ -12202,12 +12218,12 @@ paths:
                         k_login_promotion:
                           type: string
                           description: |-
-                            ID of the purchased membership. If `k_pay_installment` not specified
+                            Key of the purchased membership. If `k_pay_installment` not specified
                             then this field is required otherwise is should not be specified.
                         k_pay_installment:
                           type: string
                           description: |-
-                            ID of an installment plan to charge for. If `k_login_promotion` not specified
+                            Key of an installment plan to charge for. If `k_login_promotion` not specified
                             then this field is required otherwise is should not be specified.
                         uid_money:
                           type: string
@@ -12244,7 +12260,7 @@ paths:
                             Optional. ID of the purchase option to be converted in, if this is a conversion.
                             `null`, if this is not a conversion. Used only together with `k_login_promotion`.
                         o_pay_amount:
-                          type: object
+                          type: string
                           description: 'Payment amount.'
                         s_message:
                           type: string
@@ -12273,7 +12289,7 @@ paths:
                           type: string
                           description: 'ID of the purchased membership.'
                         o_pay_amount:
-                          type: object
+                          type: string
                           description: 'Payment amount.'
                         uid_money:
                           type: string
@@ -29199,7 +29215,7 @@ paths:
                       properties:
                         uid:
                           type: string
-                          description: 'The user whose access has changed. Primary key in PassportLoginSql.'
+                          description: 'The user whose access has changed.'
                       required:
                         - uid
                     -
@@ -41864,8 +41880,8 @@ paths:
           $ref: '#/components/responses/500'
       summary: |-
         Returns promotion payment pause data: all hold periods when [PromotionPayPauseApi::$is_list](/Wl/Login/Promotion/PromotionPayPause.json) is `true`,
-         the specified hold period when [PromotionPayPauseApi::$k_promotion_pay_pause](/Wl/Login/Promotion/PromotionPayPause.json) is provided, or the currently
-         active hold period otherwise.
+        the specified hold period when [PromotionPayPauseApi::$k_promotion_pay_pause](/Wl/Login/Promotion/PromotionPayPause.json) is provided, or the currently
+        active hold period otherwise.
       description: |-
         Also returns notification settings (email, push, SMS flags and email pattern key) and the date the last
         notification was sent for the hold period, if a hold notification template is configured for the business.
@@ -43235,7 +43251,7 @@ paths:
       summary: 'Marks the visit as not attended via the Attendance Kiosk.'
       description: |-
         Validates the Attendance Kiosk secret and updates the specified visit record to reflect that the client did
-        not attend the session.
+        not attend the session. The session must be one that the staff member who set up the Attendance Kiosk may view.
 
         If `is_cancel_skip` is `true`, the checked-in visit returns to the booked status and the booking is never
         cancelled, whether or not the session has started .
@@ -43317,7 +43333,8 @@ paths:
       summary: 'Books a class for the client and marks the visit as attended via the Attendance Kiosk.'
       description: |-
         Validates the Attendance Kiosk secret, books the specified class period for the client, and immediately marks
-        the resulting visit as attended.
+        the resulting visit as attended. The class period must be one that the staff member who set up the Attendance
+        Kiosk may view.
       tags:
         - Reception
       parameters:
@@ -43400,7 +43417,8 @@ paths:
       summary: 'Books a class for the client via the Attendance Kiosk and returns whether the client was placed on the class list or waitlist.'
       description: |-
         Validates the Attendance Kiosk secret and books the client into the specified class period, returning a flag
-        indicating whether the client was placed on the class list or the waitlist.
+        indicating whether the client was placed on the class list or the waitlist. The class period must be one that
+        the staff member who set up the Attendance Kiosk may view.
       tags:
         - Reception
       parameters:
@@ -43472,6 +43490,9 @@ paths:
       description: |-
         Requires backend access and validates that the specified location belongs to the given business, then returns
         the secret token used to authenticate Attendance Kiosk API requests.
+
+        The signed-in staff member is linked to the secret: the kiosk then shows only the sessions and the attendance
+        lists that this staff member may see. A new setup of the kiosk links the staff member who makes it.
       tags:
         - Reception
       parameters:
@@ -46460,7 +46481,11 @@ paths:
                         description: 'Title of next appointment.'
                       text_staff_name:
                         type: string
-                        description: 'Full staff name or empty if no staff assigned.'
+                        description: |-
+                          Name of the staff member. For a request from the back office of the business, the full first and last name,
+                            for example `Alice Smith`. Otherwise in the form that the business shows to clients (the setting of the
+                            business, one of [StaffNameSid](#/components/schemas/Wl.Schedule.Design.StaffNameSid) constants).
+                          <p>Empty if no staff assigned.</p>
                     required:
                       - dt_date_local
                       - has_note
@@ -46498,7 +46523,11 @@ paths:
                         description: 'Title of previous appointment.'
                       text_staff_name:
                         type: string
-                        description: 'Full staff name or empty if no staff assigned.'
+                        description: |-
+                          Name of the staff member. For a request from the back office of the business, the full first and last name,
+                            for example `Alice Smith`. Otherwise in the form that the business shows to clients (the setting of the
+                            business, one of [StaffNameSid](#/components/schemas/Wl.Schedule.Design.StaffNameSid) constants).
+                          <p>Empty if no staff assigned.</p>
                     required:
                       - dt_date_local
                       - has_note
@@ -46692,8 +46721,9 @@ paths:
                       Preview of the note of the visit of this appointment, as the staff see it when they hover over the appointment
                       on the schedule.
 
-                      `null` if the visit has no note, and if the current user may not view the appointment as staff (a client who
-                      reads their own appointment). Otherwise:
+                      `null` if the visit has no note, if the current user may not view the appointment as staff (a client who
+                      reads their own appointment), if the current user is an admin of `WellnessLiving`, and if the current user is
+                      staff who have neither the privilege to view nor the privilege to edit the notes of visits. Otherwise:
                     properties:
                       id_note:
                         $ref: '#/components/schemas/Wl.Visit.Note.Sid.NoteSid'
@@ -54631,6 +54661,11 @@ paths:
                         is_flag:
                           type: boolean
                           description: 'This will be `true` if the client is flagged. Otherwise, this will be `false`.'
+                        is_icon:
+                          type: boolean
+                          description: |-
+                            `true` if the note is shown when hovering over the note icon or the appointment on the schedule, `false`
+                            otherwise.
                         is_purchase_restricted:
                           type: boolean
                           description: '`true` means that client is restricted to make purchases. Otherwise, this will be `false`.'
@@ -54652,6 +54687,7 @@ paths:
                         - dt_date
                         - is_book_restricted
                         - is_flag
+                        - is_icon
                         - is_purchase_restricted
                         - is_today
                         - s_text
@@ -64144,9 +64180,8 @@ paths:
                         $ref: '#/components/schemas/ADurationSid'
                         description: 'Hours|days|months from [ADurationSid](#/components/schemas/ADurationSid).'
                       id_cancel_attendance_check:
-                        type: integer
-                        format: int32
-                        description: 'The unit of `i_cancel_attendance_check`: [ADurationSid::HOUR](#/components/schemas/ADurationSid) or [ADurationSid::DAY](#/components/schemas/ADurationSid).'
+                        $ref: '#/components/schemas/ADurationSid'
+                        description: 'The unit of `i_cancel_attendance_check`, from [ADurationSid](#/components/schemas/ADurationSid): hours or days.'
                       id_promote:
                         $ref: '#/components/schemas/ADurationSid'
                         description: 'Hours|days|months from [ADurationSid](#/components/schemas/ADurationSid).'
@@ -89759,6 +89794,28 @@ paths:
                             Installment plan status.
 
                             `null` if tuition paid in full without installment.
+                        id_payer_relation:
+                          type:
+                            - integer
+                            - 'null'
+                          format: int32
+                          description: |-
+                            Relationship between the payer and the user who purchased the tuition.
+
+                            The role of `uid_payer` relative to
+                            `uid_purchase`, one of [RsFamilyRelationSid](#/components/schemas/RsFamilyRelationSid) constants: for example
+                            [RsFamilyRelationSid::PARENT](#/components/schemas/RsFamilyRelationSid) if the payer is the parent of the purchaser.
+
+                            `null` if the purchaser pays himself, or if the payer is not a relative of the purchaser.
+                        is_payer_default:
+                          type: boolean
+                          description: |-
+                            Whether the payer is the default payer of the user who purchased the tuition.
+
+                            `true` if `uid_payer` is the user who pays for the account of
+                            `uid_purchase` by default: the purchaser himself, or the relative who pays for the
+                            purchaser by default. `false` if the payer is another user: for example, the installment plan or the purchase option
+                            has its own payer.
                         k_purchase_item_tuition:
                           type: string
                           description: 'Key of the tuition purchase item. This is enrollment key, which can be used to modify and cancel the enrollment.'
@@ -89790,15 +89847,23 @@ paths:
                             Payer for this enrollment.
 
                             This user can be enrolled or not, but he pays for the entire enrollment.
+                        uid_purchase:
+                          type: string
+                          description: |-
+                            User who purchased the tuition.
+
+                            The payer of the enrollment may be another user, see `uid_payer`.
                       required:
                         - a_events
                         - dtl_enrollment
                         - i_payments_done
                         - i_payments_total
+                        - is_payer_default
                         - k_purchase_item_tuition
                         - m_paid
                         - m_payment
                         - uid_payer
+                        - uid_purchase
                   a_enrollment_fee:
                     type: object
                     description: |-
@@ -98552,7 +98617,8 @@ paths:
         own confirmed bookings of the same service are excluded.
 
         With a list of assets (`a_resource`) instead of a service or an asset, `dt_next` is the first day, from
-        `dt_date`, when at least one listed asset can be booked, for `i_duration` when it is set.
+        `dt_date`, when at least one listed asset can be booked, for `i_duration` when it is set. For a client, the day
+        is inside the booking window of the listed assets.
       tags:
         - Appointments
       parameters:
@@ -98859,7 +98925,8 @@ paths:
         own confirmed bookings of the same service are excluded.
 
         With a list of assets (`a_resource`) instead of a service or an asset, `dt_next` is the first day, from
-        `dt_date`, when at least one listed asset can be booked, for `i_duration` when it is set.
+        `dt_date`, when at least one listed asset can be booked, for `i_duration` when it is set. For a client, the day
+        is inside the booking window of the listed assets.
       tags:
         - Appointments
       parameters:
@@ -100570,7 +100637,8 @@ paths:
             type: string
           description: |-
             The location of the new booking. It may differ from the location of the original appointment: the staff member
-            may change any part of the slot before confirming.
+            may change any part of the slot before confirming. It must be a location that the staff member has access to,
+            unless the staff member has the privilege `rs.appointment.period`.
         -
           name: k_visit
           in: query
@@ -106587,7 +106655,12 @@ paths:
                           description: 'Position of the staff member in the business.'
                         s_staff:
                           type: string
-                          description: 'Name of the staff member.'
+                          description: |-
+                            Name of the staff member, in the form that the business shows to clients (the setting of the business, one
+                              of [StaffNameSid](#/components/schemas/Wl.Schedule.Design.StaffNameSid) constants).
+                            <p>When [ListApi::$id_role](/Wl/Appointment/Book/Staff/List.json) is [LoginRoleSid::STAFF](#/components/schemas/Wl.Login.LoginRoleSid) and the current user has the access to the
+                              back office of the business, the full first and last name of the staff member, for example
+                              `Alice Smith`.</p>
                         uid:
                           type: string
                           description: 'UID of the staff member.'
@@ -106638,14 +106711,14 @@ paths:
       summary: 'Retrieves an information about staff members for the current service.'
       description: |-
         Returns the list of staff members who can perform the specified service at the given location
-         on the specified date and time. Each entry includes the staff member's name, image, gender,
-         and availability. An 'any staff' option is included when the service allows random staff assignment.
+        on the specified date and time. Each entry includes the staff member's name, image, gender,
+        and availability. An 'any staff' option is included when the service allows random staff assignment.
 
         When [ListApi::$is_dt_next](/Wl/Appointment/Book/Staff/List.json) is `true` and [ListApi::$dt_date](/Wl/Appointment/Book/Staff/List.json) is passed, the list holds the staff
-         members who can perform the service at the location, whatever [ListApi::$is_unavailable](/Wl/Appointment/Book/Staff/List.json) says, and no
-         staff member is left out for being unavailable. Each entry then gets `dt_next`, the next time when the staff
-         member can be booked, found with the add-ons of [ListApi::$s_product](/Wl/Appointment/Book/Staff/List.json). That search ignores
-         [ListApi::$i_duration_custom](/Wl/Appointment/Book/Staff/List.json) and [ListApi::$k_appointment_ignore](/Wl/Appointment/Book/Staff/List.json).
+        members who can perform the service at the location, whatever [ListApi::$is_unavailable](/Wl/Appointment/Book/Staff/List.json) says, and no
+        staff member is left out for being unavailable. Each entry then gets `dt_next`, the next time when the staff
+        member can be booked, found with the add-ons of [ListApi::$s_product](/Wl/Appointment/Book/Staff/List.json). That search ignores
+        [ListApi::$i_duration_custom](/Wl/Appointment/Book/Staff/List.json) and [ListApi::$k_appointment_ignore](/Wl/Appointment/Book/Staff/List.json).
       tags:
         - Appointments
       parameters:
@@ -106681,6 +106754,8 @@ paths:
           description: |-
             User role by whom this api called.
             For different roles different results might be generated.
+            [LoginRoleSid::STAFF](#/components/schemas/Wl.Login.LoginRoleSid) also gives the full names of the staff in `s_staff` of [ListApi::$a_staff](/Wl/Appointment/Book/Staff/List.json) to
+            a user who has the access to the back office of the business.
         -
           name: is_dt_next
           in: query
@@ -106691,8 +106766,8 @@ paths:
             Whether to find the next time when every staff member can be booked.
 
             `true` together with a non-empty [ListApi::$dt_date](/Wl/Appointment/Book/Staff/List.json) turns the search on. Then the list holds every staff
-              member who can conduct the service at the location, whatever [ListApi::$is_unavailable](/Wl/Appointment/Book/Staff/List.json) says, no staff
-              member is left out for being unavailable, and every element of [ListApi::$a_staff](/Wl/Appointment/Book/Staff/List.json) gets `dt_next`.
+            member who can conduct the service at the location, whatever [ListApi::$is_unavailable](/Wl/Appointment/Book/Staff/List.json) says, no staff
+            member is left out for being unavailable, and every element of [ListApi::$a_staff](/Wl/Appointment/Book/Staff/List.json) gets `dt_next`.
             `false` to return the list without this search. Without [ListApi::$dt_date](/Wl/Appointment/Book/Staff/List.json) this field changes nothing.
         -
           name: is_unavailable
@@ -106747,8 +106822,8 @@ paths:
             Add-ons of the service, as a JSON array of the keys of the add-on options, for example `["15","27"]`.
 
             Read only when [ListApi::$is_dt_next](/Wl/Appointment/Book/Staff/List.json) is `true` and [ListApi::$dt_date](/Wl/Appointment/Book/Staff/List.json) is passed: then the duration
-              of these add-ons counts in `dt_next`, `is_available`, `is_daily_limit` and `is_wait_list` of
-              [ListApi::$a_staff](/Wl/Appointment/Book/Staff/List.json). An empty string means no add-ons. At most 1000 characters.
+            of these add-ons counts in `dt_next`, `is_available`, `is_daily_limit` and `is_wait_list` of
+            [ListApi::$a_staff](/Wl/Appointment/Book/Staff/List.json). An empty string means no add-ons. At most 1000 characters.
         -
           name: uid
           in: query
@@ -106836,7 +106911,12 @@ paths:
                           description: 'Position of the staff member in the business.'
                         s_staff:
                           type: string
-                          description: 'Name of the staff member.'
+                          description: |-
+                            Name of the staff member, in the form that the business shows to clients (the setting of the business, one
+                              of [StaffNameSid](#/components/schemas/Wl.Schedule.Design.StaffNameSid) constants).
+                            <p>When [ListApi::$id_role](/Wl/Appointment/Book/Staff/List.json) is [LoginRoleSid::STAFF](#/components/schemas/Wl.Login.LoginRoleSid) and the current user has the access to the
+                              back office of the business, the full first and last name of the staff member, for example
+                              `Alice Smith`.</p>
                         uid:
                           type: string
                           description: 'UID of the staff member.'
@@ -106887,14 +106967,14 @@ paths:
       summary: 'Retrieves an information about staff members for the current service.'
       description: |-
         Returns the list of staff members who can perform the specified service at the given location
-         on the specified date and time. Each entry includes the staff member's name, image, gender,
-         and availability. An 'any staff' option is included when the service allows random staff assignment.
+        on the specified date and time. Each entry includes the staff member's name, image, gender,
+        and availability. An 'any staff' option is included when the service allows random staff assignment.
 
         When [ListApi::$is_dt_next](/Wl/Appointment/Book/Staff/List.json) is `true` and [ListApi::$dt_date](/Wl/Appointment/Book/Staff/List.json) is passed, the list holds the staff
-         members who can perform the service at the location, whatever [ListApi::$is_unavailable](/Wl/Appointment/Book/Staff/List.json) says, and no
-         staff member is left out for being unavailable. Each entry then gets `dt_next`, the next time when the staff
-         member can be booked, found with the add-ons of [ListApi::$s_product](/Wl/Appointment/Book/Staff/List.json). That search ignores
-         [ListApi::$i_duration_custom](/Wl/Appointment/Book/Staff/List.json) and [ListApi::$k_appointment_ignore](/Wl/Appointment/Book/Staff/List.json).
+        members who can perform the service at the location, whatever [ListApi::$is_unavailable](/Wl/Appointment/Book/Staff/List.json) says, and no
+        staff member is left out for being unavailable. Each entry then gets `dt_next`, the next time when the staff
+        member can be booked, found with the add-ons of [ListApi::$s_product](/Wl/Appointment/Book/Staff/List.json). That search ignores
+        [ListApi::$i_duration_custom](/Wl/Appointment/Book/Staff/List.json) and [ListApi::$k_appointment_ignore](/Wl/Appointment/Book/Staff/List.json).
       tags:
         - Appointments
       parameters:
@@ -106942,6 +107022,8 @@ paths:
           description: |-
             User role by whom this api called.
             For different roles different results might be generated.
+            [LoginRoleSid::STAFF](#/components/schemas/Wl.Login.LoginRoleSid) also gives the full names of the staff in `s_staff` of [ListApi::$a_staff](/Wl/Appointment/Book/Staff/List.json) to
+            a user who has the access to the back office of the business.
         -
           name: is_dt_next
           in: query
@@ -106952,8 +107034,8 @@ paths:
             Whether to find the next time when every staff member can be booked.
 
             `true` together with a non-empty [ListApi::$dt_date](/Wl/Appointment/Book/Staff/List.json) turns the search on. Then the list holds every staff
-              member who can conduct the service at the location, whatever [ListApi::$is_unavailable](/Wl/Appointment/Book/Staff/List.json) says, no staff
-              member is left out for being unavailable, and every element of [ListApi::$a_staff](/Wl/Appointment/Book/Staff/List.json) gets `dt_next`.
+            member who can conduct the service at the location, whatever [ListApi::$is_unavailable](/Wl/Appointment/Book/Staff/List.json) says, no staff
+            member is left out for being unavailable, and every element of [ListApi::$a_staff](/Wl/Appointment/Book/Staff/List.json) gets `dt_next`.
             `false` to return the list without this search. Without [ListApi::$dt_date](/Wl/Appointment/Book/Staff/List.json) this field changes nothing.
         -
           name: is_unavailable
@@ -107021,8 +107103,8 @@ paths:
             Add-ons of the service, as a JSON array of the keys of the add-on options, for example `["15","27"]`.
 
             Read only when [ListApi::$is_dt_next](/Wl/Appointment/Book/Staff/List.json) is `true` and [ListApi::$dt_date](/Wl/Appointment/Book/Staff/List.json) is passed: then the duration
-              of these add-ons counts in `dt_next`, `is_available`, `is_daily_limit` and `is_wait_list` of
-              [ListApi::$a_staff](/Wl/Appointment/Book/Staff/List.json). An empty string means no add-ons. At most 1000 characters.
+            of these add-ons counts in `dt_next`, `is_available`, `is_daily_limit` and `is_wait_list` of
+            [ListApi::$a_staff](/Wl/Appointment/Book/Staff/List.json). An empty string means no add-ons. At most 1000 characters.
         -
           name: uid
           in: query
@@ -107108,7 +107190,12 @@ paths:
                           description: 'Position of the staff member in the business.'
                         s_staff:
                           type: string
-                          description: 'Name of the staff member.'
+                          description: |-
+                            Name of the staff member, in the form that the business shows to clients (the setting of the business, one
+                              of [StaffNameSid](#/components/schemas/Wl.Schedule.Design.StaffNameSid) constants).
+                            <p>When [ListApi::$id_role](/Wl/Appointment/Book/Staff/List.json) is [LoginRoleSid::STAFF](#/components/schemas/Wl.Login.LoginRoleSid) and the current user has the access to the
+                              back office of the business, the full first and last name of the staff member, for example
+                              `Alice Smith`.</p>
                         uid:
                           type: string
                           description: 'UID of the staff member.'
@@ -107159,14 +107246,14 @@ paths:
       summary: 'Retrieves an information about staff members for the current service.'
       description: |-
         Returns the list of staff members who can perform the specified service at the given location
-         on the specified date and time. Each entry includes the staff member's name, image, gender,
-         and availability. An 'any staff' option is included when the service allows random staff assignment.
+        on the specified date and time. Each entry includes the staff member's name, image, gender,
+        and availability. An 'any staff' option is included when the service allows random staff assignment.
 
         When [ListApi::$is_dt_next](/Wl/Appointment/Book/Staff/List.json) is `true` and [ListApi::$dt_date](/Wl/Appointment/Book/Staff/List.json) is passed, the list holds the staff
-         members who can perform the service at the location, whatever [ListApi::$is_unavailable](/Wl/Appointment/Book/Staff/List.json) says, and no
-         staff member is left out for being unavailable. Each entry then gets `dt_next`, the next time when the staff
-         member can be booked, found with the add-ons of [ListApi::$s_product](/Wl/Appointment/Book/Staff/List.json). That search ignores
-         [ListApi::$i_duration_custom](/Wl/Appointment/Book/Staff/List.json) and [ListApi::$k_appointment_ignore](/Wl/Appointment/Book/Staff/List.json).
+        members who can perform the service at the location, whatever [ListApi::$is_unavailable](/Wl/Appointment/Book/Staff/List.json) says, and no
+        staff member is left out for being unavailable. Each entry then gets `dt_next`, the next time when the staff
+        member can be booked, found with the add-ons of [ListApi::$s_product](/Wl/Appointment/Book/Staff/List.json). That search ignores
+        [ListApi::$i_duration_custom](/Wl/Appointment/Book/Staff/List.json) and [ListApi::$k_appointment_ignore](/Wl/Appointment/Book/Staff/List.json).
       tags:
         - Appointments
       parameters:
@@ -107214,6 +107301,8 @@ paths:
           description: |-
             User role by whom this api called.
             For different roles different results might be generated.
+            [LoginRoleSid::STAFF](#/components/schemas/Wl.Login.LoginRoleSid) also gives the full names of the staff in `s_staff` of [ListApi::$a_staff](/Wl/Appointment/Book/Staff/List.json) to
+            a user who has the access to the back office of the business.
         -
           name: is_dt_next
           in: query
@@ -107224,8 +107313,8 @@ paths:
             Whether to find the next time when every staff member can be booked.
 
             `true` together with a non-empty [ListApi::$dt_date](/Wl/Appointment/Book/Staff/List.json) turns the search on. Then the list holds every staff
-              member who can conduct the service at the location, whatever [ListApi::$is_unavailable](/Wl/Appointment/Book/Staff/List.json) says, no staff
-              member is left out for being unavailable, and every element of [ListApi::$a_staff](/Wl/Appointment/Book/Staff/List.json) gets `dt_next`.
+            member who can conduct the service at the location, whatever [ListApi::$is_unavailable](/Wl/Appointment/Book/Staff/List.json) says, no staff
+            member is left out for being unavailable, and every element of [ListApi::$a_staff](/Wl/Appointment/Book/Staff/List.json) gets `dt_next`.
             `false` to return the list without this search. Without [ListApi::$dt_date](/Wl/Appointment/Book/Staff/List.json) this field changes nothing.
         -
           name: is_unavailable
@@ -107280,8 +107369,8 @@ paths:
             Add-ons of the service, as a JSON array of the keys of the add-on options, for example `["15","27"]`.
 
             Read only when [ListApi::$is_dt_next](/Wl/Appointment/Book/Staff/List.json) is `true` and [ListApi::$dt_date](/Wl/Appointment/Book/Staff/List.json) is passed: then the duration
-              of these add-ons counts in `dt_next`, `is_available`, `is_daily_limit` and `is_wait_list` of
-              [ListApi::$a_staff](/Wl/Appointment/Book/Staff/List.json). An empty string means no add-ons. At most 1000 characters.
+            of these add-ons counts in `dt_next`, `is_available`, `is_daily_limit` and `is_wait_list` of
+            [ListApi::$a_staff](/Wl/Appointment/Book/Staff/List.json). An empty string means no add-ons. At most 1000 characters.
         -
           name: uid
           in: query
@@ -108255,9 +108344,9 @@ paths:
       summary: 'Gets booking conflicts.'
       description: |-
         Validates the requested date, duration, location, staff member, and either the selected
-         asset or service, then checks for scheduling conflicts (staff working hours, holidays,
-         asset availability) and, for services with an age restriction, for client age conflicts.
-         The result is written to [Conflict56Api::$a_conflict](/Wl/Appointment/Book/Conflict/Conflict56.json).
+        asset or service, then checks for scheduling conflicts (staff working hours, holidays,
+        asset availability) and, for services with an age restriction, for client age conflicts.
+        The result is written to [Conflict56Api::$a_conflict](/Wl/Appointment/Book/Conflict/Conflict56.json).
       tags:
         - Appointments
       parameters:
@@ -108556,9 +108645,9 @@ paths:
       summary: 'Gets booking conflicts.'
       description: |-
         Validates the requested date, duration, location, staff member, and either the selected
-         asset or service, then checks for scheduling conflicts (staff working hours, holidays,
-         asset availability) and, for services with an age restriction, for client age conflicts.
-         The result is written to [Conflict56Api::$a_conflict](/Wl/Appointment/Book/Conflict/Conflict56.json).
+        asset or service, then checks for scheduling conflicts (staff working hours, holidays,
+        asset availability) and, for services with an age restriction, for client age conflicts.
+        The result is written to [Conflict56Api::$a_conflict](/Wl/Appointment/Book/Conflict/Conflict56.json).
       tags:
         - Appointments
       parameters:
@@ -108870,9 +108959,9 @@ paths:
       summary: 'Gets booking conflicts.'
       description: |-
         Validates the requested date, duration, location, staff member, and either the selected
-         asset or service, then checks for scheduling conflicts (staff working hours, holidays,
-         asset availability) and, for services with an age restriction, for client age conflicts.
-         The result is written to [Conflict56Api::$a_conflict](/Wl/Appointment/Book/Conflict/Conflict56.json).
+        asset or service, then checks for scheduling conflicts (staff working hours, holidays,
+        asset availability) and, for services with an age restriction, for client age conflicts.
+        The result is written to [Conflict56Api::$a_conflict](/Wl/Appointment/Book/Conflict/Conflict56.json).
       tags:
         - Appointments
       parameters:
@@ -109532,6 +109621,18 @@ paths:
                       - k_session_pass
                       - id_purchase_item
                       - s_title
+                  i_visit:
+                    type: integer
+                    format: int32
+                    description: |-
+                      The number of visits of a Purchase Option that one booking of the requested service or asset takes: the Visit
+                      Session Value of the service or of the asset.
+
+                      The service is [PurchaseApi::$k_service](/Wl/Appointment/Book/Purchase/Purchase.json), or the last service of [PurchaseApi::$a_service](/Wl/Appointment/Book/Purchase/Purchase.json) if
+                      [PurchaseApi::$k_service](/Wl/Appointment/Book/Purchase/Purchase.json) is not set. The asset is [PurchaseApi::$k_resource](/Wl/Appointment/Book/Purchase/Purchase.json).
+
+                      `1` if the service or the asset has no custom value. `0` if the booking takes no visits.
+                    default: 1
                   is_single_default:
                     type: boolean
                     description: 'Indicates if drop-in rate should be the default purchase option.'
@@ -109559,6 +109660,7 @@ paths:
                   - a_purchase
                   - a_reward_prize
                   - a_session_pass
+                  - i_visit
                   - is_single_default
                   - k_location
                   - k_promotion_default
@@ -110968,6 +111070,18 @@ paths:
                       - k_session_pass
                       - id_purchase_item
                       - s_title
+                  i_visit:
+                    type: integer
+                    format: int32
+                    description: |-
+                      The number of visits of a Purchase Option that one booking of the requested service or asset takes: the Visit
+                      Session Value of the service or of the asset.
+
+                      The service is [PurchaseApi::$k_service](/Wl/Appointment/Book/Purchase/Purchase.json), or the last service of [PurchaseApi::$a_service](/Wl/Appointment/Book/Purchase/Purchase.json) if
+                      [PurchaseApi::$k_service](/Wl/Appointment/Book/Purchase/Purchase.json) is not set. The asset is [PurchaseApi::$k_resource](/Wl/Appointment/Book/Purchase/Purchase.json).
+
+                      `1` if the service or the asset has no custom value. `0` if the booking takes no visits.
+                    default: 1
                   is_single_default:
                     type: boolean
                     description: 'Indicates if drop-in rate should be the default purchase option.'
@@ -110995,6 +111109,7 @@ paths:
                   - a_purchase
                   - a_reward_prize
                   - a_session_pass
+                  - i_visit
                   - is_single_default
                   - k_location
                   - k_promotion_default
@@ -111014,9 +111129,10 @@ paths:
       summary: 'Retrieves a list of information about available purchase options.'
       description: |-
         Extends `get()` to also support rescheduling an existing appointment by
-         accepting an optional appointment key. When a key is provided, the existing appointment is
-         validated and its current Purchase Option usage is taken into account when calculating
-         eligibility for available options.
+        accepting an optional appointment key. When a key is provided, the existing appointment is
+        validated and its current Purchase Option usage is taken into account when calculating
+        eligibility for available options. Also returns the number of visits of a Purchase Option that one booking
+        of the requested service or asset takes.
       tags:
         - Appointments
       parameters:
@@ -114120,6 +114236,14 @@ paths:
                       Whether the Password Reset email action is available for this client.
                       `true` if the password reset template is enabled, the client login is not disabled
                       and the client is not a virtual user, `false` otherwise.
+                  is_sms:
+                    type: boolean
+                    description: |-
+                      Whether an SMS can be sent to this client.
+                      `true` if the client has a cell phone number in this business, `false` otherwise.
+                      The phone number itself is not returned. The trial of the business and the SMS A2P registration are not
+                      considered. The flag is returned to any staff member who has access to the client profile, regardless of the
+                      "View client details" privilege.
                   is_welcome:
                     type: boolean
                     description: |-
@@ -114135,6 +114259,7 @@ paths:
                 required:
                   - is_brivo
                   - is_password_reset
+                  - is_sms
                   - is_welcome
                   - is_welcome_sent
         '400':
@@ -114153,7 +114278,8 @@ paths:
       description: |-
         Checks whether the Welcome email, Password Reset email and Brivo mobile pass invitation
         actions are available for the client identified by [QuickContactOptionApi::$k_business](/Wl/Profile/Overview/QuickContact/QuickContactOption.json)
-        and [QuickContactOptionApi::$uid](/Wl/Profile/Overview/QuickContact/QuickContactOption.json).
+        and [QuickContactOptionApi::$uid](/Wl/Profile/Overview/QuickContact/QuickContactOption.json), and whether an SMS can be sent to the client: the client has a cell
+        phone number in this business.
       tags:
         - 'Profile Notifications'
       parameters:
@@ -118847,9 +118973,8 @@ paths:
                         $ref: '#/components/schemas/ADurationSid'
                         description: 'Hours|days|months from [ADurationSid](#/components/schemas/ADurationSid).'
                       id_cancel_attendance_check:
-                        type: integer
-                        format: int32
-                        description: 'The unit of `i_cancel_attendance_check`: [ADurationSid::HOUR](#/components/schemas/ADurationSid) or [ADurationSid::DAY](#/components/schemas/ADurationSid).'
+                        $ref: '#/components/schemas/ADurationSid'
+                        description: 'The unit of `i_cancel_attendance_check`, from [ADurationSid](#/components/schemas/ADurationSid): hours or days.'
                       id_promote:
                         $ref: '#/components/schemas/ADurationSid'
                         description: 'Hours|days|months from [ADurationSid](#/components/schemas/ADurationSid).'
@@ -142133,6 +142258,27 @@ components:
       x-enum-descriptions:
         - 'Blind carbon copy.'
         - 'Carbon copy.'
+    Wl.Classes.Cancel.CancelReasonEnum:
+      type: integer
+      format: int32
+      description: |-
+        Why the system cancelled a class session by itself. 
+
+        A cancel by staff has no reason, so it has no case here.
+
+        The reason is given to the clients of [SendMailApi](/Wl/Mail/SendMail.json) in the data of the notification of a cancel.
+
+        Values:
+        - 1 (`LOW_ATTENDANCE`): Fewer clients were booked into the session than the minimum of the rule of the business or of the class, when
+          the system checked the session before its start.
+      enum:
+        - 1
+      x-enum-varnames:
+        - LOW_ATTENDANCE
+      x-enum-descriptions:
+        - |-
+          Fewer clients were booked into the session than the minimum of the rule of the business or of the class, when
+          the system checked the session before its start.
     Thoth.WlPay.Dispute.Finance.MailFailEnum:
       type: integer
       format: int32
@@ -148819,7 +148965,7 @@ components:
           checked the link of the wallet gets, see [WalletAddChannel::signGet()](#/components/schemas/Core.WebSocket.ChannelBroadcast).
         - 2389 (`Core\OAuth\AuthorizeChangeChannel`): The channel "the access of a user has changed": the authorization page of the user loads the request again.
 
-          A project sends a message when it changes what its OAuthAccessInterface::access() checks for the user, for
+          A project sends a message when it changes what its  checks for the user, for
           example when an administrator approves or rejects a request for access. The page `Core_OAuth_AuthorizeSpa`
           subscribes while it shows a refusal of the project to a signed-in user, and on a message asks
           [AuthorizeApi](/Core/OAuth/Authorize.json) again: the consent or the new refusal appears without a reload of the page. The message has
@@ -148963,7 +149109,7 @@ components:
         - |-
           The channel "the access of a user has changed": the authorization page of the user loads the request again.
 
-          A project sends a message when it changes what its {@link \Core\OAuth\OAuthAccessInterface::access()} checks for the user, for
+          A project sends a message when it changes what its  checks for the user, for
           example when an administrator approves or rejects a request for access. The page `Core_OAuth_AuthorizeSpa`
           subscribes while it shows a refusal of the project to a signed-in user, and on a message asks
           {@link \Core\OAuth\AuthorizeApi} again: the consent or the new refusal appears without a reload of the page. The message has
