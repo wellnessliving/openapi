@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261224111000
+  version: 1.1.20261224140632
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -14102,6 +14102,14 @@ paths:
                     The rating given to the location (1 to 5 stars).
 
                     This will be `null` if not set yet.
+                id_mode:
+                  $ref: '#/components/schemas/Wl.Mode.ModeSid'
+                  description: |-
+                    The source the review is written from.
+
+                    One of [ModeSid::EMAIL](#/components/schemas/Wl.Mode.ModeSid), [ModeSid::EXPLORER](#/components/schemas/Wl.Mode.ModeSid), [ModeSid::MICROSITE](#/components/schemas/Wl.Mode.ModeSid),
+                    [ModeSid::SPA_FRONTEND](#/components/schemas/Wl.Mode.ModeSid), [ModeSid::WEB_FRONTEND](#/components/schemas/Wl.Mode.ModeSid) and [ModeSid::WIDGET](#/components/schemas/Wl.Mode.ModeSid). Any other value is
+                    refused with the error `mode-invalid`. `0` or not sent to take the mode of the current request.
                 k_location:
                   type:
                     - string
@@ -14127,6 +14135,7 @@ paths:
                     This will be `null` if not set yet.
               required:
                 - a_uid_staff
+                - id_mode
       x-rate-limit:
         -
           limit: 200000
@@ -55875,11 +55884,12 @@ paths:
       summary: 'Sends the confirmation of the purchase with the tickets.'
       description: |-
         Checks the access to the purchase, finds the order of tickets of the purchase, and sends the email with the
-        tickets and their QR codes to the buyer, or to `text_mail` if it is given. The email is not sent if the pattern
-        is turned off in the business, or if the buyer has turned it off in the notification settings and no address is
-        given. A guest, who is not signed in, gets the email at the address of the order.
-         Staff also need access to the sales report of the business
-        of the purchase. The codes of the errors are listed in the description of the class.
+        tickets and their QR codes to the buyer, or to `text_mail` if it is given. For a purchase of a guest, the buyer
+        is the address that the guest gave when buying, and the email is not sent if neither that address nor `text_mail`
+        is given. The email is not sent if the pattern is turned off in the business, or if the buyer has turned it off
+        in the notification settings and no address is given. A guest, who is not signed in, gets the email at the
+        address of the order.  Staff also need access to the sales
+        report of the business of the purchase. The codes of the errors are listed in the description of the class.
       tags:
         - Tickets
       parameters:
@@ -55900,7 +55910,8 @@ paths:
                   description: |-
                     Email to send the tickets to instead of the email of the buyer.
 
-                    Empty to send the email to the buyer.
+                    Empty to send the email to the buyer. For a purchase of a guest, empty to send the email to the address that the
+                    guest gave when buying.
               required:
                 - k_purchase
                 - text_mail
@@ -82304,6 +82315,11 @@ paths:
                         type: number
                         format: float
                         description: 'Review rate.'
+                      id_mode:
+                        $ref: '#/components/schemas/Wl.Mode.ModeSid'
+                        description: |-
+                          The source the review was written from. One of [ModeSid](#/components/schemas/Wl.Mode.ModeSid) constants.
+                          [ModeSid::UNDEFINED](#/components/schemas/Wl.Mode.ModeSid) for a review written before the source of a review was saved.
                       id_review_status:
                         $ref: '#/components/schemas/RsReviewStatusSid'
                         description: 'Status of the Review. One of [RsReviewStatusSid](#/components/schemas/RsReviewStatusSid) constants.'
@@ -82358,6 +82374,7 @@ paths:
                       - a_review_staff
                       - dt_add
                       - f_rate
+                      - id_mode
                       - id_review_status
                       - is_featured
                       - is_verify
@@ -82435,7 +82452,9 @@ paths:
                 properties:
                   a_review:
                     type: array
-                    description: 'List of reviews. If passed [ReviewListApi::$i_page](/Wl/Review/ReviewList/ReviewList.json) then the result will be full, otherwise in result will be keys: `k_review`, `uid`.'
+                    description: |-
+                      List of reviews. If passed [ReviewListApi::$i_page](/Wl/Review/ReviewList/ReviewList.json) then the result will be full,
+                      otherwise in result will be keys: `id_mode`, `k_review`, `uid`.
                     items:
                       type: object
                       properties:
@@ -82468,6 +82487,11 @@ paths:
                           type: number
                           format: float
                           description: 'Rate of review.'
+                        id_mode:
+                          $ref: '#/components/schemas/Wl.Mode.ModeSid'
+                          description: |-
+                            The source the review was written from. One of [ModeSid](#/components/schemas/Wl.Mode.ModeSid) constants.
+                            [ModeSid::UNDEFINED](#/components/schemas/Wl.Mode.ModeSid) for a review written before the source of a review was saved.
                         is_featured:
                           type: boolean
                           description: '`true` if review is featured, `false` otherwise.'
@@ -82536,6 +82560,7 @@ paths:
                         - dl_reply
                         - dt_add
                         - f_rate
+                        - id_mode
                         - is_featured
                         - is_verify
                         - k_class
@@ -91607,7 +91632,7 @@ paths:
                     type: array
                     description: |-
                       The errors of the images that could not be written after the Gift Card was saved, plain text. The Gift Card is
-                      saved anyway, as on the old page, and the page shows these errors. An empty list if every image is written.
+                      saved anyway.  The page shows these errors. An empty list if every image is written.
                     items:
                       type: string
                   k_coupon_save:
@@ -91764,8 +91789,9 @@ paths:
                     Keys are the places of the images in the gallery (`i_index` of [CouponEditorApi::$a_image](/Wl/Coupon/Editor/CouponEditor.json), or a new place
                     after them), values are the commands of the image upload control (`delete`, `upload 0 0 200 122 0`). A key is
                     smaller than the last taken place of the gallery plus one plus the size of a gallery, so the list is bounded. A
-                    command is 56 characters at most, of the form of `IMAGE_COMMAND_PATTERN`. An empty command
-                    leaves the image as it is.
+                    command is 56 characters at most: `copy`, `delete`, `save`, or `upload` with five whole numbers (the left, the
+                    top, the width, the height and the turn of the crop). 
+                    An empty command leaves the image as it is.
 
                     `null` if it is not sent: the images stay as they are.
                   items:
@@ -134314,7 +134340,9 @@ paths:
         the terms they are built from.
 
         While the business does not use its own words (it has not set them up or has turned them off), every term has
-        the word of WellnessLiving, [CustomTermsApi::$a_term_word](/Wl/Business/Custom/Terms/CustomTerms.json) is empty, and there are no rules.
+        the word of WellnessLiving, [CustomTermsApi::$a_term_word](/Wl/Business/Custom/Terms/CustomTerms.json) is empty, and the only rules are those of Level:
+        the messages say "Belts", and WellnessLiving's word is "Levels". While the feature is off for the business, there
+        are no rules.
       tags:
         - 'Custom Terms'
       parameters:
@@ -137330,7 +137358,8 @@ paths:
                       unpaid. The client pays the service and its add-ons at the visit, so they are not in
                       [PaymentMultipleApi::$a_total](/Wl/Appointment/Book/Payment/PaymentMultiple.json). No discount is applied to this amount. An appointment without add-ons
                       and the balance of a deposit are not included. The service booked as an add-on of another appointment is paid at
-                      booking by the extra cost of the add-on, so only its add-ons are due at the appointment.
+                      booking by the extra cost of the add-on, so only its add-ons are due at the appointment. When
+                      [PaymentMultipleApi::$k_visit](/Wl/Appointment/Book/Payment/PaymentMultiple.json) is passed, nothing is due at the appointment: the values are `0.00`.
 
                       * Keys are provider indexes from [PaymentMultipleApi::$a_book_data](/Wl/Appointment/Book/Payment/PaymentMultiple.json).
                       * Values are the amount due at the appointment, or `0.00` if nothing is due at the appointment.
@@ -137340,6 +137369,7 @@ paths:
                     type: array
                     description: |-
                       The list of amounts of tax that the client pays at the appointments from the batch.
+                      When [PaymentMultipleApi::$k_visit](/Wl/Appointment/Book/Payment/PaymentMultiple.json) is passed, the values are `0.00`.
 
                       * Keys are provider indexes from [PaymentMultipleApi::$a_book_data](/Wl/Appointment/Book/Payment/PaymentMultiple.json).
                       * Values are the tax in the amount of [PaymentMultipleApi::$a_due_visit](/Wl/Appointment/Book/Payment/PaymentMultiple.json), or `0.00` if nothing is due at
@@ -137518,6 +137548,7 @@ paths:
                       The amount that the client pays at the appointments from the batch, with taxes.
 
                       It is the sum of [PaymentMultipleApi::$a_due_visit](/Wl/Appointment/Book/Payment/PaymentMultiple.json). No discount is applied to this amount.
+                      When [PaymentMultipleApi::$k_visit](/Wl/Appointment/Book/Payment/PaymentMultiple.json) is passed, it is `0.00`.
                     default: '0.00'
                   m_due_visit_tax:
                     type: string
@@ -137525,6 +137556,7 @@ paths:
                       The amount of tax that the client pays at the appointments from the batch.
 
                       It is the sum of [PaymentMultipleApi::$a_due_visit_tax](/Wl/Appointment/Book/Payment/PaymentMultiple.json).
+                      When [PaymentMultipleApi::$k_visit](/Wl/Appointment/Book/Payment/PaymentMultiple.json) is passed, it is `0.00`.
                     default: '0.00'
                   m_order_discount:
                     type: string
@@ -137779,6 +137811,28 @@ paths:
           schema:
             type: string
           description: 'Location to show available appointment booking schedule.'
+        -
+          name: k_visit
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            The key of an appointment visit that is already booked, to price the payment for this visit.
+            Empty to price the payment for a new booking.
+
+            When it is passed, the payment is priced as [PaymentApi](/Wl/Catalog/Payment/Payment.json) charges this visit:
+            * The drop-in of the service is the appointment of the visit. It is listed in
+              [PaymentMultipleApi::$a_purchase](/Wl/Appointment/Book/Payment/PaymentMultiple.json) and [PaymentMultipleApi::$a_purchase_provider](/Wl/Appointment/Book/Payment/PaymentMultiple.json) under the key
+              in the format `id_purchase_item-k_id`, where `id_purchase_item` is [RsPurchaseItemSid::APPOINTMENT](#/components/schemas/RsPurchaseItemSid)
+              and `k_id` is the key of the appointment of the visit. Its price is the price of the appointment, minus the
+              deposit paid for it.
+            * The add-ons are charged at booking and listed at their price.
+            * Nothing is due at the visit.
+
+            The visit must belong to the client of [PaymentMultipleApi::$uid](/Wl/Appointment/Book/Payment/PaymentMultiple.json), and its appointment must be of the
+            service of the only item of `a_provider` of [PaymentMultipleApi::$a_book_data](/Wl/Appointment/Book/Payment/PaymentMultiple.json). A service that is paid only
+            at the visit can be paid this way in a backend mode only.
         -
           name: text_coupon_code
           in: query
@@ -179021,7 +179075,9 @@ components:
         - 2193 (`Wl\Sms\History\Report\SmsHistoryReport`): "SMS History" report.
         - 2667 (`Wl\Business\Account\History\BillingHistoryReport`): Report of Billing History: the bills of WellnessLiving that a business was charged (WL-97155).
 
-          It replaces the Payment History report. A row is one bill,  so the list and the invoice never disagree. The report works in the backend of the business alone: the
+          It replaces the Payment History report. A row is one bill,  so
+          the list and the invoice agree. A stored report is at most 10 minutes old when it is opened, see
+          [BillingHistoryReport::storageRefresh()](#/components/schemas/Thoth.ReportCore.Generator.ReportGeneratorReportAbstract). The report works in the backend of the business alone: the
           bills are the business's own (decision 9 of `namespace.Wl/Business/Account/doc/billing-invoice-and-history-design.md`).
         - 1628 (`Wl\Visit\Remain\Report\VisitRemainReport`): "Visits Remaining" report.
         - 1603 (`Wl\Visit\Revenue\Report\VisitRevenueServiceReport`): "Service Revenue Summary" report.
@@ -179404,7 +179460,9 @@ components:
         - |-
           Report of Billing History: the bills of WellnessLiving that a business was charged (WL-97155).
 
-          It replaces the Payment History report. A row is one bill,  so the list and the invoice never disagree. The report works in the backend of the business alone: the
+          It replaces the Payment History report. A row is one bill,  so
+          the list and the invoice agree. A stored report is at most 10 minutes old when it is opened, see
+          {@link \Wl\Business\Account\History\BillingHistoryReport::storageRefresh()}. The report works in the backend of the business alone: the
           bills are the business's own (decision 9 of `namespace.Wl/Business/Account/doc/billing-invoice-and-history-design.md`).
         - '"Visits Remaining" report.'
         - '"Service Revenue Summary" report.'
@@ -193573,6 +193631,8 @@ components:
         - 11 (`GYM_VISIT`): Gym visit.
         - 8 (`INSTRUCTOR`): The staff member who leads a class or an event.
         - 12 (`LEVEL`): Level: the step of a rank system, such as a belt.
+
+          A text that the terms are put into names it "belt" or "rank", never "level": the rules look for these words.
         - 7 (`PURCHASE_OPTION`): Purchase Option.
         - 13 (`SESSION_PASS`): Session pass.
         - 1 (`STAFF`): Staff.
@@ -193614,7 +193674,10 @@ components:
         - Event.
         - 'Gym visit.'
         - 'The staff member who leads a class or an event.'
-        - 'Level: the step of a rank system, such as a belt.'
+        - |-
+          Level: the step of a rank system, such as a belt.
+
+          A text that the terms are put into names it "belt" or "rank", never "level": the rules look for these words.
         - 'Purchase Option.'
         - 'Session pass.'
         - Staff.
