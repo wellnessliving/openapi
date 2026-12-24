@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261224140632
+  version: 1.1.20261224160348
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -45854,11 +45854,11 @@ paths:
         Because the addition of the filters creates a scenario where we can easily reach the maximum URL length of GET
         requests and the browser refuse to send the request (situations with long class ID, event ID or staff ID lists).
 
-         - Added generation of a separate 'Quick filter'.
+        - Added generation of a separate 'Quick filter'.
         This generation is enabled using the flag [ClassList68Api::$show_quick_filter](/Wl/Schedule/ClassList/ClassList68.json).
 
-         - Added a filter list of events [ClassList68Api::$a_event](/Wl/Schedule/ClassList/ClassList68.json).
-         - Added a filter ID of tab [ClassList68Api::$id_class_tab](/Wl/Schedule/ClassList/ClassList68.json).
+        - Added a filter list of events [ClassList68Api::$a_event](/Wl/Schedule/ClassList/ClassList68.json).
+        - Added a filter ID of tab [ClassList68Api::$id_class_tab](/Wl/Schedule/ClassList/ClassList68.json).
       tags:
         - Schedule
       parameters:
@@ -144695,6 +144695,27 @@ paths:
                     description: 'The activity IDs of bookings that have been made.'
                     items:
                       type: string
+                  a_recurring_clash:
+                    type: array
+                    description: |-
+                      The clients of the booking who already have a recurring appointment at the time of a new series without an end. The
+                      staff member is asked whether to book anyway.
+
+                      Filled only if `is_clash_check` is `true`. If it is not empty, nothing is booked and no client is created. To book
+                      anyway, the same request is sent without `is_clash_check`.
+                      Every element has the keys:
+                    items:
+                      type: object
+                      properties:
+                        text_client:
+                          type: string
+                          description: 'The full name of the client.'
+                        text_message:
+                          type: string
+                          description: 'The warning to show to the staff member. It holds the name of the client.'
+                      required:
+                        - text_client
+                        - text_message
                   a_visit:
                     type: array
                     description: 'The visit IDs.'
@@ -144727,6 +144748,7 @@ paths:
                 required:
                   - a_appointment
                   - a_login_activity_visit
+                  - a_recurring_clash
                   - a_visit
                   - a_visit_provider
         '400':
@@ -144750,6 +144772,8 @@ paths:
         When the phone number of an entry is refused with the `phone-invalid` error, by the check of its format or by
         the check of Twilio Lookup, [FinishMultipleApi::$i_provider_error](/Wl/Appointment/Book/Finish/FinishMultiple.json) gives the position of that entry with
         the error.
+        With [FinishMultipleApi::$is_clash_check](/Wl/Appointment/Book/Finish/FinishMultiple.json) a new series without an end that overlaps another recurring
+        appointment of its client is not booked, and [FinishMultipleApi::$a_recurring_clash](/Wl/Appointment/Book/Finish/FinishMultiple.json) holds the warnings.
       tags:
         - Appointments
       parameters:
@@ -145387,6 +145411,14 @@ paths:
                 is_back_to_back:
                   type: boolean
                   description: 'Determines whether multiple appointments have been booked in back-to-back mode.'
+                is_clash_check:
+                  type: boolean
+                  description: |-
+                    `true` to check a new series without an end against the other recurring appointments of its client before anything
+                    is booked. If they overlap, nothing is booked, and `a_recurring_clash` holds the warnings.
+                    `false` to book without the check.
+
+                    Works only in the staff modes: in another mode the request is refused with the error `clash-check-access`.
                 is_try:
                   type: boolean
                   description: |-
@@ -145422,6 +145454,7 @@ paths:
                 - a_quiz_response
                 - id_mode
                 - is_back_to_back
+                - is_clash_check
                 - is_try
                 - k_skip
                 - s_id
