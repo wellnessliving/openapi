@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261223122753
+  version: 1.1.20261224062746
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -108271,7 +108271,8 @@ paths:
                       unpaid. The client pays the service and its add-ons at the visit, so they are not in
                       [PaymentMultipleApi::$a_total](/Wl/Appointment/Book/Payment/PaymentMultiple.json). No discount is applied to this amount. An appointment without add-ons
                       and the balance of a deposit are not included. The service booked as an add-on of another appointment is paid at
-                      booking by the extra cost of the add-on, so only its add-ons are due at the appointment.
+                      booking by the extra cost of the add-on, so only its add-ons are due at the appointment. When
+                      [PaymentMultipleApi::$k_visit](/Wl/Appointment/Book/Payment/PaymentMultiple.json) is passed, nothing is due at the appointment: the values are `0.00`.
 
                       * Keys are provider indexes from [PaymentMultipleApi::$a_book_data](/Wl/Appointment/Book/Payment/PaymentMultiple.json).
                       * Values are the amount due at the appointment, or `0.00` if nothing is due at the appointment.
@@ -108281,6 +108282,7 @@ paths:
                     type: array
                     description: |-
                       The list of amounts of tax that the client pays at the appointments from the batch.
+                      When [PaymentMultipleApi::$k_visit](/Wl/Appointment/Book/Payment/PaymentMultiple.json) is passed, the values are `0.00`.
 
                       * Keys are provider indexes from [PaymentMultipleApi::$a_book_data](/Wl/Appointment/Book/Payment/PaymentMultiple.json).
                       * Values are the tax in the amount of [PaymentMultipleApi::$a_due_visit](/Wl/Appointment/Book/Payment/PaymentMultiple.json), or `0.00` if nothing is due at
@@ -108459,6 +108461,7 @@ paths:
                       The amount that the client pays at the appointments from the batch, with taxes.
 
                       It is the sum of [PaymentMultipleApi::$a_due_visit](/Wl/Appointment/Book/Payment/PaymentMultiple.json). No discount is applied to this amount.
+                      When [PaymentMultipleApi::$k_visit](/Wl/Appointment/Book/Payment/PaymentMultiple.json) is passed, it is `0.00`.
                     default: '0.00'
                   m_due_visit_tax:
                     type: string
@@ -108466,6 +108469,7 @@ paths:
                       The amount of tax that the client pays at the appointments from the batch.
 
                       It is the sum of [PaymentMultipleApi::$a_due_visit_tax](/Wl/Appointment/Book/Payment/PaymentMultiple.json).
+                      When [PaymentMultipleApi::$k_visit](/Wl/Appointment/Book/Payment/PaymentMultiple.json) is passed, it is `0.00`.
                     default: '0.00'
                   m_order_discount:
                     type: string
@@ -108714,6 +108718,28 @@ paths:
           schema:
             type: string
           description: 'Location to show available appointment booking schedule.'
+        -
+          name: k_visit
+          in: query
+          required: true
+          schema:
+            type: string
+          description: |-
+            The key of an appointment visit that is already booked, to price the payment for this visit.
+            Empty to price the payment for a new booking.
+
+            When it is passed, the payment is priced as [PaymentApi](/Wl/Catalog/Payment/Payment.json) charges this visit:
+            * The drop-in of the service is the appointment of the visit. It is listed in
+              [PaymentMultipleApi::$a_purchase](/Wl/Appointment/Book/Payment/PaymentMultiple.json) and [PaymentMultipleApi::$a_purchase_provider](/Wl/Appointment/Book/Payment/PaymentMultiple.json) under the key
+              in the format `id_purchase_item-k_id`, where `id_purchase_item` is [RsPurchaseItemSid::APPOINTMENT](#/components/schemas/RsPurchaseItemSid)
+              and `k_id` is the key of the appointment of the visit. Its price is the price of the appointment, minus the
+              deposit paid for it.
+            * The add-ons are charged at booking and listed at their price.
+            * Nothing is due at the visit.
+
+            The visit must belong to the client of [PaymentMultipleApi::$uid](/Wl/Appointment/Book/Payment/PaymentMultiple.json), and its appointment must be of the
+            service of the only item of `a_provider` of [PaymentMultipleApi::$a_book_data](/Wl/Appointment/Book/Payment/PaymentMultiple.json). A service that is paid only
+            at the visit can be paid this way in a backend mode only.
         -
           name: text_coupon_code
           in: query
