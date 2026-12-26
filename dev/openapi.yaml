@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261224200726
+  version: 1.1.20261226202005
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -14344,6 +14344,9 @@ paths:
                       This property is populated from [StaffElementApi::$uid_staff](/Wl/Staff/StaffElement.json) in `post()` and
                       returned in API result for compatibility.
 
+                      Deprecated: returned only for a limited list of applications to keep backward compatibility, the others get
+                      `null`. Use [StaffElementApi::$uid_staff](/Wl/Staff/StaffElement.json) instead.
+
                       Passing `k_staff` in request payload is not supported and causes an error.
                   uid_staff:
                     type:
@@ -14397,6 +14400,9 @@ paths:
 
             This property is populated from [StaffElementApi::$uid_staff](/Wl/Staff/StaffElement.json) in `post()` and
             returned in API result for compatibility.
+
+            Deprecated: returned only for a limited list of applications to keep backward compatibility, the others get
+            `null`. Use [StaffElementApi::$uid_staff](/Wl/Staff/StaffElement.json) instead.
 
             Passing `k_staff` in request payload is not supported and causes an error.
       requestBody:
@@ -15197,6 +15203,9 @@ paths:
                       This property is populated from [StaffElementApi::$uid_staff](/Wl/Staff/StaffElement.json) in `post()` and
                       returned in API result for compatibility.
 
+                      Deprecated: returned only for a limited list of applications to keep backward compatibility, the others get
+                      `null`. Use [StaffElementApi::$uid_staff](/Wl/Staff/StaffElement.json) instead.
+
                       Passing `k_staff` in request payload is not supported and causes an error.
                   uid_staff:
                     type:
@@ -15250,6 +15259,9 @@ paths:
 
             This property is populated from [StaffElementApi::$uid_staff](/Wl/Staff/StaffElement.json) in `post()` and
             returned in API result for compatibility.
+
+            Deprecated: returned only for a limited list of applications to keep backward compatibility, the others get
+            `null`. Use [StaffElementApi::$uid_staff](/Wl/Staff/StaffElement.json) instead.
 
             Passing `k_staff` in request payload is not supported and causes an error.
       requestBody:
@@ -26603,12 +26615,12 @@ paths:
       summary: 'Saves the specified skin fields.'
       description: |-
         Applies the given field values to the skin data and logs the change when any field value has
-         actually changed. The other values of the skin and its name, custom LESS, location, redirect and thank-you
-         text keep their stored values.
+        actually changed. The other values of the skin and its name, custom LESS, location, redirect and thank-you
+        text keep their stored values.
 
         The skin of a schedule widget keeps the list of its staff members in the option `a_uid_staff` of the field
-         `filter-show`, by their user keys. The deprecated option `a_staff`, by their staff keys, is still taken: it is
-         saved as `a_uid_staff`.
+        `filter-show`, by their user keys. The deprecated option `a_staff`, by their staff keys, is still taken: it is
+        saved as `a_uid_staff`.
       tags:
         - Skin
       parameters:
@@ -28059,7 +28071,11 @@ paths:
                               properties:
                                 k_staff_member:
                                   type: string
-                                  description: 'Staff member key.'
+                                  description: |-
+                                    Staff member key.
+
+                                    Deprecated: returned only for a limited list of applications to keep backward compatibility. Use
+                                    `uid` instead.
                                 text_business_role:
                                   type: string
                                   description: 'Staff member role title.'
@@ -41403,7 +41419,10 @@ paths:
                                 - id_repeat
                             a_staff_key:
                               type: array
-                              description: 'A list of staff member keys that provide sessions for this schedule.'
+                              description: |-
+                                A list of staff member keys that provide sessions for this schedule.
+                                Deprecated: returned only for a limited list of applications to keep backward compatibility.
+                                Use `a_uid_staff_key` instead.
                               items:
                                 type: string
                             a_uid_staff_key:
@@ -41469,7 +41488,6 @@ paths:
                               description: "The time of the session in the following format: `[start_time] - [end_time]` in the locale's time zone."
                           required:
                             - a_repeat
-                            - a_staff_key
                             - a_uid_staff_key
                             - dl_end
                             - dl_start
@@ -46654,9 +46672,9 @@ paths:
       summary: 'Gets working hours for some staff.'
       description: |-
         Returns the working and break periods, with time already occupied cut out, for the requested
-         staff within the given date range at the given location. When no staff identifier is given,
-         the periods are returned for all staff of the business. Exactly one of `k_staff` or
-         `uid_staff` may be provided.
+        staff within the given date range at the given location. When no staff identifier is given,
+        the periods are returned for all staff of the business. Exactly one of `k_staff` or
+        `uid_staff` may be provided.
       tags:
         - 'Staff Schedule'
       parameters:
@@ -59023,13 +59041,53 @@ paths:
                     type: array
                     description: |-
                       The list of all sale items (de-duplicated). In the paged mode, only the items of the page or the found
-                      items, see [ListApi::$i_last](/Wl/Catalog/CatalogList/List.json) and [ListApi::$a_item](/Wl/Catalog/CatalogList/List.json). Each element has the following keys:
+                      items, see [ListApi::$i_last](/Wl/Catalog/CatalogList/List.json) and [ListApi::$a_item](/Wl/Catalog/CatalogList/List.json). In the fast mode
+                      ([ListApi::$is_fast](/Wl/Catalog/CatalogList/List.json)), every item that the requester may see comes once, in the order of the custom sort.
+                      Each element has the following keys:
                     items:
                       type: object
                       properties:
+                        a_data:
+                          type: object
+                          description: 'Dates of an event. Returned for items with `id_sale` equal to [RsSaleSid::ENROLLMENT](#/components/schemas/RsSaleSid) only.'
+                          properties:
+                            dt_end:
+                              type: string
+                              description: 'Local date of the end of the event in MySQL format.'
+                            dt_start:
+                              type: string
+                              description: 'Local date of the start of the event in MySQL format.'
+                          required:
+                            - dt_end
+                            - dt_start
+                        a_image:
+                          type: object
+                          description: 'Image of the item. The keys that every type of the items has are below; a type may have more.'
+                          properties:
+                            i_height:
+                              type: integer
+                              format: int32
+                              description: 'Height of the image in pixels.'
+                            i_width:
+                              type: integer
+                              format: int32
+                              description: 'Width of the image in pixels.'
+                            s_url:
+                              type: string
+                              description: 'URL of the image.'
+                          required:
+                            - i_height
+                            - i_width
                         a_location:
                           type: array
                           description: 'The list of location keys where the sale item is available.'
+                          items:
+                            type: string
+                        a_option_keys:
+                          type: array
+                          description: |-
+                            Keys of the options of a product. Returned for items with `id_sale` equal to [RsSaleSid::PRODUCT](#/components/schemas/RsSaleSid)
+                            only.
                           items:
                             type: string
                         a_shop_category:
@@ -59086,9 +59144,29 @@ paths:
                         f_price:
                           type: string
                           description: 'The item price.'
+                        f_price_from:
+                          type: string
+                          description: |-
+                            The lowest price of a product whose options have different prices, instead of `f_price`. In the fast mode,
+                            also the lowest ticket price of a ticketed event whose ticket prices differ.
+                        f_price_to:
+                          type: string
+                          description: |-
+                            The highest price of a product whose options have different prices, instead of `f_price`. In the fast
+                            mode, also the highest ticket price of a ticketed event whose ticket prices differ.
                         hide_application:
                           type: boolean
                           description: '`true` if the item should be hidden from the application, `false` otherwise.'
+                        id_program:
+                          $ref: '#/components/schemas/RsProgramSid'
+                          description: |-
+                            Kind of a purchase option. One of [RsProgramSid](#/components/schemas/RsProgramSid) constants. Returned only in the fast mode, for
+                            the purchase options.
+                        id_program_type:
+                          $ref: '#/components/schemas/RsProgramTypeSid'
+                          description: |-
+                            Type of the kind of a purchase option: a membership, a pass and so on. One of [RsProgramTypeSid](#/components/schemas/RsProgramTypeSid)
+                            constants. Returned only in the fast mode, for the purchase options.
                         id_sale:
                           $ref: '#/components/schemas/RsSaleSid'
                           description: 'The sale category ID. One of the [RsSaleSid](#/components/schemas/RsSaleSid) constants.'
@@ -59125,6 +59203,7 @@ paths:
                           type: string
                           description: 'Direct URL to the catalog view page for this item.'
                       required:
+                        - a_image
                         - a_location
                         - a_shop_category
                         - a_ticket_inventory
@@ -59149,11 +59228,50 @@ paths:
 
                       Products have their own order within every shop category, and they can be related to several categories.
                       As a design decision, products are sorted in the backend using duplicates for every category.
-                      Empty in the paged mode, see [ListApi::$i_last](/Wl/Catalog/CatalogList/List.json) and [ListApi::$a_item](/Wl/Catalog/CatalogList/List.json).
+                      Empty in the paged mode, see [ListApi::$i_last](/Wl/Catalog/CatalogList/List.json) and [ListApi::$a_item](/Wl/Catalog/CatalogList/List.json), and in the fast mode, see
+                      [ListApi::$is_fast](/Wl/Catalog/CatalogList/List.json).
                     properties:
+                      a_data:
+                        type: object
+                        description: 'Dates of an event. Returned for items with `id_sale` equal to [RsSaleSid::ENROLLMENT](#/components/schemas/RsSaleSid) only.'
+                        properties:
+                          dt_end:
+                            type: string
+                            description: 'Local date of the end of the event in MySQL format.'
+                          dt_start:
+                            type: string
+                            description: 'Local date of the start of the event in MySQL format.'
+                        required:
+                          - dt_end
+                          - dt_start
+                      a_image:
+                        type: object
+                        description: 'Image of the item. The keys that every type of the items has are below; a type may have more.'
+                        properties:
+                          i_height:
+                            type: integer
+                            format: int32
+                            description: 'Height of the image in pixels.'
+                          i_width:
+                            type: integer
+                            format: int32
+                            description: 'Width of the image in pixels.'
+                          s_url:
+                            type: string
+                            description: 'URL of the image.'
+                        required:
+                          - i_height
+                          - i_width
                       a_location:
                         type: array
                         description: 'The list of location keys where the sale item is available.'
+                        items:
+                          type: string
+                      a_option_keys:
+                        type: array
+                        description: |-
+                          Keys of the options of a product. Returned for items with `id_sale` equal to [RsSaleSid::PRODUCT](#/components/schemas/RsSaleSid)
+                          only.
                         items:
                           type: string
                       a_shop_category:
@@ -59210,9 +59328,29 @@ paths:
                       f_price:
                         type: string
                         description: 'The item price.'
+                      f_price_from:
+                        type: string
+                        description: |-
+                          The lowest price of a product whose options have different prices, instead of `f_price`. In the fast mode,
+                          also the lowest ticket price of a ticketed event whose ticket prices differ.
+                      f_price_to:
+                        type: string
+                        description: |-
+                          The highest price of a product whose options have different prices, instead of `f_price`. In the fast
+                          mode, also the highest ticket price of a ticketed event whose ticket prices differ.
                       hide_application:
                         type: boolean
                         description: '`true` if the item should be hidden from the application, `false` otherwise.'
+                      id_program:
+                        $ref: '#/components/schemas/RsProgramSid'
+                        description: |-
+                          Kind of a purchase option. One of [RsProgramSid](#/components/schemas/RsProgramSid) constants. Returned only in the fast mode, for
+                          the purchase options.
+                      id_program_type:
+                        $ref: '#/components/schemas/RsProgramTypeSid'
+                        description: |-
+                          Type of the kind of a purchase option: a membership, a pass and so on. One of [RsProgramTypeSid](#/components/schemas/RsProgramTypeSid)
+                          constants. Returned only in the fast mode, for the purchase options.
                       id_sale:
                         $ref: '#/components/schemas/RsSaleSid'
                         description: 'The sale category ID. One of the [RsSaleSid](#/components/schemas/RsSaleSid) constants.'
@@ -59249,6 +59387,7 @@ paths:
                         type: string
                         description: 'Direct URL to the catalog view page for this item.'
                     required:
+                      - a_image
                       - a_location
                       - a_shop_category
                       - a_ticket_inventory
@@ -59272,7 +59411,8 @@ paths:
                       Categories of the sidebar of the paged mode, sorted by their order. Only the categories that have items
                       after the filters `a_sale_id`, `a_schema`, `a_settings`, `is_application_hide` and `k_location` of
                       [ListApi::$a_filter](/Wl/Catalog/CatalogList/List.json), with the category `0` when there are items without a category. Returned only
-                      when [ListApi::$i_last](/Wl/Catalog/CatalogList/List.json) is `0`, empty otherwise.
+                      when [ListApi::$i_last](/Wl/Catalog/CatalogList/List.json) is `0`, empty otherwise. Also returned in the fast mode
+                      ([ListApi::$is_fast](/Wl/Catalog/CatalogList/List.json)): the categories of the items of [ListApi::$a_product](/Wl/Catalog/CatalogList/List.json).
 
                       Each element has the following keys:
                     items:
@@ -59303,14 +59443,14 @@ paths:
 
                       `true` if no item is left after the filters `a_sale_id`, `a_schema`, `a_settings` and `is_application_hide`
                       of [ListApi::$a_filter](/Wl/Catalog/CatalogList/List.json), `false` otherwise. The category, the search and `k_location` of the filter
-                      do not change it. Always `false` when the paged mode is not used.
+                      do not change it. Always `false` when the paged mode is not used: in the full mode and in the fast mode.
                   is_load_more:
                     type: boolean
                     description: |-
                       Whether there are more items after the page of the paged mode.
 
                       `true` if more items follow the page, `false` if the page is the last one, if the items were looked up by
-                      [ListApi::$a_item](/Wl/Catalog/CatalogList/List.json) or if the paged mode is not used.
+                      [ListApi::$a_item](/Wl/Catalog/CatalogList/List.json) or if the paged mode is not used (the full mode and the fast mode).
                 required:
                   - a_product
                   - a_product_duplicate
@@ -59340,6 +59480,10 @@ paths:
         In the paged mode, when `i_last` is set or `a_item` is not empty, the items are read from a list cached for
         10 minutes, filtered and sorted by `a_filter`, and one page of them is returned with the categories of the
         sidebar; or the items of `a_item` are looked up.
+
+        In the fast mode, when `is_fast` is set, all the items of the business are returned at once, from a list cached
+        per business and language for 10 minutes and filtered for the requester. The inputs of the paged mode, a direct
+        link and a location are refused in this mode.
 
         POST does the same with `a_filter_post` and `a_item_post`, sent in the body of the request.
       tags:
@@ -59549,6 +59693,25 @@ paths:
             (this requirement can be set in business settings)
             `false` to ignore it.
         -
+          name: is_fast
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            Whether to return all the items of the business at once, in the fast mode.
+
+            `true` returns all the items of the business at once in [ListApi::$a_product](/Wl/Catalog/CatalogList/List.json), from a list cached per
+            business and language for 10 minutes and filtered for the requester: the items for some client types or
+            groups, the private events and the events with an age limit that is not public are left out when the
+            requester may not see them. [ListApi::$uid](/Wl/Catalog/CatalogList/List.json) and [ListApi::$is_visitor](/Wl/Catalog/CatalogList/List.json) choose the requester as in
+            the other modes and keep their validation. [ListApi::$is_credit_card_check](/Wl/Catalog/CatalogList/List.json) is ignored. The request is
+            refused when it also has [ListApi::$i_last](/Wl/Catalog/CatalogList/List.json), a non-empty [ListApi::$a_item](/Wl/Catalog/CatalogList/List.json) or
+            [ListApi::$a_item_post](/Wl/Catalog/CatalogList/List.json), a non-empty [ListApi::$a_filter](/Wl/Catalog/CatalogList/List.json) or [ListApi::$a_filter_post](/Wl/Catalog/CatalogList/List.json), a
+            non-empty [ListApi::$a_direct_link](/Wl/Catalog/CatalogList/List.json) or a non-empty [ListApi::$k_location](/Wl/Catalog/CatalogList/List.json).
+
+            `false` to use the full mode or the paged mode.
+        -
           name: is_visitor
           in: query
           required: true
@@ -59602,13 +59765,53 @@ paths:
                     type: array
                     description: |-
                       The list of all sale items (de-duplicated). In the paged mode, only the items of the page or the found
-                      items, see [ListApi::$i_last](/Wl/Catalog/CatalogList/List.json) and [ListApi::$a_item](/Wl/Catalog/CatalogList/List.json). Each element has the following keys:
+                      items, see [ListApi::$i_last](/Wl/Catalog/CatalogList/List.json) and [ListApi::$a_item](/Wl/Catalog/CatalogList/List.json). In the fast mode
+                      ([ListApi::$is_fast](/Wl/Catalog/CatalogList/List.json)), every item that the requester may see comes once, in the order of the custom sort.
+                      Each element has the following keys:
                     items:
                       type: object
                       properties:
+                        a_data:
+                          type: object
+                          description: 'Dates of an event. Returned for items with `id_sale` equal to [RsSaleSid::ENROLLMENT](#/components/schemas/RsSaleSid) only.'
+                          properties:
+                            dt_end:
+                              type: string
+                              description: 'Local date of the end of the event in MySQL format.'
+                            dt_start:
+                              type: string
+                              description: 'Local date of the start of the event in MySQL format.'
+                          required:
+                            - dt_end
+                            - dt_start
+                        a_image:
+                          type: object
+                          description: 'Image of the item. The keys that every type of the items has are below; a type may have more.'
+                          properties:
+                            i_height:
+                              type: integer
+                              format: int32
+                              description: 'Height of the image in pixels.'
+                            i_width:
+                              type: integer
+                              format: int32
+                              description: 'Width of the image in pixels.'
+                            s_url:
+                              type: string
+                              description: 'URL of the image.'
+                          required:
+                            - i_height
+                            - i_width
                         a_location:
                           type: array
                           description: 'The list of location keys where the sale item is available.'
+                          items:
+                            type: string
+                        a_option_keys:
+                          type: array
+                          description: |-
+                            Keys of the options of a product. Returned for items with `id_sale` equal to [RsSaleSid::PRODUCT](#/components/schemas/RsSaleSid)
+                            only.
                           items:
                             type: string
                         a_shop_category:
@@ -59665,9 +59868,29 @@ paths:
                         f_price:
                           type: string
                           description: 'The item price.'
+                        f_price_from:
+                          type: string
+                          description: |-
+                            The lowest price of a product whose options have different prices, instead of `f_price`. In the fast mode,
+                            also the lowest ticket price of a ticketed event whose ticket prices differ.
+                        f_price_to:
+                          type: string
+                          description: |-
+                            The highest price of a product whose options have different prices, instead of `f_price`. In the fast
+                            mode, also the highest ticket price of a ticketed event whose ticket prices differ.
                         hide_application:
                           type: boolean
                           description: '`true` if the item should be hidden from the application, `false` otherwise.'
+                        id_program:
+                          $ref: '#/components/schemas/RsProgramSid'
+                          description: |-
+                            Kind of a purchase option. One of [RsProgramSid](#/components/schemas/RsProgramSid) constants. Returned only in the fast mode, for
+                            the purchase options.
+                        id_program_type:
+                          $ref: '#/components/schemas/RsProgramTypeSid'
+                          description: |-
+                            Type of the kind of a purchase option: a membership, a pass and so on. One of [RsProgramTypeSid](#/components/schemas/RsProgramTypeSid)
+                            constants. Returned only in the fast mode, for the purchase options.
                         id_sale:
                           $ref: '#/components/schemas/RsSaleSid'
                           description: 'The sale category ID. One of the [RsSaleSid](#/components/schemas/RsSaleSid) constants.'
@@ -59704,6 +59927,7 @@ paths:
                           type: string
                           description: 'Direct URL to the catalog view page for this item.'
                       required:
+                        - a_image
                         - a_location
                         - a_shop_category
                         - a_ticket_inventory
@@ -59728,11 +59952,50 @@ paths:
 
                       Products have their own order within every shop category, and they can be related to several categories.
                       As a design decision, products are sorted in the backend using duplicates for every category.
-                      Empty in the paged mode, see [ListApi::$i_last](/Wl/Catalog/CatalogList/List.json) and [ListApi::$a_item](/Wl/Catalog/CatalogList/List.json).
+                      Empty in the paged mode, see [ListApi::$i_last](/Wl/Catalog/CatalogList/List.json) and [ListApi::$a_item](/Wl/Catalog/CatalogList/List.json), and in the fast mode, see
+                      [ListApi::$is_fast](/Wl/Catalog/CatalogList/List.json).
                     properties:
+                      a_data:
+                        type: object
+                        description: 'Dates of an event. Returned for items with `id_sale` equal to [RsSaleSid::ENROLLMENT](#/components/schemas/RsSaleSid) only.'
+                        properties:
+                          dt_end:
+                            type: string
+                            description: 'Local date of the end of the event in MySQL format.'
+                          dt_start:
+                            type: string
+                            description: 'Local date of the start of the event in MySQL format.'
+                        required:
+                          - dt_end
+                          - dt_start
+                      a_image:
+                        type: object
+                        description: 'Image of the item. The keys that every type of the items has are below; a type may have more.'
+                        properties:
+                          i_height:
+                            type: integer
+                            format: int32
+                            description: 'Height of the image in pixels.'
+                          i_width:
+                            type: integer
+                            format: int32
+                            description: 'Width of the image in pixels.'
+                          s_url:
+                            type: string
+                            description: 'URL of the image.'
+                        required:
+                          - i_height
+                          - i_width
                       a_location:
                         type: array
                         description: 'The list of location keys where the sale item is available.'
+                        items:
+                          type: string
+                      a_option_keys:
+                        type: array
+                        description: |-
+                          Keys of the options of a product. Returned for items with `id_sale` equal to [RsSaleSid::PRODUCT](#/components/schemas/RsSaleSid)
+                          only.
                         items:
                           type: string
                       a_shop_category:
@@ -59789,9 +60052,29 @@ paths:
                       f_price:
                         type: string
                         description: 'The item price.'
+                      f_price_from:
+                        type: string
+                        description: |-
+                          The lowest price of a product whose options have different prices, instead of `f_price`. In the fast mode,
+                          also the lowest ticket price of a ticketed event whose ticket prices differ.
+                      f_price_to:
+                        type: string
+                        description: |-
+                          The highest price of a product whose options have different prices, instead of `f_price`. In the fast
+                          mode, also the highest ticket price of a ticketed event whose ticket prices differ.
                       hide_application:
                         type: boolean
                         description: '`true` if the item should be hidden from the application, `false` otherwise.'
+                      id_program:
+                        $ref: '#/components/schemas/RsProgramSid'
+                        description: |-
+                          Kind of a purchase option. One of [RsProgramSid](#/components/schemas/RsProgramSid) constants. Returned only in the fast mode, for
+                          the purchase options.
+                      id_program_type:
+                        $ref: '#/components/schemas/RsProgramTypeSid'
+                        description: |-
+                          Type of the kind of a purchase option: a membership, a pass and so on. One of [RsProgramTypeSid](#/components/schemas/RsProgramTypeSid)
+                          constants. Returned only in the fast mode, for the purchase options.
                       id_sale:
                         $ref: '#/components/schemas/RsSaleSid'
                         description: 'The sale category ID. One of the [RsSaleSid](#/components/schemas/RsSaleSid) constants.'
@@ -59828,6 +60111,7 @@ paths:
                         type: string
                         description: 'Direct URL to the catalog view page for this item.'
                     required:
+                      - a_image
                       - a_location
                       - a_shop_category
                       - a_ticket_inventory
@@ -59851,7 +60135,8 @@ paths:
                       Categories of the sidebar of the paged mode, sorted by their order. Only the categories that have items
                       after the filters `a_sale_id`, `a_schema`, `a_settings`, `is_application_hide` and `k_location` of
                       [ListApi::$a_filter](/Wl/Catalog/CatalogList/List.json), with the category `0` when there are items without a category. Returned only
-                      when [ListApi::$i_last](/Wl/Catalog/CatalogList/List.json) is `0`, empty otherwise.
+                      when [ListApi::$i_last](/Wl/Catalog/CatalogList/List.json) is `0`, empty otherwise. Also returned in the fast mode
+                      ([ListApi::$is_fast](/Wl/Catalog/CatalogList/List.json)): the categories of the items of [ListApi::$a_product](/Wl/Catalog/CatalogList/List.json).
 
                       Each element has the following keys:
                     items:
@@ -59882,14 +60167,14 @@ paths:
 
                       `true` if no item is left after the filters `a_sale_id`, `a_schema`, `a_settings` and `is_application_hide`
                       of [ListApi::$a_filter](/Wl/Catalog/CatalogList/List.json), `false` otherwise. The category, the search and `k_location` of the filter
-                      do not change it. Always `false` when the paged mode is not used.
+                      do not change it. Always `false` when the paged mode is not used: in the full mode and in the fast mode.
                   is_load_more:
                     type: boolean
                     description: |-
                       Whether there are more items after the page of the paged mode.
 
                       `true` if more items follow the page, `false` if the page is the last one, if the items were looked up by
-                      [ListApi::$a_item](/Wl/Catalog/CatalogList/List.json) or if the paged mode is not used.
+                      [ListApi::$a_item](/Wl/Catalog/CatalogList/List.json) or if the paged mode is not used (the full mode and the fast mode).
                 required:
                   - a_product
                   - a_product_duplicate
@@ -59914,7 +60199,8 @@ paths:
         paged mode ([ListApi::$a_filter_post](/Wl/Catalog/CatalogList/List.json)) and the items to look up ([ListApi::$a_item_post](/Wl/Catalog/CatalogList/List.json)) can be
         sent in the body of the request instead of the URL, which avoids the limit of the length of the URL. They
         replace [ListApi::$a_filter](/Wl/Catalog/CatalogList/List.json) and [ListApi::$a_item](/Wl/Catalog/CatalogList/List.json), which are not read from a POST request; the
-        other inputs stay in the URL.
+        other inputs stay in the URL. In the fast mode ([ListApi::$is_fast](/Wl/Catalog/CatalogList/List.json)) a non-empty
+        [ListApi::$a_filter_post](/Wl/Catalog/CatalogList/List.json) or [ListApi::$a_item_post](/Wl/Catalog/CatalogList/List.json) is refused.
       tags:
         - Catalog
       parameters:
@@ -59983,6 +60269,25 @@ paths:
             `true` to consider the requirement to have a credit card for booking
             (this requirement can be set in business settings)
             `false` to ignore it.
+        -
+          name: is_fast
+          in: query
+          required: true
+          schema:
+            type: boolean
+          description: |-
+            Whether to return all the items of the business at once, in the fast mode.
+
+            `true` returns all the items of the business at once in [ListApi::$a_product](/Wl/Catalog/CatalogList/List.json), from a list cached per
+            business and language for 10 minutes and filtered for the requester: the items for some client types or
+            groups, the private events and the events with an age limit that is not public are left out when the
+            requester may not see them. [ListApi::$uid](/Wl/Catalog/CatalogList/List.json) and [ListApi::$is_visitor](/Wl/Catalog/CatalogList/List.json) choose the requester as in
+            the other modes and keep their validation. [ListApi::$is_credit_card_check](/Wl/Catalog/CatalogList/List.json) is ignored. The request is
+            refused when it also has [ListApi::$i_last](/Wl/Catalog/CatalogList/List.json), a non-empty [ListApi::$a_item](/Wl/Catalog/CatalogList/List.json) or
+            [ListApi::$a_item_post](/Wl/Catalog/CatalogList/List.json), a non-empty [ListApi::$a_filter](/Wl/Catalog/CatalogList/List.json) or [ListApi::$a_filter_post](/Wl/Catalog/CatalogList/List.json), a
+            non-empty [ListApi::$a_direct_link](/Wl/Catalog/CatalogList/List.json) or a non-empty [ListApi::$k_location](/Wl/Catalog/CatalogList/List.json).
+
+            `false` to use the full mode or the paged mode.
         -
           name: is_visitor
           in: query
@@ -85193,15 +85498,15 @@ paths:
                     items:
                       type: object
                       properties:
-                        k_staff:
-                          type: string
-                          description: 'Key of the staff member.'
                         text_name:
                           type: string
                           description: 'Name of the staff member.'
+                        uid_staff:
+                          type: string
+                          description: 'User key of the staff member.'
                       required:
-                        - k_staff
                         - text_name
+                        - uid_staff
                   k_business_role_save:
                     type: string
                     description: |-
@@ -86456,7 +86761,7 @@ paths:
                                   description: 'Whether is empty.'
                                 k_staff:
                                   type: string
-                                  description: 'Staff key.'
+                                  description: 'Staff key. Only the applications that still use the staff key get it in an answer of an API.'
                                 s_url:
                                   type: string
                                   description: 'Path to image.'
@@ -86472,7 +86777,6 @@ paths:
                                 - i_width
                                 - id_gender
                                 - is_empty
-                                - k_staff
                                 - s_url
                                 - text_name
                                 - uid
@@ -86640,7 +86944,7 @@ paths:
                             description: 'Whether is empty.'
                           k_staff:
                             type: string
-                            description: 'Staff key.'
+                            description: 'Staff key. Only the applications that still use the staff key get it in an answer of an API.'
                           s_url:
                             type: string
                             description: 'Path to image.'
@@ -86656,7 +86960,6 @@ paths:
                           - i_width
                           - id_gender
                           - is_empty
-                          - k_staff
                           - s_url
                           - text_name
                           - uid
@@ -86991,7 +87294,7 @@ paths:
                                   description: 'Whether is empty.'
                                 k_staff:
                                   type: string
-                                  description: 'Staff key.'
+                                  description: 'Staff key. Only the applications that still use the staff key get it in an answer of an API.'
                                 s_url:
                                   type: string
                                   description: 'Path to image.'
@@ -87007,7 +87310,6 @@ paths:
                                 - i_width
                                 - id_gender
                                 - is_empty
-                                - k_staff
                                 - s_url
                                 - text_name
                                 - uid
@@ -87175,7 +87477,7 @@ paths:
                             description: 'Whether is empty.'
                           k_staff:
                             type: string
-                            description: 'Staff key.'
+                            description: 'Staff key. Only the applications that still use the staff key get it in an answer of an API.'
                           s_url:
                             type: string
                             description: 'Path to image.'
@@ -87191,7 +87493,6 @@ paths:
                           - i_width
                           - id_gender
                           - is_empty
-                          - k_staff
                           - s_url
                           - text_name
                           - uid
@@ -90406,7 +90707,9 @@ paths:
                             a_staff:
                               type: object
                               description: |-
-                                Staff assigned to the task, keyed by staff key
+                                Staff assigned to the task, keyed by the user key of the staff member
+                                  .
+                                The applications that still use the staff key get it as the key instead
                                   .
                                 Each staff member has the following structure:
                               additionalProperties:
@@ -90681,7 +90984,9 @@ paths:
                                 a_staff:
                                   type: object
                                   description: |-
-                                    Staff assigned to the task, keyed by staff key
+                                    Staff assigned to the task, keyed by the user key of the staff member
+                                      .
+                                    The applications that still use the staff key get it as the key instead
                                       .
                                     Each staff member has the following structure:
                                   additionalProperties:
@@ -101827,7 +102132,9 @@ paths:
                             a_staff:
                               type: object
                               description: |-
-                                Staff assigned to the task, keyed by staff key
+                                Staff assigned to the task, keyed by the user key of the staff member
+                                  .
+                                The applications that still use the staff key get it as the key instead
                                   .
                                 Each staff member has the following structure:
                               additionalProperties:
@@ -102136,7 +102443,9 @@ paths:
                                 a_staff:
                                   type: object
                                   description: |-
-                                    Staff assigned to the task, keyed by staff key
+                                    Staff assigned to the task, keyed by the user key of the staff member
+                                      .
+                                    The applications that still use the staff key get it as the key instead
                                       .
                                     Each staff member has the following structure:
                                   additionalProperties:
@@ -112302,6 +112611,13 @@ paths:
                     items:
                       type: object
                       properties:
+                        a_origin:
+                          type: array
+                          description: |-
+                            Origins of the other addresses of the site where this credential works too, for example `https://www.example.com`.
+                             Empty if the site has one address.
+                          items:
+                            type: string
                         dtu_create:
                           type: string
                           description: 'Date and time when this credential was registered.'
@@ -112333,6 +112649,9 @@ paths:
                           description: |-
                             `WebAuthn` user handle (`user.id`) stored with the passkey on the device, base64url encoded without padding.
                              The same for every credential of the user, and equal to [PasskeyCredentialApi::$s_user_handle](/Core/Passport/Passkey/PasskeyCredential.json).
+                        s_rp_id:
+                          type: string
+                          description: 'Relying Party ID of this credential: the address of the site that it belongs to.'
                         text_device:
                           type: string
                           description: 'Name of this credential, assigned at registration and changed by `put()`.'
@@ -112353,6 +112672,7 @@ paths:
                             URL of the icon of the provider for a light theme, or an empty string if the provider is not known or has no
                              such icon.
                       required:
+                        - a_origin
                         - dtu_create
                         - dtu_last_use
                         - id_device_type
@@ -112361,6 +112681,7 @@ paths:
                         - k_passkey_credential
                         - s_credential_id
                         - s_user_handle
+                        - s_rp_id
                         - text_device
                         - text_provider
                         - url_icon_dark
@@ -112368,9 +112689,10 @@ paths:
                   s_rp_id:
                     type: string
                     description: |-
-                      Relying Party ID of the passkeys, the `rpId` the `WebAuthn` signal methods need.
+                      Relying Party ID of the main address of the site, the `rpId` the `WebAuthn` signal methods need.
 
-                      Filled when listing the credentials. The same for every credential and for every client of the environment.
+                      Filled when listing the credentials. The same for every client of the environment. Where the site has several addresses,
+                      every credential has its own one, `s_rp_id` of [PasskeyCredentialApi::$a_credential](/Core/Passport/Passkey/PasskeyCredential.json).
                   s_user_handle:
                     type: string
                     description: |-
@@ -144951,7 +145273,8 @@ paths:
                                 - 'null'
                               description: |-
                                 New staff member.  `null` in a case of asset booking.
-                                Ignored when `uid_staff` is given.
+                                When `uid_staff` is given too, both must belong to the same staff member: otherwise the request is
+                                refused with the `conflict-staff-mismatch` error.
                             uid_staff:
                               type:
                                 - string
@@ -145708,7 +146031,8 @@ paths:
                                 - 'null'
                               description: |-
                                 New staff member.  `null` in a case of asset booking.
-                                Ignored when `uid_staff` is given.
+                                When `uid_staff` is given too, both must belong to the same staff member: otherwise the request is
+                                refused with the `conflict-staff-mismatch` error.
                             uid_staff:
                               type:
                                 - string
@@ -146274,7 +146598,7 @@ paths:
       summary: 'Loads data to prepare client side to complete booking.'
       description: |-
         Returns notification settings (email, push, SMS) for the appointment creation confirmation
-         so the client side can display the appropriate notification options before finalizing the booking.
+        so the client side can display the appropriate notification options before finalizing the booking.
       tags:
         - Appointments
       parameters:
@@ -146432,8 +146756,8 @@ paths:
       summary: 'Completes the appointment booking and processes payment for the client.'
       description: |-
         Delegates to `post()` to handle a single appointment booking, mapping
-         the legacy single-provider request fields to the multi-provider format. Creates an appointment
-         record, applies the selected Purchase Option, and sends the booking confirmation notification.
+        the legacy single-provider request fields to the multi-provider format. Creates an appointment
+        record, applies the selected Purchase Option, and sends the booking confirmation notification.
       tags:
         - Appointments
       parameters:
@@ -146648,6 +146972,18 @@ paths:
                   Required if the user who books is not staff and neither this user nor the client has a valid cell phone
                   in the profile. Staff members may leave it empty.
                   Empty string if not provided.
+              uid_staff:
+                type: string
+                description: |-
+                  The staff member conducting the appointment. Use it instead of `k_staff`.
+                  Specify this for appointment bookings only.
+              uid_staff_date:
+                type: string
+                description: |-
+                  The staff member conducting the appointment. Use it instead of `k_staff_date`.
+                  The difference between this and `uid_staff` is that this value must be set only in cases
+                  when you want to add a customer to an appointment that already exists.
+                  Specify this for appointment bookings only.
             required:
               - dt_date
           description: 'All data from the provider model `Wl_Appointment_Book_ProviderModel`:'
@@ -146970,7 +147306,7 @@ paths:
       summary: 'Loads data to prepare client side to complete booking.'
       description: |-
         Returns notification settings (email, push, SMS) for the appointment creation confirmation
-         so the client side can display the appropriate notification options before finalizing the booking.
+        so the client side can display the appropriate notification options before finalizing the booking.
       tags:
         - Appointments
       parameters:
@@ -147467,6 +147803,18 @@ paths:
                         Required if the user who books is not staff and neither this user nor the client has a valid cell phone
                         in the profile. Staff members may leave it empty.
                         Empty string if not provided.
+                    uid_staff:
+                      type: string
+                      description: |-
+                        The staff member conducting the appointment. Use it instead of `k_staff`.
+                        Specify this for appointment bookings only.
+                    uid_staff_date:
+                      type: string
+                      description: |-
+                        The staff member conducting the appointment. Use it instead of `k_staff_date`.
+                        The difference between this and `uid_staff` is that this value must be set only in cases
+                        when you want to add a customer to an appointment that already exists.
+                        Specify this for appointment bookings only.
                   required:
                     - dt_date
                 a_notification:
@@ -147885,6 +148233,20 @@ paths:
             A wider scope keeps each session's calendar date and checks its new time in the destination location.
             Each returned `dt_date_global` is the key of that session's conflict solution on the write.
         -
+          name: id_mode
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/Wl.Mode.ModeSid'
+          description: |-
+            The mode type. One of the [ModeSid](#/components/schemas/Wl.Mode.ModeSid) constants.
+
+            Send the same mode as the booking gets. A mode of the backend needs the access to the backend of the business
+            and allows a new recurring series that ends after a number of sessions to have up to 255 of them.
+
+            `0` if the mode is not given. In this and in any other mode such a series has up to 104 sessions, also for a
+            staff member. The mode does not limit a series that ends on a date.
+        -
           name: is_walk_in
           in: query
           required: true
@@ -148275,6 +148637,20 @@ paths:
             A wider scope keeps each session's calendar date and checks its new time in the destination location.
             Each returned `dt_date_global` is the key of that session's conflict solution on the write.
         -
+          name: id_mode
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/Wl.Mode.ModeSid'
+          description: |-
+            The mode type. One of the [ModeSid](#/components/schemas/Wl.Mode.ModeSid) constants.
+
+            Send the same mode as the booking gets. A mode of the backend needs the access to the backend of the business
+            and allows a new recurring series that ends after a number of sessions to have up to 255 of them.
+
+            `0` if the mode is not given. In this and in any other mode such a series has up to 104 sessions, also for a
+            staff member. The mode does not limit a series that ends on a date.
+        -
           name: is_walk_in
           in: query
           required: true
@@ -148664,6 +149040,20 @@ paths:
             Omitted or [EditRangeSid::ONCE](#/components/schemas/Wl.Appointment.Edit.EditRangeSid) keeps the existing single-session behavior.
             A wider scope keeps each session's calendar date and checks its new time in the destination location.
             Each returned `dt_date_global` is the key of that session's conflict solution on the write.
+        -
+          name: id_mode
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/Wl.Mode.ModeSid'
+          description: |-
+            The mode type. One of the [ModeSid](#/components/schemas/Wl.Mode.ModeSid) constants.
+
+            Send the same mode as the booking gets. A mode of the backend needs the access to the backend of the business
+            and allows a new recurring series that ends after a number of sessions to have up to 255 of them.
+
+            `0` if the mode is not given. In this and in any other mode such a series has up to 104 sessions, also for a
+            staff member. The mode does not limit a series that ends on a date.
         -
           name: is_walk_in
           in: query
@@ -161443,7 +161833,7 @@ paths:
                       Contains the same structure as [BusinessConfigApi::$a_business_policy](/Wl/Business/Config/BusinessConfig.json).
 
                       If the event has custom overrides, those policies are used; otherwise, the default
-                       business policies are returned.
+                      business policies are returned.
                     properties:
                       a_payment_reattempt_not_decline_reason:
                         type: array
@@ -162268,7 +162658,10 @@ paths:
                       type: string
                   a_staff_logo:
                     type: object
-                    description: 'Photos of staff members. Keys are the keys of staff members. The values are the following:'
+                    description: |-
+                      Photos of staff members. Keys are the user keys of staff members, as `uid_staff` of a staff member in
+                      `a_schedule`; only applications from allow-list get the legacy staff keys as the keys instead (**DEPRECATED**).
+                      The values are the following:
                     properties:
                       i_height:
                         type: integer
@@ -162472,7 +162865,7 @@ paths:
                     $ref: '#/components/schemas/Wl.Classes.RequirePaySid'
                     description: |-
                       Default required value for [RequirePaySid::ADVANCE](#/components/schemas/Wl.Classes.RequirePaySid) payment mode,
-                       one of [RequirePaySid::ONLINE](#/components/schemas/Wl.Classes.RequirePaySid) or [RequirePaySid::VISIT](#/components/schemas/Wl.Classes.RequirePaySid).
+                      one of [RequirePaySid::ONLINE](#/components/schemas/Wl.Classes.RequirePaySid) or [RequirePaySid::VISIT](#/components/schemas/Wl.Classes.RequirePaySid).
 
                       `null` means default value not selected.
                   id_virtual_provider:
@@ -162490,7 +162883,7 @@ paths:
                     type: boolean
                     description: |-
                       `true` if the event availability was checked; `false` if the event has too many sessions, and calculating
-                       the availability of each one takes a lot of time.
+                      the availability of each one takes a lot of time.
                   is_book:
                     type: boolean
                     description: "`true` if the event is already booked; `false` if the event isn't booked."
@@ -162689,8 +163082,8 @@ paths:
           description: |-
             The last available date for booking.
             If this is set and [ElementApi::$dl_book_available_start](/Wl/Event/Book/EventView/Element.json) is a set list of
-              sessions available for booking, [ElementApi::$a_book_available](/Wl/Event/Book/EventView/Element.json)
-              should match given date range.
+            sessions available for booking, [ElementApi::$a_book_available](/Wl/Event/Book/EventView/Element.json)
+            should match given date range.
         -
           name: dl_book_available_start
           in: query
@@ -162703,8 +163096,8 @@ paths:
           description: |-
             The first available date for booking.
             If this is set and [ElementApi::$dl_book_available_end](/Wl/Event/Book/EventView/Element.json) is a set list of
-              sessions available for booking [ElementApi::$a_book_available](/Wl/Event/Book/EventView/Element.json)
-              should match given date range.
+            sessions available for booking [ElementApi::$a_book_available](/Wl/Event/Book/EventView/Element.json)
+            should match given date range.
         -
           name: dtu_session
           in: query
