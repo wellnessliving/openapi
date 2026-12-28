@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261228092133
+  version: 1.1.20261228111342
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -58518,7 +58518,7 @@ paths:
           <li>`notification-unavailable`: the notification cannot be sent for the business (it is disabled, the business
             is a lost customer, or no delivery channel works);</li>
           <li>`recipient-empty`: [NotificationSendApi::$s_uid](/Wl/Notification/Send/NotificationSend.json) is empty and the business or location has no active
-            clients;</li>
+            clients, or no active staff members for a notification that is meant for staff members;</li>
           <li>`recipient-invalid`: a UID of [NotificationSendApi::$s_uid](/Wl/Notification/Send/NotificationSend.json) is not an active client of the business;
           </li>
           <li>`recipient-syntax`: a UID of [NotificationSendApi::$s_uid](/Wl/Notification/Send/NotificationSend.json) is not a key;</li>
@@ -58567,13 +58567,16 @@ paths:
                     - 'null'
                   description: |-
                     Key of the location.
-                    If it's not empty, only clients from this location will get notification.
+                    If it's not empty, only clients from this location will get notification. A notification that is meant for staff
+                    members is sent only to staff members who have access to this location.
                     `null` to not limit recipients with a certain location.
                 s_uid:
                   type: string
                   description: |-
                     List of UIDs joined with comma, if notification should be sent to certain recipients.
-                    Empty string means to send to all clients of the business or location with proper subscription level.
+                    Empty string means to send to all clients of the business or location with proper subscription level. For a
+                    notification that is meant for staff members it means to send to all active staff members of the business or
+                    location.
 
                     Every UID must be an active client of the business, otherwise API returns an error.
                     No more than 1000 UIDs are allowed (`RECIPIENT_MAX`).
@@ -59585,7 +59588,7 @@ paths:
       summary: 'Logs current user into business backend.'
       description: |-
         Refreshes the access cache for the current user and, once the location's business is
-         resolved, signs the user into that business backend as an authorized support session.
+        resolved, signs the user into that business backend as an authorized support session.
       tags:
         - Business
       parameters:
@@ -108734,12 +108737,21 @@ paths:
               in the format `id_purchase_item-k_id`, where `id_purchase_item` is [RsPurchaseItemSid::APPOINTMENT](#/components/schemas/RsPurchaseItemSid)
               and `k_id` is the key of the appointment of the visit. Its price is the price of the appointment, minus the
               deposit paid for it.
+            * The deposit ([RsPurchaseItemSid::APPOINTMENT_DEPOSIT](#/components/schemas/RsPurchaseItemSid)) is the deposit of the appointment of the visit. It
+              is listed in the same way, `k_id` is the key of the appointment.
             * The add-ons are charged at booking and listed at their price.
             * Nothing is due at the visit.
 
             The visit must belong to the client of [PaymentMultipleApi::$uid](/Wl/Appointment/Book/Payment/PaymentMultiple.json), and its appointment must be of the
             service of the only item of `a_provider` of [PaymentMultipleApi::$a_book_data](/Wl/Appointment/Book/Payment/PaymentMultiple.json). A service that is paid only
-            at the visit can be paid this way in a backend mode only.
+            at the visit can be paid this way in a backend mode only. An item [RsPurchaseItemSid::APPOINTMENT](#/components/schemas/RsPurchaseItemSid) must be
+            the appointment of the visit.
+
+            The current user must have the access to the client that the store requires: be this client or a relative, have
+            the access to the profile, or have the privilege to sell in the store.
+
+            [PaymentMultipleApi::$k_location](/Wl/Appointment/Book/Payment/PaymentMultiple.json) may be any location of the business, not only the one of the visit: the
+            store takes the payment for an appointment in any of them, by the taxes of the location of the payment.
         -
           name: text_coupon_code
           in: query
