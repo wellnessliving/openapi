@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261228111342
+  version: 1.1.20261229061426
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -9302,7 +9302,7 @@ paths:
                   properties:
                     is_enter:
                       type: boolean
-                      description: 'Should created staff member be automatically signed in or not.'
+                      description: 'Should created staff member be automatically signed in or not. Not signed in if the key is not set.'
                     text_mail:
                       type: string
                       description: 'Email address to be used to sign in.'
@@ -9313,7 +9313,6 @@ paths:
                       type: string
                       description: 'The last name of the staff member.'
                   required:
-                    - is_enter
                     - text_mail
                     - text_name_first
                     - text_name_last
@@ -9461,7 +9460,7 @@ paths:
                   properties:
                     is_enter:
                       type: boolean
-                      description: 'Should created staff member be automatically signed in or not.'
+                      description: 'Should created staff member be automatically signed in or not. Not signed in if the key is not set.'
                     text_mail:
                       type: string
                       description: 'Email address to be used to sign in.'
@@ -9472,7 +9471,6 @@ paths:
                       type: string
                       description: 'The last name of the staff member.'
                   required:
-                    - is_enter
                     - text_mail
                     - text_name_first
                     - text_name_last
@@ -58505,7 +58503,9 @@ paths:
           $ref: '#/components/responses/422'
         '500':
           $ref: '#/components/responses/500'
-      summary: 'Schedules or immediately sends a notification to clients of the specified business or location.'
+      summary: |-
+        Schedules or immediately sends a notification to clients of the specified business or location, or to its staff
+        members when the notification is meant for them and [NotificationSendApi::$s_uid](/Wl/Notification/Send/NotificationSend.json) is empty.
       description: |-
         Validates the business, optional location, and notification ID, then either dispatches the notification
         immediately or schedules it at the UTC date and time provided in `$dtu_send` (must be within 7 days).
@@ -71285,9 +71285,6 @@ paths:
                         uid:
                           type: string
                           description: "User's key."
-                        z_addon:
-                          type: string
-                          description: 'Compressed and serialised list of addons, that client has.'
                         a_addon:
                           type: array
                           description: 'Colors for character and skill sections.'
@@ -71314,7 +71311,6 @@ paths:
                         - s_rank
                         - s_rank_category
                         - uid
-                        - z_addon
                         - a_addon
                         - s_date
                         - i_days_left
@@ -108300,7 +108296,7 @@ paths:
                       * Keys are provider indexes from [PaymentMultipleApi::$a_book_data](/Wl/Appointment/Book/Payment/PaymentMultiple.json).
                       * Values are `true` if the price of the service is hidden or varies, so
                       [PaymentMultipleApi::$a_due_visit](/Wl/Appointment/Book/Payment/PaymentMultiple.json) has only the add-ons, and the client pays the service at the visit
-                      as well. Otherwise, `false`.
+                      as well. Otherwise, `false`. When [PaymentMultipleApi::$k_visit](/Wl/Appointment/Book/Payment/PaymentMultiple.json) is passed, the values are `false`.
                     items:
                       type: boolean
                   a_promotion_data:
@@ -108735,8 +108731,9 @@ paths:
             * The drop-in of the service is the appointment of the visit. It is listed in
               [PaymentMultipleApi::$a_purchase](/Wl/Appointment/Book/Payment/PaymentMultiple.json) and [PaymentMultipleApi::$a_purchase_provider](/Wl/Appointment/Book/Payment/PaymentMultiple.json) under the key
               in the format `id_purchase_item-k_id`, where `id_purchase_item` is [RsPurchaseItemSid::APPOINTMENT](#/components/schemas/RsPurchaseItemSid)
-              and `k_id` is the key of the appointment of the visit. Its price is the price of the appointment, minus the
-              deposit paid for it.
+              and `k_id` is the key of the appointment of the visit
+              (). Its price is the price of the appointment, minus
+              the deposit paid for it.
             * The deposit ([RsPurchaseItemSid::APPOINTMENT_DEPOSIT](#/components/schemas/RsPurchaseItemSid)) is the deposit of the appointment of the visit. It
               is listed in the same way, `k_id` is the key of the appointment.
             * The add-ons are charged at booking and listed at their price.
@@ -108745,7 +108742,11 @@ paths:
             The visit must belong to the client of [PaymentMultipleApi::$uid](/Wl/Appointment/Book/Payment/PaymentMultiple.json), and its appointment must be of the
             service of the only item of `a_provider` of [PaymentMultipleApi::$a_book_data](/Wl/Appointment/Book/Payment/PaymentMultiple.json). A service that is paid only
             at the visit can be paid this way in a backend mode only. An item [RsPurchaseItemSid::APPOINTMENT](#/components/schemas/RsPurchaseItemSid) must be
-            the appointment of the visit.
+            the appointment of the visit, an item [RsPurchaseItemSid::SERVICE](#/components/schemas/RsPurchaseItemSid) must be the service of the provider,
+            and an item [RsPurchaseItemSid::APPOINTMENT_DEPOSIT](#/components/schemas/RsPurchaseItemSid) may be any of these two.
+
+            The flags `is_pay_later`, `is_purchase_previous` and `is_wait_list_unpaid` of the provider describe a new
+            booking. They are refused, because they would leave a part of the payment out of the total.
 
             The current user must have the access to the client that the store requires: be this client or a relative, have
             the access to the profile, or have the privilege to sell in the store.
@@ -134827,8 +134828,8 @@ paths:
       summary: 'Gets custom pattern data.'
       description: |-
         Loads the saved notification template for the given business and mail type together with the
-         default template, the reply-to business contact data and the list of variables available for
-         substitution. When a list is requested, also loads all custom templates for the mail form.
+        default template, the reply-to business contact data and the list of variables available for
+        substitution. When a list is requested, also loads all custom templates for the mail form.
       tags:
         - 'Automated Marketing'
       parameters:
@@ -134923,9 +134924,9 @@ paths:
       summary: 'Saves custom pattern.'
       description: |-
         Validates and stores the submitted notification template (email, push or SMS) for the given
-         business. A system template edited under a business is copied into that business instead of
-         modifying the original. The saved mail pattern key is returned in
-         [PatternApi::$k_mail_pattern](/Wl/Mail/Pattern/AutomatedMarketing/CustomTemplate/Pattern.json).
+        business. A system template edited under a business is copied into that business instead of
+        modifying the original. The saved mail pattern key is returned in
+        [PatternApi::$k_mail_pattern](/Wl/Mail/Pattern/AutomatedMarketing/CustomTemplate/Pattern.json).
       tags:
         - 'Automated Marketing'
       parameters:
@@ -144126,10 +144127,11 @@ components:
 
           Is developed as microservice. This class only provides access validation and URL generation.
           The report is merged into "Memberships by Location" ([FranchiseDetailReport](#/components/schemas/Thoth.ReportCore.Generator.ReportGeneratorReportAbstract)) and is hidden from the list of
-          reports, from the menu and from the privileges of a role (WL-98124). The class stays, so that the saved reports,
-          the favorites and the widgets of the dashboard that refer to its CID do not break.
+          reports, from the menu and from the privileges of a role (WL-98124). Its micro-frontend is closed for every
+          business, so that no role and no direct link opens the report. The class stays, so that the code that refers to its
+          CID finds it.
           The old report with the same title is [MembershipSummaryReport](#/components/schemas/Thoth.ReportCore.Generator.ReportGeneratorReportAbstract): it is not changed and stays in the list of
-          reports, and the access to each of them is set by the role separately.
+          reports, and the role sets the access to it separately.
         - 1684 (`Wl\Purchase\Tip\FilterLimiter\FilterLimiterReport`): Supporting report which used for purchase tip filter limiter.
         - 1666 (`Wl\Purchase\Tip\Sum\PurchaseTipSumReport`): Report to show sum of the earned tips by staff members.
         - 1522 (`Wl\Attendance\Report\Appointment\DetailReport`): Controls detailed appointment analysis report in list format.
@@ -144492,10 +144494,11 @@ components:
 
           Is developed as microservice. This class only provides access validation and URL generation.
           The report is merged into "Memberships by Location" ({@link \Wl\Purchase\Franchise\Membership\FranchiseDetailReport}) and is hidden from the list of
-          reports, from the menu and from the privileges of a role (WL-98124). The class stays, so that the saved reports,
-          the favorites and the widgets of the dashboard that refer to its CID do not break.
+          reports, from the menu and from the privileges of a role (WL-98124). Its micro-frontend is closed for every
+          business, so that no role and no direct link opens the report. The class stays, so that the code that refers to its
+          CID finds it.
           The old report with the same title is {@link \Thoth\Report\SalesReport\Franchise\Membership\MembershipSummaryReport}: it is not changed and stays in the list of
-          reports, and the access to each of them is set by the role separately.
+          reports, and the role sets the access to it separately.
         - 'Supporting report which used for purchase tip filter limiter.'
         - 'Report to show sum of the earned tips by staff members.'
         - 'Controls detailed appointment analysis report in list format.'
