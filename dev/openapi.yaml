@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261228154202
+  version: 1.1.20261229004419
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -11196,7 +11196,7 @@ paths:
                   properties:
                     is_enter:
                       type: boolean
-                      description: 'Should created staff member be automatically signed in or not.'
+                      description: 'Should created staff member be automatically signed in or not. Not signed in if the key is not set.'
                     text_mail:
                       type: string
                       description: 'Email address to be used to sign in.'
@@ -11207,7 +11207,6 @@ paths:
                       type: string
                       description: 'The last name of the staff member.'
                   required:
-                    - is_enter
                     - text_mail
                     - text_name_first
                     - text_name_last
@@ -11355,7 +11354,7 @@ paths:
                   properties:
                     is_enter:
                       type: boolean
-                      description: 'Should created staff member be automatically signed in or not.'
+                      description: 'Should created staff member be automatically signed in or not. Not signed in if the key is not set.'
                     text_mail:
                       type: string
                       description: 'Email address to be used to sign in.'
@@ -11366,7 +11365,6 @@ paths:
                       type: string
                       description: 'The last name of the staff member.'
                   required:
-                    - is_enter
                     - text_mail
                     - text_name_first
                     - text_name_last
@@ -64162,7 +64160,9 @@ paths:
           $ref: '#/components/responses/422'
         '500':
           $ref: '#/components/responses/500'
-      summary: 'Schedules or immediately sends a notification to clients of the specified business or location.'
+      summary: |-
+        Schedules or immediately sends a notification to clients of the specified business or location, or to its staff
+        members when the notification is meant for them and [NotificationSendApi::$s_uid](/Wl/Notification/Send/NotificationSend.json) is empty.
       description: |-
         Validates the business, optional location, and notification ID, then either dispatches the notification
         immediately or schedules it at the UTC date and time provided in `$dtu_send` (must be within 7 days).
@@ -64175,7 +64175,7 @@ paths:
           <li>`notification-unavailable`: the notification cannot be sent for the business (it is disabled, the business
             is a lost customer, or no delivery channel works);</li>
           <li>`recipient-empty`: [NotificationSendApi::$s_uid](/Wl/Notification/Send/NotificationSend.json) is empty and the business or location has no active
-            clients;</li>
+            clients, or no active staff members for a notification that is meant for staff members;</li>
           <li>`recipient-invalid`: a UID of [NotificationSendApi::$s_uid](/Wl/Notification/Send/NotificationSend.json) is not an active client of the business;
           </li>
           <li>`recipient-syntax`: a UID of [NotificationSendApi::$s_uid](/Wl/Notification/Send/NotificationSend.json) is not a key;</li>
@@ -64241,13 +64241,16 @@ paths:
                     - 'null'
                   description: |-
                     Key of the location.
-                    If it's not empty, only clients from this location will get notification.
+                    If it's not empty, only clients from this location will get notification. A notification that is meant for staff
+                    members is sent only to staff members who have access to this location.
                     `null` to not limit recipients with a certain location.
                 s_uid:
                   type: string
                   description: |-
                     List of UIDs joined with comma, if notification should be sent to certain recipients.
-                    Empty string means to send to all clients of the business or location with proper subscription level.
+                    Empty string means to send to all clients of the business or location with proper subscription level. For a
+                    notification that is meant for staff members it means to send to all active staff members of the business or
+                    location.
 
                     Every UID must be an active client of the business, otherwise API returns an error.
                     No more than 1000 UIDs are allowed (`RECIPIENT_MAX`).
@@ -68938,9 +68941,6 @@ paths:
                         uid:
                           type: string
                           description: "User's key."
-                        z_addon:
-                          type: string
-                          description: 'Compressed and serialised list of addons, that client has.'
                         a_addon:
                           type: array
                           description: 'Colors for character and skill sections.'
@@ -68967,7 +68967,6 @@ paths:
                         - s_rank
                         - s_rank_category
                         - uid
-                        - z_addon
                         - a_addon
                         - s_date
                         - i_days_left
@@ -75319,7 +75318,7 @@ paths:
       summary: 'Logs current user into business backend.'
       description: |-
         Refreshes the access cache for the current user and, once the location's business is
-         resolved, signs the user into that business backend as an authorized support session.
+        resolved, signs the user into that business backend as an authorized support session.
       tags:
         - Business
       parameters:
@@ -86460,7 +86459,8 @@ paths:
                     type: object
                     description: |-
                       Staff work information.
-                      Empty array if the staff member is currently clocked out.
+                      Empty array if the staff member is currently clocked out, or if another person is clocked in at another business
+                      where the current user may not clock the staff members in. The own open shift is always returned.
                     properties:
                       dt_start:
                         type: string
@@ -86507,8 +86507,10 @@ paths:
       summary: 'Checks if staff member is clocked in.'
       description: |-
         Resolves the staff identifier, checks access, and returns the current open clock-in record
-         for the staff member, if any, together with its resolved location and localized start time
-         and start message. Also returns the hourly pay rates available to the staff member.
+        for the staff member, if any, together with its resolved location and localized start time
+        and start message. A record of another business is returned only to the staff member and to a
+        user who may clock staff members in there. Also returns the hourly pay rates available to the
+        staff member.
       tags:
         - Staff
       parameters:
@@ -86559,7 +86561,8 @@ paths:
                     type: object
                     description: |-
                       Staff work information.
-                      Empty array if the staff member is currently clocked out.
+                      Empty array if the staff member is currently clocked out, or if another person is clocked in at another business
+                      where the current user may not clock the staff members in. The own open shift is always returned.
                     properties:
                       dt_start:
                         type: string
@@ -86601,9 +86604,9 @@ paths:
       summary: 'Clocks staff member in (if he is clocked out) or out (if he is clocked in).'
       description: |-
         When clocking out, closes the open work session, computes the pay rate to apply, records
-         the completed period in the staff load history and logs the change. When clocking in,
-         opens a new work session at the given location with the selected pay rate. Sets `is_start`
-         to reflect whether the staff member is now clocked in or out.
+        the completed period in the staff load history and logs the change. When clocking in,
+        opens a new work session at the given location with the selected pay rate. Sets `is_start`
+        to reflect whether the staff member is now clocked in or out.
       tags:
         - Staff
       parameters:
@@ -145427,8 +145430,8 @@ paths:
                                 The list has as many staff members as the series books on each date: a longer one is refused with
                                 the error `staff-list-long`, a shorter one with the error `staff-list-short`. For a new series it is
                                 the number of the staff members of the appointment type, or of the provider's list if that is longer;
-                                for the extend of a series (`k_appointment_extend`) the series keeps its own number, whatever the
-                                appointment type has now;
+                                for the extend of a series (`k_appointment_extend`) it is the number that the series keeps, whatever
+                                the appointment type has now, or the number of the provider's list if that is longer;
                                 for a rescheduled range it is the number of the staff members of the provider's list.
                                 `uid_staff` and `k_staff`, when sent, are the first of the list, otherwise the request is refused
                                 with the error `staff-list-main` or `conflict-staff-mismatch`.
@@ -146214,8 +146217,8 @@ paths:
                                 The list has as many staff members as the series books on each date: a longer one is refused with
                                 the error `staff-list-long`, a shorter one with the error `staff-list-short`. For a new series it is
                                 the number of the staff members of the appointment type, or of the provider's list if that is longer;
-                                for the extend of a series (`k_appointment_extend`) the series keeps its own number, whatever the
-                                appointment type has now;
+                                for the extend of a series (`k_appointment_extend`) it is the number that the series keeps, whatever
+                                the appointment type has now, or the number of the provider's list if that is longer;
                                 for a rescheduled range it is the number of the staff members of the provider's list.
                                 `uid_staff` and `k_staff`, when sent, are the first of the list, otherwise the request is refused
                                 with the error `staff-list-main` or `conflict-staff-mismatch`.
