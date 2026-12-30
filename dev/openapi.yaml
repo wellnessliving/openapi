@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261229151356
+  version: 1.1.20261230081524
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -61129,7 +61129,7 @@ paths:
                             description: 'The gift card code. This is required for gift cards.'
                           s_image:
                             type: string
-                            description: "The key of the image for the gift card. If empty, the business's first gift card image will be used. Specify this only for gift cards."
+                            description: 'The key of the image for the gift card. If it is empty or is not an image of this gift card, the first image of the gift card will be used. Specify this only for gift cards.'
                           s_mail:
                             type: string
                             description: 'The gift card receiver email. This is required for gift cards.'
@@ -91605,21 +91605,22 @@ paths:
                   a_image:
                     type: array
                     description: |-
-                      The images of the gallery of the Gift Cards of the business, in the order of their places.
+                      The images of the Gift Card that a client chooses from, in their order. The first one is the default image.
 
-                      The gallery belongs to the business and is shared by all its Gift Cards.  Each image has the following structure:
+                      An empty list for a new Gift Card. A Gift Card whose images were never changed shows the old gallery of the business,
+                      which all its Gift Cards shared.  Each image has the following structure:
                     items:
                       type: object
                       properties:
                         i_index:
                           type: integer
                           format: int32
-                          description: 'The place of the image in the gallery, from `0`. The places may have gaps.'
+                          description: |-
+                            The index of the image in its ID for the image upload control, `<k_coupon>-<index>`. It is not the place of the
+                            image in the order.
                         s_link:
                           type: string
-                          description: |-
-                            The link of the image on the drive, which the image upload control of the page takes, for example
-                            `rs.coupon.image.list::123-0`.
+                          description: 'The link of the image on the drive, for example `wl.coupon.image::123-0`.'
                         url_thumbnail:
                           type: string
                           description: 'The URL of the thumbnail of the image.'
@@ -92155,11 +92156,12 @@ paths:
                     - array
                     - 'null'
                   description: |-
-                    The commands of the image upload controls of the images of the gallery, applied after the Gift Card is saved.
+                    The commands of the image upload controls of the images, applied after the Gift Card is saved.
 
-                    Keys are the places of the images in the gallery (`i_index` of [CouponEditorApi::$a_image](/Wl/Coupon/Editor/CouponEditor.json), or a new place
-                    after them), values are the commands of the image upload control (`delete`, `upload 0 0 200 122 0`). A key is
-                    smaller than the last taken place of the gallery plus one plus the size of a gallery, so the list is bounded. A
+                    Keys are the indexes of the images (`i_index` of [CouponEditorApi::$a_image](/Wl/Coupon/Editor/CouponEditor.json), or a new index), values are the
+                    commands of the image upload control (`delete`, `upload 0 0 200 122 0`). For a new Gift Card with
+                    [CouponEditorApi::$k_coupon_source](/Wl/Coupon/Editor/CouponEditor.json), the image number `n` of the source has the index `n`. A key is smaller than the
+                    last taken index plus seven, so the list is bounded. A
                     command is 56 characters at most: `copy`, `delete`, `save`, or `upload` with five whole numbers (the left, the
                     top, the width, the height and the turn of the crop). 
                     An empty command leaves the image as it is.
@@ -92167,6 +92169,23 @@ paths:
                     `null` if it is not sent: the images stay as they are.
                   items:
                     type: string
+                a_image_order:
+                  oneOf:
+                    -
+                      type: array
+                      items:
+                        type: integer
+                        format: int32
+                    -
+                      type: string
+                    -
+                      type: 'null'
+                  description: |-
+                    The order of the images: the indexes of all the images that the Gift Card has after the commands of
+                    [CouponEditorApi::$a_image_command](/Wl/Coupon/Editor/CouponEditor.json), the new ones too. The first one is the default image.
+
+                    `null` if it is not sent: the order is kept, and new images go to the end.
+                    An empty string is an empty list: the post of a form of a page drops an empty array.
                 a_login_type:
                   oneOf:
                     -
@@ -92323,6 +92342,16 @@ paths:
                     `true` if clients may buy the Gift Card online, `false` if only the staff may sell it.
 
                     `null` if it is not sent: the saved value is kept.
+                k_coupon_source:
+                  type:
+                    - string
+                    - 'null'
+                  description: |-
+                    Key of the Gift Card that the new one is a copy of (Duplicate): the new Gift Card gets its images and their order.
+                     It is a Gift Card of the same business that is not removed. The other
+                    settings are not copied from it: they come with the request.
+
+                    `null` if the Gift Card is not a copy, always for a saved Gift Card.
                 text_title:
                   type:
                     - string
@@ -92428,6 +92457,35 @@ paths:
                             - is_percent
                             - k_id
                             - text_title
+                        a_image:
+                          type: object
+                          description: |-
+                            The images from which a client chooses one when buying the gift card, in their order: the first one is chosen by
+                            default. They are the original images. An empty list when the gift card has no images. Every element has the
+                            following keys:
+                          properties:
+                            i_height:
+                              type: integer
+                              format: int32
+                              description: 'The height of the original image, in pixels.'
+                            i_index:
+                              type: integer
+                              format: int32
+                              description: |-
+                                The index of the image in the gift card. With the key of the gift card it names the image for the upload
+                                endpoint: `k_coupon`, `-` and the index, `123-0`. The order of the images is not the order of the indexes.
+                            i_width:
+                              type: integer
+                              format: int32
+                              description: 'The width of the original image, in pixels.'
+                            url_view:
+                              type: string
+                              description: 'The URL of the original image.'
+                          required:
+                            - i_height
+                            - i_index
+                            - i_width
+                            - url_view
                         a_login_type:
                           type: array
                           description: |-
@@ -92512,33 +92570,8 @@ paths:
                         - k_business
                         - k_coupon
                         - text_title
-                  a_image:
-                    type: array
-                    description: |-
-                      The gift card images of the business. They belong to the business, not to one gift card: they are the
-                      original images, in the order in which the Gift Cards page of the business shows them. An empty list when
-                      [ListApi::$is_setup](/Wl/Coupon/CouponList/List.json) is `false`. Every element has the following keys:
-                    items:
-                      type: object
-                      properties:
-                        i_height:
-                          type: integer
-                          format: int32
-                          description: 'The height of the original image, in pixels.'
-                        i_width:
-                          type: integer
-                          format: int32
-                          description: 'The width of the original image, in pixels.'
-                        url_view:
-                          type: string
-                          description: 'The URL of the original image.'
-                      required:
-                        - i_height
-                        - i_width
-                        - url_view
                 required:
                   - a_coupon
-                  - a_image
         '400':
           $ref: '#/components/responses/400'
         '401':
@@ -92555,8 +92588,8 @@ paths:
       description: |-
         Used to populate the gift card picker in the store and booking flows. Returns all gift card types
         offered by the business. In franchise mode, gift cards from all franchise locations are included.
-        With `is_setup`, also returns the setup of each gift card and the gift card images of the business, as the
-        Gift Cards page of the backend shows them.
+        With `is_setup`, also returns the setup of each gift card with its images, as the page of the gift card in the
+        backend shows it.
       tags:
         - Coupons
       parameters:
@@ -92592,8 +92625,8 @@ paths:
           schema:
             type: boolean
           description: |-
-            `true` to add the setup of each gift card to [ListApi::$a_coupon](/Wl/Coupon/CouponList/List.json) and to return the gift card images of
-            the business in [ListApi::$a_image](/Wl/Coupon/CouponList/List.json). `false` to return the list without them.
+            `true` to add the setup of each gift card, with its images, to [ListApi::$a_coupon](/Wl/Coupon/CouponList/List.json). `false` to return the
+            list without it.
 
             For staff members only: `true` is refused together with [ListApi::$is_frontend](/Wl/Coupon/CouponList/List.json) and with
             [ListApi::$is_franchise](/Wl/Coupon/CouponList/List.json), and needs the privilege to manage the gift cards of the business and an account
@@ -127620,9 +127653,8 @@ paths:
                       is_kept:
                         type: boolean
                         description: |-
-                          `true` if the row belongs to a session pass whose guest passes were turned off: its link to the guest pass is gone,
-                          the client keeps the rest, and it is not renewed. Such a row has no period and no reset date, and `i_limit`
-                          is its own remaining count.
+                          `true` if the client keeps the guest passes that are left of a session pass whose guest passes were turned off. They
+                          are not renewed. Such a guest pass has no period and no reset date, and `i_limit` is the number that is left.
                       is_regional:
                         type: boolean
                         description: |-
@@ -127963,9 +127995,8 @@ paths:
                         is_kept:
                           type: boolean
                           description: |-
-                            `true` if the row belongs to a session pass whose guest passes were turned off: its link to the guest pass is gone,
-                            the client keeps the rest, and it is not renewed. Such a row has no period and no reset date, and `i_limit`
-                            is its own remaining count.
+                            `true` if the client keeps the guest passes that are left of a session pass whose guest passes were turned off. They
+                            are not renewed. Such a guest pass has no period and no reset date, and `i_limit` is the number that is left.
                         is_regional:
                           type: boolean
                           description: |-
@@ -140371,7 +140402,7 @@ paths:
           description: |-
             Key of timezone.
 
-            `null` if not set then use default timezone client.
+            `null` if not set then use default timezone client. An empty string and `0` mean the same.
         -
           name: s_appointment
           in: query
@@ -140713,7 +140744,7 @@ paths:
           description: |-
             Key of timezone.
 
-            `null` if not set then use default timezone client.
+            `null` if not set then use default timezone client. An empty string and `0` mean the same.
         -
           name: s_appointment
           in: query
@@ -141737,7 +141768,7 @@ paths:
           description: |-
             Key of timezone.
 
-            `null` if not set then use default timezone client.
+            `null` if not set then use default timezone client. An empty string and `0` mean the same.
         -
           name: s_appointment
           in: query
@@ -142813,7 +142844,7 @@ paths:
           description: |-
             Key of timezone.
 
-            `null` if not set then use default timezone client.
+            `null` if not set then use default timezone client. An empty string and `0` mean the same.
         -
           name: s_appointment
           in: query
@@ -143193,7 +143224,7 @@ paths:
           description: |-
             Key of timezone.
 
-            `null` if not set then use default timezone client.
+            `null` if not set then use default timezone client. An empty string and `0` mean the same.
         -
           name: s_appointment
           in: query
@@ -144615,7 +144646,7 @@ paths:
           description: |-
             Key of timezone.
 
-            `null` if not set then use default timezone client.
+            `null` if not set then use default timezone client. An empty string and `0` mean the same.
         -
           name: s_appointment
           in: query
@@ -144969,7 +145000,7 @@ paths:
           description: |-
             Key of timezone.
 
-            `null` if not set then use default timezone client.
+            `null` if not set then use default timezone client. An empty string and `0` mean the same.
         -
           name: s_appointment
           in: query
@@ -147276,7 +147307,7 @@ paths:
               - text_phone
           description: |-
             Data to create new user.
-            Specify this if `uid` is empty.
+            Specify this if [FinishApi::$uid](/Wl/Appointment/Book/Finish/Finish.json) is empty.
             Must contain the following keys:
         -
           name: id_pay
@@ -147332,7 +147363,7 @@ paths:
           description: |-
             Key of timezone.
 
-            `null` if not set then use default timezone client.
+            `null` if not set then use default timezone client. An empty string and `0` mean the same.
         -
           name: uid
           in: query
@@ -147770,7 +147801,7 @@ paths:
               - text_phone
           description: |-
             Data to create new user.
-            Specify this if `uid` is empty.
+            Specify this if [FinishApi::$uid](/Wl/Appointment/Book/Finish/Finish.json) is empty.
             Must contain the following keys:
         -
           name: id_pay
@@ -147826,7 +147857,7 @@ paths:
           description: |-
             Key of timezone.
 
-            `null` if not set then use default timezone client.
+            `null` if not set then use default timezone client. An empty string and `0` mean the same.
         -
           name: uid
           in: query
@@ -149618,7 +149649,7 @@ paths:
           description: |-
             User's timezone.
 
-            `null` until initialized or to use location timezone.
+            `null` until initialized or to use location timezone. An empty string and `0` mean the same.
         -
           name: s_product
           in: query
@@ -149919,7 +149950,7 @@ paths:
           description: |-
             User's timezone.
 
-            `null` until initialized or to use location timezone.
+            `null` until initialized or to use location timezone. An empty string and `0` mean the same.
         -
           name: s_product
           in: query
@@ -150190,7 +150221,7 @@ paths:
           description: |-
             User's timezone.
 
-            `null` until initialized or to use location timezone.
+            `null` until initialized or to use location timezone. An empty string and `0` mean the same.
         -
           name: s_product
           in: query
@@ -161324,6 +161355,19 @@ paths:
 
                       `null` on an edit keeps the stored value, and is refused when [DiscountCodeEditApi::$is_percent](/Wl/Discount/Code/Edit/DiscountCodeEdit.json) changes
                       the kind of the discount. `null` on a create is `0.00`, which is refused.
+                  i_discount_payment:
+                    type:
+                      - integer
+                      - 'null'
+                    format: int32
+                    description: |-
+                      Count of payments that the discount applies to, for the choice "Discount a set number of payments".
+
+                      Set only together with [DiscountCodeEditApi::$is_auto_renew](/Wl/Discount/Code/Edit/DiscountCodeEdit.json) on and
+                      [DiscountCodeEditApi::$is_first_payment](/Wl/Discount/Code/Edit/DiscountCodeEdit.json) off, from
+                      DiscountCodePaymentRule::COUNT_MIN to DiscountCodePaymentRule::COUNT_MAX; other values are
+                      refused. `null` on an edit keeps the stored count when neither of the two flags is sent, and clears it
+                      otherwise (the flags of any other choice come with no count). `null` on a create means that the code has none.
                   i_duration:
                     $ref: '#/components/schemas/RsDurationTypeSid'
                     description: |-
@@ -161670,6 +161714,19 @@ paths:
 
                     `null` on an edit keeps the stored value, and is refused when [DiscountCodeEditApi::$is_percent](/Wl/Discount/Code/Edit/DiscountCodeEdit.json) changes
                     the kind of the discount. `null` on a create is `0.00`, which is refused.
+                i_discount_payment:
+                  type:
+                    - integer
+                    - 'null'
+                  format: int32
+                  description: |-
+                    Count of payments that the discount applies to, for the choice "Discount a set number of payments".
+
+                    Set only together with [DiscountCodeEditApi::$is_auto_renew](/Wl/Discount/Code/Edit/DiscountCodeEdit.json) on and
+                    [DiscountCodeEditApi::$is_first_payment](/Wl/Discount/Code/Edit/DiscountCodeEdit.json) off, from
+                    DiscountCodePaymentRule::COUNT_MIN to DiscountCodePaymentRule::COUNT_MAX; other values are
+                    refused. `null` on an edit keeps the stored count when neither of the two flags is sent, and clears it
+                    otherwise (the flags of any other choice come with no count). `null` on a create means that the code has none.
                 i_duration:
                   $ref: '#/components/schemas/RsDurationTypeSid'
                   description: |-
