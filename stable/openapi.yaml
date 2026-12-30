@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261229214047
+  version: 1.1.20261230060008
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -17681,8 +17681,8 @@ paths:
                     type: array
                     description: |-
                       The tasks that are pinned to the top of the Alert Center: the open tasks that are overdue by 24 hours or more, the
-                      oldest due date first, at most 5. Empty unless [AlertListApi::$is_pinned](/Wl/Alert/AlertList.json) is set, and for a user who gets no
-                      "Task due" alert.
+                      oldest due date first, at most 5. Empty when [AlertListApi::$is_pinned](/Wl/Alert/AlertList.json) is not set, when the user has turned
+                      the alert "Task due" off, or when the business has no task alerts.
                     items:
                       type: object
                       properties:
@@ -17748,8 +17748,8 @@ paths:
       summary: 'Returns all alerts for the user.'
       description: |-
         Validates that the user has access to the business, then loads the alert list for the current
-         user. Additional alert data needed to make alerts tappable is included only when the request
-         comes from the staff backend. The pinned overdue tasks are loaded only when the client asks for them.
+        user. Additional alert data needed to make alerts tappable is included only when the request
+        comes from the staff backend. The pinned overdue tasks are loaded only when the client asks for them.
       tags:
         - Alerts
       parameters:
@@ -17795,8 +17795,8 @@ paths:
       summary: 'Sets alerts as already read.'
       description: |-
         Validates that the user has access to the business and that any provided alert keys are valid,
-         marks the specified alerts (or all alerts when none are specified) as read, and sends the
-         updated unread alert count to the client.
+        marks the specified alerts (or all alerts when none are specified) as read, and sends the
+        updated unread alert count to the client.
       tags:
         - Alerts
       parameters:
@@ -53818,7 +53818,7 @@ paths:
                             description: 'The gift card code. This is required for gift cards.'
                           s_image:
                             type: string
-                            description: 'The key of the image for the gift card. If it is empty or is not an image of this gift card, the first image of the gift card will be used. Specify this only for gift cards.'
+                            description: 'The link of the chosen image for the gift card: `s_id` of an image of the gift card. If it is empty or is not an image of this gift card, the first image of the gift card will be used. Specify this only for gift cards.'
                           s_mail:
                             type: string
                             description: 'The gift card receiver email. This is required for gift cards.'
@@ -87648,6 +87648,11 @@ paths:
                             The address of the profile of the staff member the task is assigned to, as the old report linked it. An
                             empty string when that user is no staff member of the business of the page: a staff member of another
                             location of a franchise has no profile here.
+                        url_view:
+                          type: string
+                          description: |-
+                            The address of the panel "Task details" of the task, which changes the status only: the name of the task
+                            opens it for a staff member who may not edit tasks.
                       required:
                         - can_edit
                         - dtl_add
@@ -87676,6 +87681,7 @@ paths:
                         - url_duplicate
                         - url_edit
                         - url_staff
+                        - url_view
                   a_staff:
                     type: array
                     description: |-
@@ -130673,6 +130679,12 @@ paths:
                             is_deny:
                               type: boolean
                               description: '`true` means that appointment was requested and denied by the staff.'
+                            is_makeup_cancel:
+                              type: boolean
+                              description: |-
+                                `true` means that the visit was cancelled as Early Cancel (Make-up), with or without an issued make-up
+                                pass. `id_visit` is [VisitSid::CANCEL](#/components/schemas/Wl.Visit.VisitSid) in this case, as for a regular early cancel.
+                                `false` for any other status of the visit.
                             is_notify_request_accept:
                               type: boolean
                               description: '`true` means that the client will receive a notification, if appointment will be confirmed by the staff.'
@@ -130686,6 +130698,7 @@ paths:
                             - id_visit
                             - is_confirmed
                             - is_deny
+                            - is_makeup_cancel
                             - is_notify_request_accept
                             - is_notify_request_deny
                             - is_request
@@ -131191,6 +131204,12 @@ paths:
                             is_deny:
                               type: boolean
                               description: '`true` means that appointment was requested and denied by the staff.'
+                            is_makeup_cancel:
+                              type: boolean
+                              description: |-
+                                `true` means that the visit was cancelled as Early Cancel (Make-up), with or without an issued make-up
+                                pass. `id_visit` is [VisitSid::CANCEL](#/components/schemas/Wl.Visit.VisitSid) in this case, as for a regular early cancel.
+                                `false` for any other status of the visit.
                             is_notify_request_accept:
                               type: boolean
                               description: '`true` means that the client will receive a notification, if appointment will be confirmed by the staff.'
@@ -131204,6 +131223,7 @@ paths:
                             - id_visit
                             - is_confirmed
                             - is_deny
+                            - is_makeup_cancel
                             - is_notify_request_accept
                             - is_notify_request_deny
                             - is_request
@@ -132146,7 +132166,9 @@ paths:
                     description: |-
                       The time zone in which the client wrote `dt_date`, the key of a time zone.
                       It is read only where the time zone of the profile is enabled in the business, as the booking reads it.
-                      `'0'` or an empty string if `dt_date` is local time of the location.
+                      If it is not set, `'0'` or an empty string, the time zone is not selected: `dt_date` is in the time zone
+                      of the profile of the client in the frontend of the SPA, and local time of the location in the other modes
+                      and where the client has no time zone.
                   k_service:
                     type: string
                     description: |-
@@ -132509,7 +132531,9 @@ paths:
                           description: |-
                             The time zone in which the client wrote `dt_date`, the key of a time zone.
                             It is read only where the time zone of the profile is enabled in the business, as the booking reads it.
-                            `'0'` or an empty string if `dt_date` is local time of the location.
+                            If it is not set, `'0'` or an empty string, the time zone is not selected: `dt_date` is in the time zone
+                            of the profile of the client in the frontend of the SPA, and local time of the location in the other modes
+                            and where the client has no time zone.
                         k_service:
                           type: string
                           description: |-
