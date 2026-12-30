@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261230081524
+  version: 1.1.20261230211437
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -26174,8 +26174,8 @@ paths:
                     type: array
                     description: |-
                       The tasks that are pinned to the top of the Alert Center: the open tasks that are overdue by 24 hours or more, the
-                      oldest due date first, at most 5. Empty unless [AlertListApi::$is_pinned](/Wl/Alert/AlertList.json) is set, and for a user who gets no
-                      "Task due" alert.
+                      oldest due date first, at most 5. Empty when [AlertListApi::$is_pinned](/Wl/Alert/AlertList.json) is not set, when the user has turned
+                      the alert "Task due" off, or when the business has no task alerts.
                     items:
                       type: object
                       properties:
@@ -26241,8 +26241,8 @@ paths:
       summary: 'Returns all alerts for the user.'
       description: |-
         Validates that the user has access to the business, then loads the alert list for the current
-         user. Additional alert data needed to make alerts tappable is included only when the request
-         comes from the staff backend. The pinned overdue tasks are loaded only when the client asks for them.
+        user. Additional alert data needed to make alerts tappable is included only when the request
+        comes from the staff backend. The pinned overdue tasks are loaded only when the client asks for them.
       tags:
         - Alerts
       parameters:
@@ -26288,8 +26288,8 @@ paths:
       summary: 'Sets alerts as already read.'
       description: |-
         Validates that the user has access to the business and that any provided alert keys are valid,
-         marks the specified alerts (or all alerts when none are specified) as read, and sends the
-         updated unread alert count to the client.
+        marks the specified alerts (or all alerts when none are specified) as read, and sends the
+        updated unread alert count to the client.
       tags:
         - Alerts
       parameters:
@@ -61129,7 +61129,7 @@ paths:
                             description: 'The gift card code. This is required for gift cards.'
                           s_image:
                             type: string
-                            description: 'The key of the image for the gift card. If it is empty or is not an image of this gift card, the first image of the gift card will be used. Specify this only for gift cards.'
+                            description: 'The link of the chosen image for the gift card: `s_id` of an image of the gift card. If it is empty or is not an image of this gift card, the first image of the gift card will be used. Specify this only for gift cards.'
                           s_mail:
                             type: string
                             description: 'The gift card receiver email. This is required for gift cards.'
@@ -78073,7 +78073,7 @@ paths:
       summary: 'Returns data to change visit pay option.'
       description: |-
         Loads the visit and returns the list of purchase options available for it, marking the
-         option that is currently applied. Guest visits without a client have no purchase options.
+        option that is currently applied. Guest visits without a client have no purchase options.
       tags:
         - Visits
       parameters:
@@ -78151,8 +78151,8 @@ paths:
       summary: "Saves user's promotion for certain attendance."
       description: |-
         Applies the selected promotion or session pass to the visit. Does nothing if the selected
-         option is already applied to the visit. Verifies that the caller has access to the visit
-         and that the selected promotion belongs to the visit's client before saving the change.
+        option is already applied to the visit. Verifies that the caller has access to the visit
+        and that the selected promotion belongs to the visit's client before saving the change.
 
         An appointment visit that waits for a payment requested by the system is confirmed as soon as the change pays it.
       tags:
@@ -89141,6 +89141,11 @@ paths:
                             The address of the profile of the staff member the task is assigned to, as the old report linked it. An
                             empty string when that user is no staff member of the business of the page: a staff member of another
                             location of a franchise has no profile here.
+                        url_view:
+                          type: string
+                          description: |-
+                            The address of the panel "Task details" of the task, which changes the status only: the name of the task
+                            opens it for a staff member who may not edit tasks.
                       required:
                         - can_edit
                         - dtl_add
@@ -89169,6 +89174,7 @@ paths:
                         - url_duplicate
                         - url_edit
                         - url_staff
+                        - url_view
                   a_staff:
                     type: array
                     description: |-
@@ -125767,6 +125773,12 @@ paths:
                             is_deny:
                               type: boolean
                               description: '`true` means that appointment was requested and denied by the staff.'
+                            is_makeup_cancel:
+                              type: boolean
+                              description: |-
+                                `true` means that the visit was cancelled as Early Cancel (Make-up), with or without an issued make-up
+                                pass. `id_visit` is [VisitSid::CANCEL](#/components/schemas/Wl.Visit.VisitSid) in this case, as for a regular early cancel.
+                                `false` for any other status of the visit.
                             is_notify_request_accept:
                               type: boolean
                               description: '`true` means that the client will receive a notification, if appointment will be confirmed by the staff.'
@@ -125780,6 +125792,7 @@ paths:
                             - id_visit
                             - is_confirmed
                             - is_deny
+                            - is_makeup_cancel
                             - is_notify_request_accept
                             - is_notify_request_deny
                             - is_request
@@ -126285,6 +126298,12 @@ paths:
                             is_deny:
                               type: boolean
                               description: '`true` means that appointment was requested and denied by the staff.'
+                            is_makeup_cancel:
+                              type: boolean
+                              description: |-
+                                `true` means that the visit was cancelled as Early Cancel (Make-up), with or without an issued make-up
+                                pass. `id_visit` is [VisitSid::CANCEL](#/components/schemas/Wl.Visit.VisitSid) in this case, as for a regular early cancel.
+                                `false` for any other status of the visit.
                             is_notify_request_accept:
                               type: boolean
                               description: '`true` means that the client will receive a notification, if appointment will be confirmed by the staff.'
@@ -126298,6 +126317,7 @@ paths:
                             - id_visit
                             - is_confirmed
                             - is_deny
+                            - is_makeup_cancel
                             - is_notify_request_accept
                             - is_notify_request_deny
                             - is_request
@@ -128839,9 +128859,9 @@ paths:
             Defines whether only single session can be booked for block event.
 
             `true` Only current session of the block event will be booked in a case if staff event has appropriate setting to do this action.
-              In this case this session will be considered as session out of event block.
+            In this case this session will be considered as session out of event block.
             `false` all available event sessions will be booked.
-              In this case session will be considered as part of event block.
+            In this case session will be considered as part of event block.
         -
           name: k_business
           in: query
@@ -138247,7 +138267,10 @@ paths:
                     description: |-
                       The time zone in which the client wrote `dt_date`, the key of a time zone.
                       It is read only where the time zone of the profile is enabled in the business, as the booking reads it.
-                      `'0'` or an empty string if `dt_date` is local time of the location.
+                      If it is not set, `'0'` or an empty string, the time zone is not selected: `dt_date` is in the time zone
+                      of the profile of the client in the frontend of the SPA, if that time zone is enabled in the business.
+                      It is local time of the location in the other modes, where the time zone of the profile is disabled, and
+                      where the client has no time zone.
                   k_service:
                     type: string
                     description: |-
@@ -138610,7 +138633,10 @@ paths:
                           description: |-
                             The time zone in which the client wrote `dt_date`, the key of a time zone.
                             It is read only where the time zone of the profile is enabled in the business, as the booking reads it.
-                            `'0'` or an empty string if `dt_date` is local time of the location.
+                            If it is not set, `'0'` or an empty string, the time zone is not selected: `dt_date` is in the time zone
+                            of the profile of the client in the frontend of the SPA, if that time zone is enabled in the business.
+                            It is local time of the location in the other modes, where the time zone of the profile is disabled, and
+                            where the client has no time zone.
                         k_service:
                           type: string
                           description: |-
@@ -145837,7 +145863,13 @@ paths:
                             Specify this for appointment bookings only.
                         k_timezone:
                           type: string
-                          description: "The time zone key. This will be 'null' if the time zone used matches the time zone of the location."
+                          description: |-
+                            The time zone in which the client selected the date and time of the appointment, the key of a time zone.
+                            It is read only where the time zone of the profile is enabled in the business.
+                            If it is not set, `'0'` or an empty string, the time zone is not selected: the date is in the time zone
+                            of the profile of the client in the frontend of the SPA, if that time zone is enabled in the business.
+                            It is local time of the location in the other modes, where the time zone of the profile is disabled, and
+                            where the client has no time zone.
                         text_phone:
                           type: string
                           description: |-
@@ -146630,7 +146662,13 @@ paths:
                             Specify this for appointment bookings only.
                         k_timezone:
                           type: string
-                          description: "The time zone key. This will be 'null' if the time zone used matches the time zone of the location."
+                          description: |-
+                            The time zone in which the client selected the date and time of the appointment, the key of a time zone.
+                            It is read only where the time zone of the profile is enabled in the business.
+                            If it is not set, `'0'` or an empty string, the time zone is not selected: the date is in the time zone
+                            of the profile of the client in the frontend of the SPA, if that time zone is enabled in the business.
+                            It is local time of the location in the other modes, where the time zone of the profile is disabled, and
+                            where the client has no time zone.
                         text_phone:
                           type: string
                           description: |-
@@ -179803,6 +179841,9 @@ components:
 
           The constants of this class are left untyped on purpose: typing them is a fatal error until the constants of all
           the descendant reports in all the projects (SAL and the monolith) are typed in the same deployment.
+
+          The documentation of All Sales: `Thoth/Report/SalesReport/Transaction/doc/README.md`; Total Net Sales of the sales
+          made with "Prices include tax": `Thoth/Report/SalesReport/Transaction/doc/tax-include-net-sales-intro.md`.
         - 1350 (`Thoth\Report\SalesReport\Transaction\TransactionFailReport`): "Failed Transactions" report.
         - 900 (`Thoth\Report\SalesReport\Product\ProductCostItemReport`): "Cost of Goods Sold" report.
         - 1324 (`Thoth\Report\SalesReport\Client\TransactionAllItemStaffClientReport`): Client's 'Purchases' report.
@@ -180192,6 +180233,9 @@ components:
 
           The constants of this class are left untyped on purpose: typing them is a fatal error until the constants of all
           the descendant reports in all the projects (SAL and the monolith) are typed in the same deployment.
+
+          The documentation of All Sales: `Thoth/Report/SalesReport/Transaction/doc/README.md`; Total Net Sales of the sales
+          made with "Prices include tax": `Thoth/Report/SalesReport/Transaction/doc/tax-include-net-sales-intro.md`.
         - '"Failed Transactions" report.'
         - '"Cost of Goods Sold" report.'
         - "Client's 'Purchases' report."
@@ -193430,7 +193474,7 @@ components:
       description: |-
         Manages mails groups.
 
-        Last used ID: 49.
+        Last used ID: 50.
 
         Values:
         - 45 (`ABANDONED_CHECKOUT`): Abandoned checkout automation mails.
@@ -193440,6 +193484,10 @@ components:
         - 3 (`APPOINTMENT_STAFF`): Appointment notification mails for staff.
         - 4 (`ATTENDANCE`): Attendance list notification mail.
         - 5 (`AUTOMATION`): Automation mails.
+        - 50 (`BELT_STAFF`): Belt notification mails for staff.
+
+          The title says "Belts", never "Levels": the custom terms turn it into the word of the business, "Levels" by
+          default.
         - 7 (`BILLING_CLIENT`): Billing mails fo client.
         - 40 (`BILLING_MEMBERSHIP`): Billing memberships mails for staff.
         - 8 (`BILLING_STAFF`): Billing mails for staff.
@@ -193495,6 +193543,7 @@ components:
         - 3
         - 4
         - 5
+        - 50
         - 7
         - 40
         - 8
@@ -193545,6 +193594,7 @@ components:
         - APPOINTMENT_STAFF
         - ATTENDANCE
         - AUTOMATION
+        - BELT_STAFF
         - BILLING_CLIENT
         - BILLING_MEMBERSHIP
         - BILLING_STAFF
@@ -193595,6 +193645,11 @@ components:
         - 'Appointment notification mails for staff.'
         - 'Attendance list notification mail.'
         - 'Automation mails.'
+        - |-
+          Belt notification mails for staff.
+
+          The title says "Belts", never "Levels": the custom terms turn it into the word of the business, "Levels" by
+          default.
         - 'Billing mails fo client.'
         - 'Billing memberships mails for staff.'
         - 'Billing mails for staff.'
