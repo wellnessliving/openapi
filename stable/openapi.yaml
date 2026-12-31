@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261230133646
+  version: 1.1.20261231015133
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -54432,7 +54432,10 @@ paths:
                           description: "Item price. This key doesn't returned when [PurchaseItemListApi::$is_web](/Wl/Purchase/Item/PurchaseItemList.json) is `true`"
                         text_title:
                           type: string
-                          description: "Item title. This key doesn't returned when [PurchaseItemListApi::$is_web](/Wl/Purchase/Item/PurchaseItemList.json) is `true`"
+                          description: |-
+                            Item title. For a later payment of a payment plan it is "Payment plan: " and
+                            the titles of the items paid by the plan, without their counts.
+                            This key doesn't returned when [PurchaseItemListApi::$is_web](/Wl/Purchase/Item/PurchaseItemList.json) is `true`
                         html_category:
                           type: string
                           description: "Item category. This key doesn't returned when [PurchaseItemListApi::$is_web](/Wl/Purchase/Item/PurchaseItemList.json) is `false`"
@@ -54498,10 +54501,25 @@ paths:
                     description: 'Purchase location.'
                   m_discount:
                     type: string
-                    description: 'Discount amount.'
+                    description: |-
+                      Discount amount.
+
+                      If [PurchaseItemListApi::$is_web](/Wl/Purchase/Item/PurchaseItemList.json) is `false`, it is zero for a payment of a payment plan, because the
+                      subtotal of such a payment is given after the discount. The first payment taken at checkout is such a payment
+                      unless [PurchaseItemListApi::$id_accrual_cash](/Wl/Purchase/Item/PurchaseItemList.json) is [AccrualCashSid::ACCRUAL](#/components/schemas/Wl.Report.Filter.Purchase.AccrualCashSid).
                   m_subtotal:
                     type: string
-                    description: 'Subtotal amount.'
+                    description: |-
+                      Subtotal amount.
+
+                      If [PurchaseItemListApi::$is_web](/Wl/Purchase/Item/PurchaseItemList.json) is `true`, it is the sum of the prices of all items before the discount,
+                      with the appointment tips.
+
+                      If [PurchaseItemListApi::$is_web](/Wl/Purchase/Item/PurchaseItemList.json) is `false`, it is the sum of the prices of the items before the discount
+                      and of the late payment fee. The appointment tips are in [PurchaseItemListApi::$m_tip](/Wl/Purchase/Item/PurchaseItemList.json), the surcharge is in
+                      [PurchaseItemListApi::$m_surcharge](/Wl/Purchase/Item/PurchaseItemList.json). For a payment of a payment plan it is the share of this payment: its
+                      amount without the surcharge, the tax and the tips. The first payment taken at checkout is such a payment unless
+                      [PurchaseItemListApi::$id_accrual_cash](/Wl/Purchase/Item/PurchaseItemList.json) is [AccrualCashSid::ACCRUAL](#/components/schemas/Wl.Report.Filter.Purchase.AccrualCashSid).
                   m_surcharge:
                     type:
                       - string
@@ -54512,13 +54530,32 @@ paths:
                       `null` - if purchase is made without surcharge and not is web.
                   m_tax:
                     type: string
-                    description: 'Tax amount.'
+                    description: |-
+                      Tax amount.
+
+                      If [PurchaseItemListApi::$is_web](/Wl/Purchase/Item/PurchaseItemList.json) is `false`, for a payment of a payment plan it is the share of this
+                      payment in the taxes of the plan. The first payment taken at checkout is such a payment unless
+                      [PurchaseItemListApi::$id_accrual_cash](/Wl/Purchase/Item/PurchaseItemList.json) is [AccrualCashSid::ACCRUAL](#/components/schemas/Wl.Report.Filter.Purchase.AccrualCashSid).
                   m_tip:
                     type: string
-                    description: 'Tips amount.'
+                    description: |-
+                      Tips amount.
+
+                      If [PurchaseItemListApi::$is_web](/Wl/Purchase/Item/PurchaseItemList.json) is `true`, it has only the tip added to the purchase as a whole.
+
+                      If [PurchaseItemListApi::$is_web](/Wl/Purchase/Item/PurchaseItemList.json) is `false`, it also has the tips purchased as items, the appointment
+                      tips. For a payment of a payment plan it is the share of this payment in the tip added to the purchase paid by
+                      the plan, and the tip added to this payment itself; an appointment tip paid by the plan stays in
+                      [PurchaseItemListApi::$m_subtotal](/Wl/Purchase/Item/PurchaseItemList.json). The first payment taken at checkout is such a payment unless
+                      [PurchaseItemListApi::$id_accrual_cash](/Wl/Purchase/Item/PurchaseItemList.json) is [AccrualCashSid::ACCRUAL](#/components/schemas/Wl.Report.Filter.Purchase.AccrualCashSid).
                   m_total:
                     type: string
-                    description: 'Total amount.'
+                    description: |-
+                      Total amount.
+
+                      If [PurchaseItemListApi::$is_web](/Wl/Purchase/Item/PurchaseItemList.json) is `false` and the first payment of a payment plan was taken at checkout,
+                      it is the amount of this payment with the surcharge, unless [PurchaseItemListApi::$id_accrual_cash](/Wl/Purchase/Item/PurchaseItemList.json) is
+                      [AccrualCashSid::ACCRUAL](#/components/schemas/Wl.Report.Filter.Purchase.AccrualCashSid).
                   text_pay_method:
                     type: string
                     description: 'Human-readable description of payment method.'
@@ -54561,11 +54598,28 @@ paths:
         plain amounts, or a fully formatted set of items and totals (discount, subtotal, surcharge,
         tax, tip, total) with `HTML`-formatted money values and additional business and client
         contact information for receipts.
+
+        The compact answer gives the amounts as the All Sales report does, except that the surcharge is not a part of the
+        subtotal: the appointment tips are counted as tips, and a payment of a payment plan shows its own share of the
+        subtotal, the tax and the tips. If the first payment of the plan was taken at checkout,
+        [PurchaseItemListApi::$id_accrual_cash](/Wl/Purchase/Item/PurchaseItemList.json) tells whether this payment or the whole purchase is shown.
       tags:
         - Purchases
       parameters:
         -
           $ref: '#/components/parameters/X-Error-Rules'
+        -
+          name: id_accrual_cash
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/Wl.Report.Filter.Purchase.AccrualCashSid'
+          description: |-
+            Accounting method selected in the All Sales report from which the purchase is opened.
+
+            It matters only when [PurchaseItemListApi::$is_web](/Wl/Purchase/Item/PurchaseItemList.json) is `false` and the first payment of a payment plan was
+            taken at checkout of the purchase: with [AccrualCashSid::ACCRUAL](#/components/schemas/Wl.Report.Filter.Purchase.AccrualCashSid) the amounts are those of the whole
+            purchase, with any other method they are those of the first payment only.
         -
           name: is_web
           in: query
@@ -79281,7 +79335,11 @@ paths:
           required: true
           schema:
             type: boolean
-          description: '`true` - if API is being used from backend, `false` - otherwise.'
+          description: |-
+            `true` - if API is being used from backend, `false` - otherwise.
+
+            In the backend, a client who is a staff member is returned with the photo from the client profile. Otherwise the
+            photo from the staff profile is returned, if there is one.
         -
           name: is_full
           in: query
@@ -96394,7 +96452,11 @@ paths:
           required: true
           schema:
             type: boolean
-          description: '`true` - if API is being used from backend, `false` - otherwise.'
+          description: |-
+            `true` - if API is being used from backend, `false` - otherwise.
+
+            In the backend, a client who is a staff member is returned with the photo from the client profile. Otherwise the
+            photo from the staff profile is returned, if there is one.
         -
           name: is_full
           in: query
@@ -117738,7 +117800,9 @@ paths:
                             - string
                             - 'null'
                           description: |-
-                            Date on which the pass resets or expires, in MySQL date format.
+                            Date on which the pass resets or expires, in MySQL date format. It is the nearest of the next reset, the end
+                            and the termination of the host. The reset of a renewal is shown on the day after the end of the host, and the
+                            reset of a payment on the day before the payment.
                             `null` if no expiry date is determined.
                         has_service:
                           type: boolean
@@ -117814,7 +117878,7 @@ paths:
                         is_reset:
                           type: boolean
                           description: |-
-                            `true` if the remaining count resets on `dl_reset`;
+                            `true` if the remaining count resets on `dl_reset`, whatever the reset type is;
                             `false` if the pass expires on that date.
                         k_business:
                           type: string
@@ -118058,7 +118122,9 @@ paths:
                           - string
                           - 'null'
                         description: |-
-                          Date on which the pass resets or expires, in MySQL date format.
+                          Date on which the pass resets or expires, in MySQL date format. It is the nearest of the next reset, the end
+                          and the termination of the host. The reset of a renewal is shown on the day after the end of the host, and the
+                          reset of a payment on the day before the payment.
                           `null` if no expiry date is determined.
                       has_service:
                         type: boolean
@@ -118134,7 +118200,7 @@ paths:
                       is_reset:
                         type: boolean
                         description: |-
-                          `true` if the remaining count resets on `dl_reset`;
+                          `true` if the remaining count resets on `dl_reset`, whatever the reset type is;
                           `false` if the pass expires on that date.
                       k_business:
                         type: string
@@ -132167,8 +132233,9 @@ paths:
                       The time zone in which the client wrote `dt_date`, the key of a time zone.
                       It is read only where the time zone of the profile is enabled in the business, as the booking reads it.
                       If it is not set, `'0'` or an empty string, the time zone is not selected: `dt_date` is in the time zone
-                      of the profile of the client in the frontend of the SPA, and local time of the location in the other modes
-                      and where the client has no time zone.
+                      of the profile of the client in the frontend of the SPA, if that time zone is enabled in the business.
+                      It is local time of the location in the other modes, where the time zone of the profile is disabled, and
+                      where the client has no time zone.
                   k_service:
                     type: string
                     description: |-
@@ -132532,8 +132599,9 @@ paths:
                             The time zone in which the client wrote `dt_date`, the key of a time zone.
                             It is read only where the time zone of the profile is enabled in the business, as the booking reads it.
                             If it is not set, `'0'` or an empty string, the time zone is not selected: `dt_date` is in the time zone
-                            of the profile of the client in the frontend of the SPA, and local time of the location in the other modes
-                            and where the client has no time zone.
+                            of the profile of the client in the frontend of the SPA, if that time zone is enabled in the business.
+                            It is local time of the location in the other modes, where the time zone of the profile is disabled, and
+                            where the client has no time zone.
                         k_service:
                           type: string
                           description: |-
@@ -140506,8 +140574,9 @@ paths:
                             The time zone in which the client selected the date and time of the appointment, the key of a time zone.
                             It is read only where the time zone of the profile is enabled in the business.
                             If it is not set, `'0'` or an empty string, the time zone is not selected: the date is in the time zone
-                            of the profile of the client in the frontend of the SPA, and local time of the location in the other modes
-                            and where the client has no time zone.
+                            of the profile of the client in the frontend of the SPA, if that time zone is enabled in the business.
+                            It is local time of the location in the other modes, where the time zone of the profile is disabled, and
+                            where the client has no time zone.
                         text_phone:
                           type: string
                           description: |-
@@ -141366,8 +141435,9 @@ paths:
                             The time zone in which the client selected the date and time of the appointment, the key of a time zone.
                             It is read only where the time zone of the profile is enabled in the business.
                             If it is not set, `'0'` or an empty string, the time zone is not selected: the date is in the time zone
-                            of the profile of the client in the frontend of the SPA, and local time of the location in the other modes
-                            and where the client has no time zone.
+                            of the profile of the client in the frontend of the SPA, if that time zone is enabled in the business.
+                            It is local time of the location in the other modes, where the time zone of the profile is disabled, and
+                            where the client has no time zone.
                         text_phone:
                           type: string
                           description: |-
@@ -186298,6 +186368,29 @@ components:
         - Classes.
         - Resource.
         - Service.
+    Wl.Report.Filter.Purchase.AccrualCashSid:
+      type: integer
+      format: int32
+      description: |-
+        Types of accounting.
+
+        Values:
+        - 1 (`ACCRUAL`): Purchases that are made with account balance or gift cards.
+        - 3 (`ACCRUAL_AND_CASH`): Purchases that are made with account balance, gift cards, cash and other real money payment methods.
+        - 2 (`CASH`): Purchase that are made with cash and other real money payment methods.
+      enum:
+        - 1
+        - 3
+        - 2
+      x-enum-varnames:
+        - ACCRUAL
+        - ACCRUAL_AND_CASH
+        - CASH
+      x-enum-descriptions:
+        - 'Purchases that are made with account balance or gift cards.'
+        - 'Purchases that are made with account balance, gift cards, cash and other real money payment methods.'
+        - 'Purchase that are made with cash and other real money payment methods.'
+      default: 2
     ASocialSid:
       type: integer
       format: int32
