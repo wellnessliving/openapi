@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 'WellnessLiving API'
-  version: 1.1.20261231015133
+  version: 1.1.20270101180651
   contact:
     email: support@wellnessliving.com
     name: 'WellnessLiving Support'
@@ -31,7 +31,7 @@ tags:
     description: 'AI agent communication endpoints.'
   -
     name: 'Achieve health offers'
-    description: 'In-app eligibility and exposure recording of Achieve health offers.'
+    description: 'In-app eligibility of a client for Achieve health offers.'
   -
     name: 'Age Restriction'
     description: 'Age restriction check endpoints for class bookings.'
@@ -54433,7 +54433,7 @@ paths:
                         text_title:
                           type: string
                           description: |-
-                            Item title. For a later payment of a payment plan it is "Payment plan: " and
+                            Item title. For a later payment of a payment plan it is `Payment plan: ` and
                             the titles of the items paid by the plan, without their counts.
                             This key doesn't returned when [PurchaseItemListApi::$is_web](/Wl/Purchase/Item/PurchaseItemList.json) is `true`
                         html_category:
@@ -54505,8 +54505,8 @@ paths:
                       Discount amount.
 
                       If [PurchaseItemListApi::$is_web](/Wl/Purchase/Item/PurchaseItemList.json) is `false`, it is zero for a payment of a payment plan, because the
-                      subtotal of such a payment is given after the discount. The first payment taken at checkout is such a payment
-                      unless [PurchaseItemListApi::$id_accrual_cash](/Wl/Purchase/Item/PurchaseItemList.json) is [AccrualCashSid::ACCRUAL](#/components/schemas/Wl.Report.Filter.Purchase.AccrualCashSid).
+                      subtotal of such a payment is given after the discount. The money paid at checkout is such a payment too, unless
+                      [PurchaseItemListApi::$id_accrual_cash](/Wl/Purchase/Item/PurchaseItemList.json) is [AccrualCashSid::ACCRUAL](#/components/schemas/Wl.Report.Filter.Purchase.AccrualCashSid).
                   m_subtotal:
                     type: string
                     description: |-
@@ -54518,7 +54518,7 @@ paths:
                       If [PurchaseItemListApi::$is_web](/Wl/Purchase/Item/PurchaseItemList.json) is `false`, it is the sum of the prices of the items before the discount
                       and of the late payment fee. The appointment tips are in [PurchaseItemListApi::$m_tip](/Wl/Purchase/Item/PurchaseItemList.json), the surcharge is in
                       [PurchaseItemListApi::$m_surcharge](/Wl/Purchase/Item/PurchaseItemList.json). For a payment of a payment plan it is the share of this payment: its
-                      amount without the surcharge, the tax and the tips. The first payment taken at checkout is such a payment unless
+                      amount without the surcharge, the tax and the tips. The money paid at checkout is such a payment too, unless
                       [PurchaseItemListApi::$id_accrual_cash](/Wl/Purchase/Item/PurchaseItemList.json) is [AccrualCashSid::ACCRUAL](#/components/schemas/Wl.Report.Filter.Purchase.AccrualCashSid).
                   m_surcharge:
                     type:
@@ -54534,7 +54534,7 @@ paths:
                       Tax amount.
 
                       If [PurchaseItemListApi::$is_web](/Wl/Purchase/Item/PurchaseItemList.json) is `false`, for a payment of a payment plan it is the share of this
-                      payment in the taxes of the plan. The first payment taken at checkout is such a payment unless
+                      payment in the taxes of the plan. The money paid at checkout is such a payment too, unless
                       [PurchaseItemListApi::$id_accrual_cash](/Wl/Purchase/Item/PurchaseItemList.json) is [AccrualCashSid::ACCRUAL](#/components/schemas/Wl.Report.Filter.Purchase.AccrualCashSid).
                   m_tip:
                     type: string
@@ -54546,16 +54546,16 @@ paths:
                       If [PurchaseItemListApi::$is_web](/Wl/Purchase/Item/PurchaseItemList.json) is `false`, it also has the tips purchased as items, the appointment
                       tips. For a payment of a payment plan it is the share of this payment in the tip added to the purchase paid by
                       the plan, and the tip added to this payment itself; an appointment tip paid by the plan stays in
-                      [PurchaseItemListApi::$m_subtotal](/Wl/Purchase/Item/PurchaseItemList.json). The first payment taken at checkout is such a payment unless
+                      [PurchaseItemListApi::$m_subtotal](/Wl/Purchase/Item/PurchaseItemList.json). The money paid at checkout is such a payment too, unless
                       [PurchaseItemListApi::$id_accrual_cash](/Wl/Purchase/Item/PurchaseItemList.json) is [AccrualCashSid::ACCRUAL](#/components/schemas/Wl.Report.Filter.Purchase.AccrualCashSid).
                   m_total:
                     type: string
                     description: |-
                       Total amount.
 
-                      If [PurchaseItemListApi::$is_web](/Wl/Purchase/Item/PurchaseItemList.json) is `false` and the first payment of a payment plan was taken at checkout,
-                      it is the amount of this payment with the surcharge, unless [PurchaseItemListApi::$id_accrual_cash](/Wl/Purchase/Item/PurchaseItemList.json) is
-                      [AccrualCashSid::ACCRUAL](#/components/schemas/Wl.Report.Filter.Purchase.AccrualCashSid).
+                      If [PurchaseItemListApi::$is_web](/Wl/Purchase/Item/PurchaseItemList.json) is `false`, and the purchase has a payment plan and money was paid at its
+                      checkout, it is the amount of this money with the surcharge, unless [PurchaseItemListApi::$id_accrual_cash](/Wl/Purchase/Item/PurchaseItemList.json)
+                      is [AccrualCashSid::ACCRUAL](#/components/schemas/Wl.Report.Filter.Purchase.AccrualCashSid).
                   text_pay_method:
                     type: string
                     description: 'Human-readable description of payment method.'
@@ -54601,8 +54601,8 @@ paths:
 
         The compact answer gives the amounts as the All Sales report does, except that the surcharge is not a part of the
         subtotal: the appointment tips are counted as tips, and a payment of a payment plan shows its own share of the
-        subtotal, the tax and the tips. If the first payment of the plan was taken at checkout,
-        [PurchaseItemListApi::$id_accrual_cash](/Wl/Purchase/Item/PurchaseItemList.json) tells whether this payment or the whole purchase is shown.
+        subtotal, the tax and the tips. If money was paid at checkout of a purchase with a payment plan,
+        [PurchaseItemListApi::$id_accrual_cash](/Wl/Purchase/Item/PurchaseItemList.json) tells whether this money or the whole purchase is shown.
       tags:
         - Purchases
       parameters:
@@ -54617,9 +54617,9 @@ paths:
           description: |-
             Accounting method selected in the All Sales report from which the purchase is opened.
 
-            It matters only when [PurchaseItemListApi::$is_web](/Wl/Purchase/Item/PurchaseItemList.json) is `false` and the first payment of a payment plan was
-            taken at checkout of the purchase: with [AccrualCashSid::ACCRUAL](#/components/schemas/Wl.Report.Filter.Purchase.AccrualCashSid) the amounts are those of the whole
-            purchase, with any other method they are those of the first payment only.
+            It matters only when [PurchaseItemListApi::$is_web](/Wl/Purchase/Item/PurchaseItemList.json) is `false` and the purchase has a payment plan and money
+            was paid at its checkout, usually the first payment of the plan: with [AccrualCashSid::ACCRUAL](#/components/schemas/Wl.Report.Filter.Purchase.AccrualCashSid) the amounts
+            are those of the whole purchase, with any other method they are those of the money paid at checkout only.
         -
           name: is_web
           in: query
@@ -117802,7 +117802,9 @@ paths:
                           description: |-
                             Date on which the pass resets or expires, in MySQL date format. It is the nearest of the next reset, the end
                             and the termination of the host. The reset of a renewal is shown on the day after the end of the host, and the
-                            reset of a payment on the day before the payment.
+                            reset of a payment on the day before the payment. There is one exception: the termination is the first day
+                            without the pass, so a reset whose real day (the day after its date) is not before the termination is
+                            dropped, and the termination date is returned even where the end of the host is nearer.
                             `null` if no expiry date is determined.
                         has_service:
                           type: boolean
@@ -118124,7 +118126,9 @@ paths:
                         description: |-
                           Date on which the pass resets or expires, in MySQL date format. It is the nearest of the next reset, the end
                           and the termination of the host. The reset of a renewal is shown on the day after the end of the host, and the
-                          reset of a payment on the day before the payment.
+                          reset of a payment on the day before the payment. There is one exception: the termination is the first day
+                          without the pass, so a reset whose real day (the day after its date) is not before the termination is
+                          dropped, and the termination date is returned even where the end of the host is nearer.
                           `null` if no expiry date is determined.
                       has_service:
                         type: boolean
@@ -132232,10 +132236,11 @@ paths:
                     description: |-
                       The time zone in which the client wrote `dt_date`, the key of a time zone.
                       It is read only where the time zone of the profile is enabled in the business, as the booking reads it.
-                      If it is not set, `'0'` or an empty string, the time zone is not selected: `dt_date` is in the time zone
-                      of the profile of the client in the frontend of the SPA, if that time zone is enabled in the business.
-                      It is local time of the location in the other modes, where the time zone of the profile is disabled, and
-                      where the client has no time zone.
+                      If it is not set, `'0'` or an empty string, the time zone is not selected. In the frontend of the SPA,
+                      where the time zone of the profile is enabled in the business, `dt_date` is then in the time zone of the
+                      profile of the client. If the client has not selected one there, it is in the time zone of the home
+                      location of the client, or of the business if there is no home location.
+                      In all the other cases it is local time of the location.
                   k_service:
                     type: string
                     description: |-
@@ -132598,10 +132603,11 @@ paths:
                           description: |-
                             The time zone in which the client wrote `dt_date`, the key of a time zone.
                             It is read only where the time zone of the profile is enabled in the business, as the booking reads it.
-                            If it is not set, `'0'` or an empty string, the time zone is not selected: `dt_date` is in the time zone
-                            of the profile of the client in the frontend of the SPA, if that time zone is enabled in the business.
-                            It is local time of the location in the other modes, where the time zone of the profile is disabled, and
-                            where the client has no time zone.
+                            If it is not set, `'0'` or an empty string, the time zone is not selected. In the frontend of the SPA,
+                            where the time zone of the profile is enabled in the business, `dt_date` is then in the time zone of the
+                            profile of the client. If the client has not selected one there, it is in the time zone of the home
+                            location of the client, or of the business if there is no home location.
+                            In all the other cases it is local time of the location.
                         k_service:
                           type: string
                           description: |-
@@ -140573,10 +140579,11 @@ paths:
                           description: |-
                             The time zone in which the client selected the date and time of the appointment, the key of a time zone.
                             It is read only where the time zone of the profile is enabled in the business.
-                            If it is not set, `'0'` or an empty string, the time zone is not selected: the date is in the time zone
-                            of the profile of the client in the frontend of the SPA, if that time zone is enabled in the business.
-                            It is local time of the location in the other modes, where the time zone of the profile is disabled, and
-                            where the client has no time zone.
+                            If it is not set, `'0'` or an empty string, the time zone is not selected. In the frontend of the SPA,
+                            where the time zone of the profile is enabled in the business, the date of an existing client is then in
+                            the time zone of the profile. If the client has not selected one there, it is in the time zone of the
+                            home location of the client, or of the business if there is no home location.
+                            In all the other cases, a new client and a walk-in among them, the date is local time of the location.
                         text_phone:
                           type: string
                           description: |-
@@ -141434,10 +141441,11 @@ paths:
                           description: |-
                             The time zone in which the client selected the date and time of the appointment, the key of a time zone.
                             It is read only where the time zone of the profile is enabled in the business.
-                            If it is not set, `'0'` or an empty string, the time zone is not selected: the date is in the time zone
-                            of the profile of the client in the frontend of the SPA, if that time zone is enabled in the business.
-                            It is local time of the location in the other modes, where the time zone of the profile is disabled, and
-                            where the client has no time zone.
+                            If it is not set, `'0'` or an empty string, the time zone is not selected. In the frontend of the SPA,
+                            where the time zone of the profile is enabled in the business, the date of an existing client is then in
+                            the time zone of the profile. If the client has not selected one there, it is in the time zone of the
+                            home location of the client, or of the business if there is no home location.
+                            In all the other cases, a new client and a walk-in among them, the date is local time of the location.
                         text_phone:
                           type: string
                           description: |-
@@ -156763,25 +156771,63 @@ paths:
               schema:
                 type: object
                 properties:
-                  i_age_min:
+                  a_fact:
                     type:
-                      - integer
+                      - object
                       - 'null'
-                    format: int32
-                    description: 'The minimum age in years applied to the answer, or `null` if the age rule did not run.'
+                    description: 'The facts about the client and the business, or `null` when the client does not pass the platform rules.'
+                    properties:
+                      a_state:
+                        type: array
+                        description: |-
+                          The two-letter codes of all the states of the United States that the client is recorded in, at least one. An
+                          offer fits the client only if it operates in every one of them.
+                        items:
+                          type: string
+                      dc_paid:
+                        type:
+                          - integer
+                          - 'null'
+                        format: int32
+                        description: |-
+                          The number of days that the business has been a paying customer. `null` if it has never paid or the date is not
+                          known; an offer that sets a minimum does not fit then.
+                      i_age:
+                        type: integer
+                        format: int32
+                        description: |-
+                          The age of the client in years: the lowest one by the date of birth given in the app and the dates of birth in
+                          the profiles of the businesses.
+                      id_business_category:
+                        $ref: '#/components/schemas/RsBusinessCategorySid'
+                        description: |-
+                          The category of the business. One of [RsBusinessCategorySid](#/components/schemas/RsBusinessCategorySid) constants. `null` if the business is not
+                          classified.
+                      is_enterprise:
+                        type: boolean
+                        description: '`true` if the business is a part of a franchise, `false` otherwise.'
+                      s_business_type:
+                        type: string
+                        description: 'The system name of the type of the business, for example `yoga`.'
+                      s_country:
+                        type: string
+                        description: 'The two-letter code of the country that the client is recorded in, always `US`.'
+                    required:
+                      - a_state
+                      - dc_paid
+                      - i_age
+                      - id_business_category
+                      - is_enterprise
+                      - s_business_type
+                      - s_country
                   id_reason:
                     $ref: '#/components/schemas/Wl.Achieve.Eligibility.EligibilityReasonEnum'
                     description: |-
-                      The reason the client is not eligible, the identifier of one [EligibilityReasonEnum](#/components/schemas/Wl.Achieve.Eligibility.EligibilityReasonEnum) case, or `null` when
-                      the client is eligible.
+                      The reason the client does not pass the platform rules, the identifier of one [EligibilityReasonEnum](#/components/schemas/Wl.Achieve.Eligibility.EligibilityReasonEnum) case,
+                      or `null` when the client passes it.
                   is_eligible:
                     type: boolean
-                    description: '`true` if the offer may be shown to the client, `false` otherwise.'
-                  s_policy_version:
-                    type:
-                      - string
-                      - 'null'
-                    description: "The version of the offer policy's rule set used for the answer, or `null` if no policy could be loaded."
+                    description: '`true` if the client passes the platform rules, `false` if no health offer may be shown to the client at all.'
                 required:
                   - is_eligible
         '400':
@@ -156796,108 +156842,32 @@ paths:
           $ref: '#/components/responses/422'
         '500':
           $ref: '#/components/responses/500'
-      summary: 'Answers whether the offer may be shown.'
+      summary: 'Answers whether the client passes the platform rules, and gives the facts for the policy of an offer.'
       description: |-
-        Runs the whole rule set for the client in the business they are viewing and returns whether the offer is
-        eligible, the reason it is not, the minimum age applied and the policy version. An offer with no readable
-        policy, or a client who fails any rule, is not eligible.
+        Weighs the rules that hold for every health offer for the client in the business they are viewing. A client who
+        passes them gets the facts: the age and the states of the client, the category and the type of the business, for how long
+        it has been paying and whether it is a part of a franchise. A client who does not pass gets the reason
+        and no facts, and no health offer may be shown to them.
       tags:
         - 'Achieve health offers'
       parameters:
         -
           $ref: '#/components/parameters/X-Error-Rules'
-        -
-          name: id_placement
-          in: query
-          required: true
-          schema:
-            $ref: '#/components/schemas/Wl.Achieve.Eligibility.EligibilityPlacementEnum'
-          description: 'The placement the offer would be shown in. The identifier of one [EligibilityPlacementEnum](#/components/schemas/Wl.Achieve.Eligibility.EligibilityPlacementEnum) case.'
         -
           name: k_business
           in: query
           required: true
           schema:
             type: string
-          description: 'Business the client is viewing, which the offer would be shown on.'
-        -
-          name: s_offer
-          in: query
-          required: true
-          schema:
-            type: string
-            minLength: 1
-            maxLength: 255
-            pattern: '^[A-Za-z0-9._-]+$'
-          description: 'The offer to weigh.'
+          description: 'Business the client is viewing, which an offer would be shown on.'
         -
           name: uid
           in: query
           required: true
           schema:
             type: string
-          description: 'The client the offer would be shown to. It must be the signed-in user.'
-      x-rate-limit:
-        -
-          limit: 200000
-          period: 3600
-  /Wl/Achieve/Eligibility/Api/Exposure.json:
-    post:
-      operationId: Wl.Achieve.Eligibility.Api.Exposure.post
-      responses:
-        '200':
-          description: 'Successful response.'
-        '400':
-          $ref: '#/components/responses/400'
-        '401':
-          $ref: '#/components/responses/401'
-        '403':
-          $ref: '#/components/responses/403'
-        '404':
-          $ref: '#/components/responses/404'
-        '422':
-          $ref: '#/components/responses/422'
-        '500':
-          $ref: '#/components/responses/500'
-      summary: 'Records the action.'
-      description: |-
-        Writes one exposure action for the client - the offer was shown, or the client closed the slide-out - so the
-        suppression rules can hold the offer back later. The action is accepted only for an offer that has a reviewed
-        configuration.
-      tags:
-        - 'Achieve health offers'
-      parameters:
-        -
-          $ref: '#/components/parameters/X-Error-Rules'
-      requestBody:
-        required: true
-        content:
-          application/x-www-form-urlencoded:
-            schema:
-              type: object
-              properties:
-                id_action:
-                  $ref: '#/components/schemas/Wl.Achieve.Eligibility.Exposure.ExposureActionEnum'
-                  description: |-
-                    What the widget reports. The identifier of one [ExposureActionEnum](#/components/schemas/Wl.Achieve.Eligibility.Exposure.ExposureActionEnum) case: offer shown, or slide-out
-                    closed.
-                k_business:
-                  type: string
-                  description: 'Business the widget is acting for, which the client must be a member of.'
-                s_offer:
-                  type: string
-                  minLength: 1
-                  maxLength: 255
-                  pattern: '^[A-Za-z0-9._-]+$'
-                  description: 'The offer the action is about.'
-                uid:
-                  type: string
-                  description: 'The client the action is about. It must be the signed-in user.'
-              required:
-                - id_action
-                - k_business
-                - s_offer
-                - uid
+          description: 'The client an offer would be shown to. It must be the signed-in user.'
+      x-instance-get-key: 'k_business,uid'
       x-rate-limit:
         -
           limit: 200000
@@ -170805,8 +170775,10 @@ paths:
                   text_date_current:
                     type: string
                     description: |-
-                      The current date and time in the timezone of the batch report, in the format of the locale of the business, with
-                      the abbreviation of the timezone, for example `Dec 10, 2026, 1:30 PM EST`. Empty if the business has no such timezone.
+                      The current date and time in the timezone of the batch report, with the abbreviation of the timezone, for example
+                      `Dec 10, 2026, 1:30 PM EST`: the date is in the format of the locale of the business, the time in the format of
+                      this page (the capital AM or PM after a space, not the `1:30pm` of the locale). Empty if the business has no such
+                      timezone.
                   url_discount_code:
                     type: string
                     description: |-
@@ -171483,8 +171455,10 @@ paths:
                   text_date_current:
                     type: string
                     description: |-
-                      The current date and time in the timezone of the batch report, in the format of the locale of the business, with
-                      the abbreviation of the timezone, for example `Dec 10, 2026, 1:30 PM EST`. Empty if the business has no such timezone.
+                      The current date and time in the timezone of the batch report, with the abbreviation of the timezone, for example
+                      `Dec 10, 2026, 1:30 PM EST`: the date is in the format of the locale of the business, the time in the format of
+                      this page (the capital AM or PM after a space, not the `1:30pm` of the locale). Empty if the business has no such
+                      timezone.
                   url_discount_code:
                     type: string
                     description: |-
@@ -194633,151 +194607,49 @@ components:
       description: |-
         The reason a health-offer eligibility check returned not eligible (WL-95593).
 
-        One reason is recorded with every not-eligible answer, so support and the funnel can tell why a client did not see
-        an offer. State and business-category reasons are kept apart on purpose (WL-95593, Part C, requirement 12).
+        One reason is given with every not-eligible answer. The reasons of the policy of an offer (the operating states, the
+        category and the type of the business and the like) belong to the Offer Manager.
 
         Values:
-        - 1 (`AGE_UNDER`): The account holder is below the offer policy's minimum age for their state.
+        - 1 (`AGE_UNDER`): The account holder is below the age of majority of their state.
         - 2 (`AGE_UNKNOWN`): The account holder has no usable date of birth, so their age cannot be evaluated.
         - 3 (`BUSINESS_NOT_PROVIDED`): An in-app request named no business the client is currently viewing.
-        - 4 (`BUSINESS_TOO_NEW`): The viewed business has not been a paying customer long enough for the offer policy.
-        - 5 (`CATEGORY_UNCLASSIFIED`): The viewed business has no classified category, so it cannot be on the allowlist.
         - 6 (`CLIENT_NOT_FOUND`): No client record could be found for the request.
-        - 7 (`CONVERTED`): The client has already converted on the offer and is in the program.
-        - 8 (`DEPENDENCY_UNAVAILABLE`): A dependency the check needs was unavailable, so the answer is fail-closed.
-        - 9 (`ENTERPRISE_BUSINESS`): The offer policy excludes enterprise businesses and the viewed business is one.
-        - 10 (`EXPOSURE_LIMIT`): The client has been shown the offer as many times as the offer policy allows.
         - 11 (`LINKED_PROFILE`): The request acts on behalf of a profile linked beneath the account holder, never eligible.
-        - 12 (`NOT_IN_NAMED_SCOPE`): The offer policy requires named-business scope and the viewed business is not in scope.
-        - 13 (`NOT_ON_ALLOWLIST`): The offer policy has a category allowlist and the viewed business is not on it.
-        - 14 (`NO_CONSENT`): A promotional send requires promotional-push consent and the client has not given it.
         - 15 (`NO_MEMBERSHIP`): The client is a member of no business.
         - 16 (`NO_TERMS`): The account holder has not accepted the current Achieve terms of use.
-        - 22 (`OFFER_DISABLED`): The offer is switched off: its policy's kill switch is off, so no client is eligible (AH-9). Its value is 22,
-          the next free number, and stays, because the identifier is recorded and returned; only its name sorts it here.
-        - 17 (`OUTSIDE_US`): The client's state is recorded but is outside the United States.
-        - 18 (`SLIDEOUT_CLOSED`): The client closed the slide-out for this offer within the offer policy's hidden period.
-        - 19 (`STATE_NOT_OPERATING`): The client's state is not on the offer policy's list of operating states.
+        - 17 (`OUTSIDE_US`): The client's state is recorded but is outside the United States, or the server that answers is.
         - 20 (`STATE_UNKNOWN`): The client's state could not be determined from their record.
-        - 21 (`TYPE_EXCLUDED`): The viewed business is of a type on the offer policy's exclusion list.
       enum:
         - 1
         - 2
         - 3
-        - 4
-        - 5
         - 6
-        - 7
-        - 8
-        - 9
-        - 10
         - 11
-        - 12
-        - 13
-        - 14
         - 15
         - 16
-        - 22
         - 17
-        - 18
-        - 19
         - 20
-        - 21
       x-enum-varnames:
         - AGE_UNDER
         - AGE_UNKNOWN
         - BUSINESS_NOT_PROVIDED
-        - BUSINESS_TOO_NEW
-        - CATEGORY_UNCLASSIFIED
         - CLIENT_NOT_FOUND
-        - CONVERTED
-        - DEPENDENCY_UNAVAILABLE
-        - ENTERPRISE_BUSINESS
-        - EXPOSURE_LIMIT
         - LINKED_PROFILE
-        - NOT_IN_NAMED_SCOPE
-        - NOT_ON_ALLOWLIST
-        - NO_CONSENT
         - NO_MEMBERSHIP
         - NO_TERMS
-        - OFFER_DISABLED
         - OUTSIDE_US
-        - SLIDEOUT_CLOSED
-        - STATE_NOT_OPERATING
         - STATE_UNKNOWN
-        - TYPE_EXCLUDED
       x-enum-descriptions:
-        - "The account holder is below the offer policy's minimum age for their state."
+        - 'The account holder is below the age of majority of their state.'
         - 'The account holder has no usable date of birth, so their age cannot be evaluated.'
         - 'An in-app request named no business the client is currently viewing.'
-        - 'The viewed business has not been a paying customer long enough for the offer policy.'
-        - 'The viewed business has no classified category, so it cannot be on the allowlist.'
         - 'No client record could be found for the request.'
-        - 'The client has already converted on the offer and is in the program.'
-        - 'A dependency the check needs was unavailable, so the answer is fail-closed.'
-        - 'The offer policy excludes enterprise businesses and the viewed business is one.'
-        - 'The client has been shown the offer as many times as the offer policy allows.'
         - 'The request acts on behalf of a profile linked beneath the account holder, never eligible.'
-        - 'The offer policy requires named-business scope and the viewed business is not in scope.'
-        - 'The offer policy has a category allowlist and the viewed business is not on it.'
-        - 'A promotional send requires promotional-push consent and the client has not given it.'
         - 'The client is a member of no business.'
         - 'The account holder has not accepted the current Achieve terms of use.'
-        - |-
-          The offer is switched off: its policy's kill switch is off, so no client is eligible (AH-9). Its value is 22,
-          the next free number, and stays, because the identifier is recorded and returned; only its name sorts it here.
-        - "The client's state is recorded but is outside the United States."
-        - "The client closed the slide-out for this offer within the offer policy's hidden period."
-        - "The client's state is not on the offer policy's list of operating states."
+        - "The client's state is recorded but is outside the United States, or the server that answers is."
         - "The client's state could not be determined from their record."
-        - "The viewed business is of a type on the offer policy's exclusion list."
-    Wl.Achieve.Eligibility.EligibilityPlacementEnum:
-      type: integer
-      format: int32
-      description: |-
-        Where a health-offer eligibility answer will be used (WL-95593).
-
-        The placement changes which suppression rules apply: the slide-out-closed period applies to the slide-out only
-        (Part E, requirement 1), promotional-push consent applies to a promotional send only (Part E, requirement 2), and
-        the home-page card is persistent with no exposure limit.
-
-        Values:
-        - 1 (`HOME_CARD`): The persistent card under the client's bookings on the Achieve home page.
-        - 2 (`PROMOTIONAL_SEND`): A promotional send (a push notification), with no business the client is currently viewing.
-        - 3 (`SLIDE_OUT`): The slide-out shown over the booking confirmation after a booking.
-      enum:
-        - 1
-        - 2
-        - 3
-      x-enum-varnames:
-        - HOME_CARD
-        - PROMOTIONAL_SEND
-        - SLIDE_OUT
-      x-enum-descriptions:
-        - "The persistent card under the client's bookings on the Achieve home page."
-        - 'A promotional send (a push notification), with no business the client is currently viewing.'
-        - 'The slide-out shown over the booking confirmation after a booking.'
-    Wl.Achieve.Eligibility.Exposure.ExposureActionEnum:
-      type: integer
-      format: int32
-      description: |-
-        What the Achieve widget reports about a health offer, for the exposure-recording API (WL-95593, D9).
-
-        The identifier (a number), not the case name, crosses the API border ([ExposureApi](/Wl/Achieve/Eligibility/Api/Exposure.json)): the widget sends
-        `id_action`.
-
-        Values:
-        - 1 (`SHOWN`): The offer was shown to the client. Raises the exposure count.
-        - 2 (`SLIDEOUT_CLOSE`): The client closed the slide-out. Starts the slide-out hide window.
-      enum:
-        - 1
-        - 2
-      x-enum-varnames:
-        - SHOWN
-        - SLIDEOUT_CLOSE
-      x-enum-descriptions:
-        - 'The offer was shown to the client. Raises the exposure count.'
-        - 'The client closed the slide-out. Starts the slide-out hide window.'
     Wl.Lead.Conversion.LeadConversionTypeSid:
       type:
         - integer
@@ -194882,7 +194754,7 @@ components:
           states are the value, two-letter codes separated by commas (for example `KS,TX`), because the Power Search data
           types are single-valued and there is no list type. The set of US states to exclude the non-operating ones from is
           read from the geo tree (the regions under the United States).  The
-          words are [LoginAchieveStateSearchWord](#/components/schemas/Wl.Login.Search.SearchIndexWord.LoginWordDataTerm) and [LoginAchieveOutsideUsSearchWord](#/components/schemas/Wl.Login.Search.SearchIndexWord.LoginWordDataTerm).
+          words are [LoginStateSearchWord](#/components/schemas/Wl.Login.Search.SearchIndexWord.LoginWordDataTerm) and [LoginAddressForeignSearchWord](#/components/schemas/Wl.Login.Search.SearchIndexWord.LoginWordDataTerm).
         - 2592 (`Wl\Login\Search\SearchCriteria\AchieveTermsCriteria`): Client's "accepted the Achieve terms of use" search criteria, for selecting an Achieve health-offer audience
           (WL-95593, the bulk path).
         - 294 (`Wl\Login\Search\SearchCriteria\ProgressBloodPressureCriteria`): Client`s progress (transformation) log search criteria for "Blood Pressure" field.
@@ -195127,7 +194999,7 @@ components:
           states are the value, two-letter codes separated by commas (for example `KS,TX`), because the Power Search data
           types are single-valued and there is no list type. The set of US states to exclude the non-operating ones from is
           read from the geo tree (the regions under the United States).  The
-          words are {@link \Wl\Login\Search\SearchIndexWord\LoginAchieve\LoginAchieveStateSearchWord} and {@link \Wl\Login\Search\SearchIndexWord\LoginAchieve\LoginAchieveOutsideUsSearchWord}.
+          words are {@link \Wl\Login\Search\SearchIndexWord\LoginStateSearchWord} and {@link \Wl\Login\Search\SearchIndexWord\LoginAddressForeignSearchWord}.
         - |-
           Client's "accepted the Achieve terms of use" search criteria, for selecting an Achieve health-offer audience
           (WL-95593, the bulk path).
